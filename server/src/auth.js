@@ -13,6 +13,13 @@ export function verifyPassword(pw, stored) {
   return crypto.timingSafeEqual(test, Buffer.from(hash, 'hex'));
 }
 
+export const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
+export function createApiToken(userId, label) {
+  const token = `trk_${crypto.randomBytes(24).toString('base64url')}`;
+  const info = db.prepare('INSERT INTO api_tokens (user_id, label, token_hash) VALUES (?, ?, ?)').run(userId, label, hashToken(token));
+  return { id: Number(info.lastInsertRowid), token };
+}
+
 export function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, userId);
@@ -34,9 +41,17 @@ export function authenticate(req, _res, next) {
       `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.active = 1`
     ).get(header.slice(7));
   } else if (header.startsWith('Basic ')) {
+    // email:password, or email:api-token (preferred for integrations and scripts)
     const [email, ...rest] = Buffer.from(header.slice(6), 'base64').toString().split(':');
+    const secret = rest.join(':');
     const u = db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(email);
-    if (u && verifyPassword(rest.join(':'), u.password_hash)) user = u;
+    if (u) {
+      const tok = secret.startsWith('trk_') && db.prepare('SELECT id FROM api_tokens WHERE user_id = ? AND token_hash = ?').get(u.id, hashToken(secret));
+      if (tok) {
+        user = u;
+        db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?').run(new Date().toISOString(), tok.id);
+      } else if (verifyPassword(secret, u.password_hash)) user = u;
+    }
   }
   if (!user) throw new HttpError(401, 'You are not authenticated.');
   req.user = user;

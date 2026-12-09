@@ -3,12 +3,18 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "node --watch --no-warnings=ExperimentalWarning src/index.js",
     "start": "NODE_ENV=production node --no-warnings=ExperimentalWarning src/index.js",
     "seed": "node --no-warnings=ExperimentalWarning src/seed.js",
     "test": "node --no-warnings=ExperimentalWarning --test test/*.test.js"
   },
-  "dependencies": { "express": "^5.1.0" }
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^7.0.13"
+  }
 }

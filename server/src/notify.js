@@ -1,0 +1,208 @@
+/**
+ * Email notifications + outgoing webhooks.
+ *
+ * Domain events from the issue service are turned into outbox rows (one per email recipient / webhook),
+ * which a background worker delivers with exponential-backoff retries. Nothing is sent inside a request,
+ * so a slow mail server or a dead webhook endpoint never slows the UI down.
+ *
+ * Email config (env):  SMTP_URL=smtp://user:pass@smtp.example.com:587   MAIL_FROM="Trackr <trackr@example.com>"
+ *                      APP_URL=https://trackr.example.com   (used for links in emails)
+ * Without SMTP_URL emails are rendered and logged to the console instead of sent (handy in development).
+ */
+import crypto from 'node:crypto';
+import nodemailer from 'nodemailer';
+import { db, bus, now } from './db.js';
+import { serializeIssue, serializeUser } from './issues.js';
+import { compileJql } from './jql.js';
+
+export const WEBHOOK_EVENTS = [
+  'issue_created', 'issue_updated', 'issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted',
+  'attachment_created', 'attachment_deleted', 'sprint_created', 'sprint_started', 'sprint_closed',
+];
+
+const APP_URL = () => (process.env.APP_URL || `http://localhost:${process.env.PORT || 8080}`).replace(/\/$/, '');
+export const smtpConfigured = () => !!process.env.SMTP_URL;
+
+let transport;
+function getTransport() {
+  if (!transport) transport = smtpConfigured() ? nodemailer.createTransport(process.env.SMTP_URL) : nodemailer.createTransport({ jsonTransport: true });
+  return transport;
+}
+
+const user = (id) => (id == null ? null : db.prepare('SELECT * FROM users WHERE id = ?').get(id));
+const issueRow = (id) => db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
+
+// ---------------- Recipients ----------------
+function recipients(issue, actorId, extraIds = []) {
+  const ids = new Set([
+    issue.assignee_id, issue.reporter_id, ...extraIds,
+    ...db.prepare('SELECT user_id FROM watchers WHERE issue_id = ?').all(issue.id).map((r) => r.user_id),
+  ]);
+  ids.delete(actorId);
+  ids.delete(null);
+  ids.delete(undefined);
+  return [...ids].map(user).filter((u) => u && u.active && u.email_notifications);
+}
+
+// ---------------- Email rendering ----------------
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function renderEmail({ issue, actor, headline, changes = [], body = '' }) {
+  const url = `${APP_URL()}/browse/${issue.key}`;
+  const subject = `[Trackr] (${issue.key}) ${issue.summary}`;
+  const rows = changes.map((c) => `<tr><td style="padding:4px 12px 4px 0;color:#5b6475">${esc(c.field)}</td><td style="padding:4px 0"><s style="color:#8590a2">${esc(c.fromString ?? 'None')}</s> &rarr; <b>${esc(c.toString ?? 'None')}</b></td></tr>`).join('');
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;color:#1f2633;max-width:600px">
+  <p><b>${esc(actor?.display_name ?? 'Someone')}</b> ${esc(headline)}</p>
+  <p style="font-size:16px"><a href="${url}" style="color:#4c3fd1;text-decoration:none"><b>${esc(issue.key)}</b> ${esc(issue.summary)}</a></p>
+  ${rows ? `<table style="border-collapse:collapse;margin:8px 0">${rows}</table>` : ''}
+  ${body ? `<div style="border-left:3px solid #dfe1e6;padding:4px 12px;margin:12px 0;white-space:pre-wrap">${esc(body)}</div>` : ''}
+  <p><a href="${url}" style="display:inline-block;background:#4c3fd1;color:#fff;padding:8px 14px;border-radius:4px;text-decoration:none">View issue</a></p>
+  <p style="color:#8590a2;font-size:12px">You're receiving this because you're the assignee, reporter or a watcher of this issue. Turn off email notifications in your Trackr profile.</p>
+</div>`;
+  const text = `${actor?.display_name ?? 'Someone'} ${headline}\n\n${issue.key} ${issue.summary}\n${changes.map((c) => `  ${c.field}: ${c.fromString ?? 'None'} -> ${c.toString ?? 'None'}`).join('\n')}${body ? `\n\n${body}` : ''}\n\n${url}\n`;
+  return { subject, html, text };
+}
+
+function queueEmails(issue, actorId, msg, extraIds) {
+  const actor = user(actorId);
+  const mail = renderEmail({ issue, actor, ...msg });
+  const ins = db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('email', ?, ?)");
+  for (const r of recipients(issue, actorId, extraIds)) ins.run(r.email, JSON.stringify(mail));
+}
+
+// ---------------- Webhooks ----------------
+function queueWebhooks(event, { issueId = null, actorId = null, data = {} }) {
+  const hooks = db.prepare('SELECT * FROM webhooks WHERE enabled = 1').all().filter((h) => JSON.parse(h.events).includes(event));
+  if (!hooks.length) return;
+  let issuePayload = data.issue;
+  if (issueId != null && !issuePayload) {
+    const row = issueRow(issueId);
+    if (row) issuePayload = serializeIssue(row);
+  }
+  const body = { timestamp: Date.now(), webhookEvent: event, user: serializeUser(user(actorId)), ...data, ...(issuePayload ? { issue: issuePayload } : {}) };
+  const ins = db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('webhook', ?, ?)");
+  for (const h of hooks) {
+    if (h.jql && issueId != null) {
+      try {
+        const q = compileJql(h.jql, { currentUserId: actorId });
+        if (!db.prepare(`SELECT 1 FROM issues i WHERE i.id = ? AND (${q.where})`).get(issueId, ...q.params)) continue;
+      } catch { continue; }
+    }
+    ins.run(String(h.id), JSON.stringify(body));
+  }
+}
+
+// ---------------- Event wiring ----------------
+const MENTION = /@([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+const mentionedIds = (text) => [...String(text).matchAll(MENTION)]
+  .map((m) => db.prepare('SELECT id FROM users WHERE email = ?').get(m[1])?.id).filter(Boolean);
+
+let wired = false;
+export function wireNotifications() {
+  if (wired) return;
+  wired = true;
+  const safe = (fn) => (e) => { try { fn(e); } catch (err) { console.error('notification error', err); } };
+
+  bus.on('issue_created', safe(({ issueId, actorId }) => {
+    const issue = issueRow(issueId);
+    queueEmails(issue, actorId, { headline: `created ${issue.type === 'Epic' ? 'an' : 'a'} ${issue.type.toLowerCase()}`, body: issue.description }, []);
+    queueWebhooks('issue_created', { issueId, actorId });
+  }));
+
+  bus.on('issue_updated', safe(({ issueId, actorId, changes }) => {
+    const issue = issueRow(issueId);
+    const visible = changes.filter((c) => c.field !== 'rank');
+    if (!visible.length) return;
+    const assigned = visible.find((c) => c.field === 'assignee');
+    const status = visible.find((c) => c.field === 'status');
+    const headline = assigned && visible.length === 1 ? (assigned.toString ? `assigned this issue to ${assigned.toString}` : 'unassigned this issue')
+      : status && visible.filter((c) => c.field !== 'resolution').length === 1 ? `changed the status to ${status.toString}`
+      : 'made changes';
+    queueEmails(issue, actorId, { headline, changes: visible.filter((c) => c.field !== 'description') }, []);
+    queueWebhooks('issue_updated', { issueId, actorId, data: { changelog: { items: changes } } });
+  }));
+
+  bus.on('issue_deleted', safe(({ issue, actorId }) => queueWebhooks('issue_deleted', { actorId, data: { issue } })));
+
+  bus.on('comment_created', safe(({ issueId, actorId, comment }) => {
+    const issue = issueRow(issueId);
+    const mentioned = mentionedIds(comment.body);
+    for (const id of mentioned) db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(issueId, id);
+    queueEmails(issue, actorId, { headline: 'commented', body: comment.body }, mentioned);
+    queueWebhooks('comment_created', { issueId, actorId, data: { comment } });
+  }));
+  bus.on('comment_updated', safe(({ issueId, actorId, comment }) => queueWebhooks('comment_updated', { issueId, actorId, data: { comment } })));
+  bus.on('comment_deleted', safe(({ issueId, actorId, commentId }) => queueWebhooks('comment_deleted', { issueId, actorId, data: { comment: { id: String(commentId) } } })));
+
+  bus.on('attachment_created', safe(({ issueId, actorId, attachment }) => {
+    const issue = issueRow(issueId);
+    queueEmails(issue, actorId, { headline: `attached ${attachment.filename}` }, []);
+    queueWebhooks('attachment_created', { issueId, actorId, data: { attachment } });
+  }));
+  bus.on('attachment_deleted', safe(({ issueId, actorId, attachment }) => queueWebhooks('attachment_deleted', { issueId, actorId, data: { attachment } })));
+
+  for (const ev of ['sprint_created', 'sprint_started', 'sprint_closed'])
+    bus.on(ev, safe(({ sprint, actorId }) => queueWebhooks(ev, { actorId, data: { sprint } })));
+}
+
+// ---------------- Delivery worker ----------------
+const BACKOFF_MIN = [1, 5, 30, 120, 720]; // minutes between attempts; gives up after 6 attempts
+
+export function signPayload(secret, body) {
+  return 'sha256=' + crypto.createHmac('sha256', secret).update(body).digest('hex');
+}
+
+async function deliver(row) {
+  const payload = JSON.parse(row.payload);
+  if (row.kind === 'email') {
+    const info = await getTransport().sendMail({
+      from: process.env.MAIL_FROM || 'Trackr <no-reply@localhost>', to: row.target,
+      subject: payload.subject, text: payload.text, html: payload.html,
+    });
+    if (!smtpConfigured() && process.env.NODE_ENV !== 'test') console.log(`[email not sent: SMTP_URL not set] to=${row.target} subject="${payload.subject}"`);
+    return info;
+  }
+  const hook = db.prepare('SELECT * FROM webhooks WHERE id = ?').get(Number(row.target));
+  if (!hook || !hook.enabled) return; // deleted/disabled since queued: drop silently
+  const body = JSON.stringify(payload);
+  const res = await fetch(hook.url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json', 'user-agent': 'Trackr-Webhook/1.0',
+      'x-trackr-event': payload.webhookEvent, 'x-trackr-delivery': String(row.id),
+      'x-trackr-signature': signPayload(hook.secret, body),
+    },
+    body, signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+let running = false;
+export async function processOutbox(limit = 25) {
+  if (running) return 0;
+  running = true;
+  try {
+    const rows = db.prepare("SELECT * FROM outbox WHERE status = 'pending' AND next_try_at <= ? ORDER BY id LIMIT ?").all(now(), limit);
+    for (const row of rows) {
+      try {
+        await deliver(row);
+        db.prepare("UPDATE outbox SET status = 'sent', attempts = attempts + 1, sent_at = ?, last_error = NULL WHERE id = ?").run(now(), row.id);
+      } catch (e) {
+        const attempts = row.attempts + 1;
+        const giveUp = attempts > BACKOFF_MIN.length;
+        const next = new Date(Date.now() + (BACKOFF_MIN[attempts - 1] ?? 0) * 60e3).toISOString();
+        db.prepare('UPDATE outbox SET status = ?, attempts = ?, last_error = ?, next_try_at = ? WHERE id = ?')
+          .run(giveUp ? 'failed' : 'pending', attempts, String(e.message).slice(0, 500), next, row.id);
+      }
+    }
+    return rows.length;
+  } finally { running = false; }
+}
+
+export function startOutboxWorker(intervalMs = 5000) {
+  const t = setInterval(() => processOutbox().catch((e) => console.error('outbox worker', e)), intervalMs);
+  t.unref();
+  // keep the table small: drop delivered rows after 30 days
+  setInterval(() => db.prepare("DELETE FROM outbox WHERE status = 'sent' AND sent_at < ?").run(new Date(Date.now() - 30 * 864e5).toISOString()), 3600e3).unref();
+  return t;
+}

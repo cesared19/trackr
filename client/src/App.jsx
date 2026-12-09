@@ -14,6 +14,10 @@ import People from './pages/People.jsx';
 import ProjectSettings from './pages/ProjectSettings.jsx';
 import Reports from './pages/Reports.jsx';
 import Filters from './pages/Filters.jsx';
+import SprintReport from './pages/SprintReport.jsx';
+import Dashboards from './pages/Dashboards.jsx';
+import Admin from './pages/Admin.jsx';
+import Profile from './pages/Profile.jsx';
 
 const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -76,6 +80,12 @@ export default function App() {
             <Route path="/projects/:projectKey/backlog" element={<Backlog />} />
             <Route path="/projects/:projectKey/issues" element={<IssueNavigator scoped />} />
             <Route path="/projects/:projectKey/reports" element={<Reports />} />
+            <Route path="/projects/:projectKey/reports/sprint" element={<SprintReport />} />
+            <Route path="/dashboards" element={<Dashboards />} />
+            <Route path="/dashboards/:dashboardId" element={<Dashboards />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/:section" element={<Admin />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="/projects/:projectKey/settings" element={<ProjectSettings />} />
             <Route path="/issues" element={<IssueNavigator />} />
             <Route path="/filters" element={<Filters />} />

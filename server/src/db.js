@@ -1,11 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 
 const DB_PATH = process.env.TRACKR_DB || path.resolve(import.meta.dirname, '../../data/trackr.db');
 if (DB_PATH !== ':memory:') fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 export const db = new DatabaseSync(DB_PATH);
+
+export const ATTACHMENTS_DIR = process.env.TRACKR_ATTACHMENTS_DIR
+  || (DB_PATH === ':memory:' ? path.join(os.tmpdir(), `trackr-attachments-${process.pid}`) : path.join(path.dirname(DB_PATH), 'attachments'));
+fs.mkdirSync(ATTACHMENTS_DIR, { recursive: true });
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
 db.exec(`
@@ -113,6 +118,79 @@ CREATE TABLE IF NOT EXISTS filters (
 );
 `);
 
+db.exec(`
+CREATE TABLE IF NOT EXISTS attachments (
+  id         INTEGER PRIMARY KEY,
+  issue_id   INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  author_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  filename   TEXT NOT NULL,
+  mime_type  TEXT NOT NULL,
+  size       INTEGER NOT NULL,
+  storage    TEXT NOT NULL,           -- file name on disk under ATTACHMENTS_DIR
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_attachments_issue ON attachments(issue_id);
+
+-- Outbound work (emails, webhooks) is queued here and delivered by a background worker with retries
+CREATE TABLE IF NOT EXISTS outbox (
+  id          INTEGER PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('email','webhook')),
+  target      TEXT NOT NULL,          -- email address or webhook id
+  payload     TEXT NOT NULL,          -- JSON
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','failed')),
+  attempts    INTEGER NOT NULL DEFAULT 0,
+  last_error  TEXT,
+  next_try_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  sent_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_outbox_pending ON outbox(status, next_try_at);
+
+CREATE TABLE IF NOT EXISTS webhooks (
+  id         INTEGER PRIMARY KEY,
+  name       TEXT NOT NULL,
+  url        TEXT NOT NULL,
+  events     TEXT NOT NULL DEFAULT '[]', -- JSON array, e.g. ["issue_created","comment_created"]
+  jql        TEXT NOT NULL DEFAULT '',   -- optional filter: only issues matching this JQL
+  secret     TEXT NOT NULL,              -- HMAC-SHA256 signing secret
+  enabled    INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id           INTEGER PRIMARY KEY,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label        TEXT NOT NULL,
+  token_hash   TEXT NOT NULL UNIQUE,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  last_used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS dashboards (
+  id          INTEGER PRIMARY KEY,
+  owner_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  layout      TEXT NOT NULL DEFAULT 'AA' CHECK (layout IN ('A','AA','AB','BA','AAA')),
+  gadgets     TEXT NOT NULL DEFAULT '[]', -- JSON [{id, type, column, title, config}]
+  shared      INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+`);
+
+// Additive column migrations for databases created by earlier versions
+function addColumn(table, column, ddl) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column))
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+}
+addColumn('changelog', 'from_id', 'TEXT');           // machine ids for sprint/status changes (reports)
+addColumn('changelog', 'to_id', 'TEXT');
+addColumn('users', 'email_notifications', 'INTEGER NOT NULL DEFAULT 1');
+addColumn('sprints', 'completion_snapshot', 'TEXT'); // JSON of the sprint's issues at close
+addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was clicked (scope baseline)
+
 // Default workflow: To Do -> In Progress -> In Review -> Done
 if (db.prepare('SELECT COUNT(*) AS n FROM statuses').get().n === 0) {
   const ins = db.prepare('INSERT INTO statuses (name, category, position) VALUES (?, ?, ?)');
@@ -121,6 +199,20 @@ if (db.prepare('SELECT COUNT(*) AS n FROM statuses').get().n === 0) {
 }
 
 export const now = () => new Date().toISOString();
+
+import { EventEmitter } from 'node:events';
+
+/** Domain events (issue_created, issue_updated, comment_created, ...). Emitted only after commit. */
+export const bus = new EventEmitter();
+bus.setMaxListeners(50);
+let pending = [];
+export function afterCommit(fn) {
+  if (txDepth === 0) fn(); else pending.push(fn);
+}
+const flush = () => {
+  const fns = pending; pending = [];
+  for (const fn of fns) { try { fn(); } catch (e) { console.error('afterCommit handler failed', e); } }
+};
 
 let txDepth = 0;
 /** Run fn atomically. Nested calls become savepoints so services can compose. */
@@ -132,10 +224,12 @@ export function tx(fn) {
     const r = fn();
     txDepth--;
     db.exec(txDepth === 0 ? 'COMMIT' : `RELEASE ${sp}`);
+    if (txDepth === 0) flush();
     return r;
   } catch (e) {
     txDepth--;
     db.exec(txDepth === 0 ? 'ROLLBACK' : `ROLLBACK TO ${sp}; RELEASE ${sp}`);
+    if (txDepth === 0) pending = [];
     throw e;
   }
 }

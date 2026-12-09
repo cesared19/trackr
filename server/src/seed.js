@@ -83,6 +83,41 @@ if (web) {
   updateIssue(team.key, { status: 'In Progress' }, U.priya);
   db.prepare('INSERT INTO comments (issue_id, author_id, body) VALUES (?,?,?)').run(team.id, U.sam, 'Can we include per-member breakdown in v1?');
   db.prepare('INSERT INTO comments (issue_id, author_id, body) VALUES (?,?,?)').run(team.id, U.priya, 'Yes — added as a sub-task. Should land this sprint.');
+
+  // ---- Backfill a realistic timeline so sprint reports, burndowns and dashboards have data ----
+  const iso = (t) => new Date(t).toISOString();
+  const st = Object.fromEntries(db.prepare('SELECT id, name FROM statuses').all().map((s) => [s.name, s.id]));
+  const log = db.prepare('INSERT INTO changelog (issue_id, author_id, field, from_value, to_value, from_id, to_id, created_at) VALUES (?,?,?,?,?,?,?,?)');
+  const base = Date.now() - 40 * 864e5;
+  db.prepare('SELECT id FROM issues WHERE project_id = ?').all(web).forEach(({ id }, n) =>
+    db.prepare('UPDATE issues SET created_at = ?, updated_at = ? WHERE id = ?').run(iso(base + n * 36e5), iso(base + n * 36e5), id));
+  for (const sp of db.prepare('SELECT * FROM sprints WHERE project_id = ? AND start_date IS NOT NULL').all(web)) {
+    const t0 = Date.parse(sp.start_date);
+    const tEnd = Math.min(Date.parse(sp.completed_at ?? sp.end_date), Date.now() - 36e5);
+    db.prepare('UPDATE sprints SET activated_at = start_date WHERE id = ?').run(sp.id);
+    const issues = db.prepare("SELECT i.*, s.name AS status_name FROM issues i JOIN statuses s ON s.id = i.status_id WHERE i.sprint_id = ? AND i.type != 'Subtask' ORDER BY i.id").all(sp.id);
+    issues.forEach((i, n) => {
+      if (i.status_name === 'To Do') return;
+      const span = tEnd - t0;
+      const startedAt = t0 + span * (0.1 + 0.08 * (n % 4));
+      log.run(i.id, i.assignee_id, 'status', 'To Do', 'In Progress', String(st['To Do']), String(st['In Progress']), iso(startedAt));
+      if (i.status_name === 'In Review') log.run(i.id, i.assignee_id, 'status', 'In Progress', 'In Review', String(st['In Progress']), String(st['In Review']), iso(startedAt + span * 0.2));
+      if (i.status_name === 'Done') {
+        const doneAt = startedAt + span * (0.25 + 0.1 * (n % 5));
+        log.run(i.id, i.assignee_id, 'status', 'In Progress', 'Done', String(st['In Progress']), String(st.Done), iso(doneAt));
+        log.run(i.id, i.assignee_id, 'resolution', null, 'Done', null, null, iso(doneAt));
+        db.prepare('UPDATE issues SET resolved_at = ?, updated_at = ? WHERE id = ?').run(iso(doneAt), iso(doneAt), i.id);
+      }
+    });
+    if (sp.state === 'closed')
+      db.prepare('UPDATE sprints SET completion_snapshot = ? WHERE id = ?').run(JSON.stringify(issues.map((i) => ({ id: i.id, key: i.key, points: i.story_points, done: i.status_name === 'Done' }))), sp.id);
+  }
+  // Sprint 3 scope change: the perf bug was pulled in on day 1, and the dashboard story was re-estimated 5 -> 8
+  const s3row = db.prepare('SELECT * FROM sprints WHERE id = ?').get(s3);
+  const day1 = iso(Date.parse(s3row.start_date) + 864e5);
+  const perf = created.find((i) => i.summary.startsWith('Slow page load'));
+  log.run(perf.id, U.sam, 'Sprint', null, s3row.name, null, String(s3), day1);
+  log.run(team.id, U.priya, 'Story Points', '5', '8', '5', '8', day1);
 }
 
 const ops = project('OPS', 'Infrastructure', 'kanban', U.ravi, 'Infra, CI/CD and on-call work.');

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
+import Attachments from './Attachments.jsx';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo,
@@ -85,6 +86,8 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             <h3>Description</h3>
             <InlineTextarea value={f.description} placeholder="Add a description…" onSave={(v) => save({ description: v })} />
           </section>
+
+          <Attachments issueKey={issue.key} onChange={() => { load(); onChanged?.(); }} />
 
           {f.issuetype.name === 'Epic' && (
             <ChildList title="Child issues" items={f.children ?? []}

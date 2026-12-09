@@ -1,18 +1,19 @@
 // Core platform API — mirrors the layout of Jira's /rest/api/2
 import { Router } from 'express';
-import { db, tx, now, HttpError } from '../db.js';
+import { db, tx, now, HttpError, bus } from '../db.js';
 import { authenticate, requireAdmin, hashPassword, pickColor } from '../auth.js';
 import {
   ISSUE_TYPES, PRIORITIES, serializeUser, serializeStatus, serializeIssue, serializeIssues,
   getIssueRow, createIssue, updateIssue,
 } from '../issues.js';
 import { compileJql } from '../jql.js';
+import { removeStoredFiles } from './attachments.js';
 
 export const api = Router();
 api.use(authenticate);
 
 // ---------------- Myself & users ----------------
-api.get('/myself', (req, res) => res.json(serializeUser(req.user)));
+api.get('/myself', (req, res) => res.json({ ...serializeUser(req.user), emailNotifications: !!req.user.email_notifications }));
 
 api.get('/user/search', (req, res) => {
   const q = `%${req.query.query ?? ''}%`;
@@ -41,6 +42,7 @@ api.put('/user/:id', (req, res) => {
   const b = req.body ?? {};
   if (b.displayName) db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(b.displayName, id);
   if (b.password) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.password), id);
+  if (isSelf && b.emailNotifications !== undefined) db.prepare('UPDATE users SET email_notifications = ? WHERE id = ?').run(b.emailNotifications ? 1 : 0, id);
   if (req.user.role === 'admin' && !isSelf) {
     if (b.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role === 'admin' ? 'admin' : 'member', id);
     if (b.active !== undefined) {
@@ -115,7 +117,9 @@ api.put('/project/:key', (req, res) => {
 
 api.delete('/project/:key', requireAdmin, (req, res) => {
   const p = getProject(req.params.key);
+  const files = db.prepare('SELECT a.storage FROM attachments a JOIN issues i ON i.id = a.issue_id WHERE i.project_id = ?').all(p.id);
   db.prepare('DELETE FROM projects WHERE id = ?').run(p.id);
+  removeStoredFiles(files.map((f) => f.storage));
   res.status(204).end();
 });
 
@@ -143,12 +147,16 @@ api.put('/issue/:key', (req, res) => {
 api.delete('/issue/:key', (req, res) => {
   const row = getIssueRow(req.params.key);
   if (req.user.role !== 'admin' && row.reporter_id !== req.user.id) throw new HttpError(403, 'Only the reporter or an admin can delete this issue.');
+  const snapshot = serializeIssue(row);
+  const files = db.prepare("SELECT storage FROM attachments WHERE issue_id = ? OR issue_id IN (SELECT id FROM issues WHERE parent_id = ? AND type = 'Subtask')").all(row.id, row.id);
   tx(() => {
     const kids = db.prepare("SELECT COUNT(*) AS n FROM issues WHERE parent_id = ? AND type = 'Subtask'").get(row.id).n;
     if (kids && req.query.deleteSubtasks !== 'true') throw new HttpError(400, 'Issue has sub-tasks. Pass deleteSubtasks=true to delete them too.');
     db.prepare("DELETE FROM issues WHERE parent_id = ? AND type = 'Subtask'").run(row.id);
     db.prepare('DELETE FROM issues WHERE id = ?').run(row.id);
   });
+  removeStoredFiles(files.map((f) => f.storage));
+  bus.emit('issue_deleted', { issue: snapshot, actorId: req.user.id });
   res.status(204).end();
 });
 
@@ -199,7 +207,9 @@ api.post('/issue/:key/comment', (req, res) => {
   const info = db.prepare('INSERT INTO comments (issue_id, author_id, body, created_at, updated_at) VALUES (?,?,?,?,?)').run(row.id, req.user.id, body, ts, ts);
   db.prepare('UPDATE issues SET updated_at = ? WHERE id = ?').run(ts, row.id);
   db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(row.id, req.user.id);
-  res.status(201).json(serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid)));
+  const comment = serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid));
+  bus.emit('comment_created', { issueId: row.id, actorId: req.user.id, comment });
+  res.status(201).json(comment);
 });
 const getOwnComment = (req) => {
   const c = db.prepare('SELECT * FROM comments WHERE id = ? AND issue_id = ?').get(Number(req.params.id), getIssueRow(req.params.key).id);
@@ -212,10 +222,14 @@ api.put('/issue/:key/comment/:id', (req, res) => {
   const body = String(req.body?.body ?? '').trim();
   if (!body) throw new HttpError(400, 'Comment body is required.');
   db.prepare('UPDATE comments SET body = ?, updated_at = ? WHERE id = ?').run(body, now(), c.id);
-  res.json(serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(c.id)));
+  const comment = serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(c.id));
+  bus.emit('comment_updated', { issueId: c.issue_id, actorId: req.user.id, comment });
+  res.json(comment);
 });
 api.delete('/issue/:key/comment/:id', (req, res) => {
-  db.prepare('DELETE FROM comments WHERE id = ?').run(getOwnComment(req).id);
+  const c = getOwnComment(req);
+  db.prepare('DELETE FROM comments WHERE id = ?').run(c.id);
+  bus.emit('comment_deleted', { issueId: c.issue_id, actorId: req.user.id, commentId: c.id });
   res.status(204).end();
 });
 

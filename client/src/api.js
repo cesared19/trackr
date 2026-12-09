@@ -8,10 +8,11 @@ export class ApiError extends Error {
 }
 
 async function request(method, path, body) {
+  const isForm = body instanceof FormData;
   const res = await fetch(path, {
     method,
-    headers: { 'content-type': 'application/json', ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}) },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    headers: { ...(isForm ? {} : { 'content-type': 'application/json' }), ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}) },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
   if (res.status === 401 && !path.startsWith('/rest/auth')) {
     setToken(null);
@@ -77,5 +78,39 @@ export const api = {
   deleteSprint: (id) => request('DELETE', `${G}/sprint/${id}`),
   moveToSprint: (id, issues) => request('POST', `${G}/sprint/${id}/issue`, { issues }),
   moveToBacklog: (issues) => request('POST', `${G}/backlog/issue`, { issues }),
+  sprintReport: (id) => request('GET', `${G}/sprint/${id}/report`),
+  // attachments
+  attachments: (key) => request('GET', `${A}/issue/${enc(key)}/attachments`),
+  uploadAttachments: (key, files) => { const fd = new FormData(); [...files].forEach((f) => fd.append('file', f)); return request('POST', `${A}/issue/${enc(key)}/attachments`, fd); },
+  deleteAttachment: (id) => request('DELETE', `${A}/attachment/${id}`),
+  attachmentBlob: async (url) => {
+    const res = await fetch(url, { headers: { authorization: `Bearer ${getToken()}` } });
+    if (!res.ok) throw new ApiError(res.status, 'Could not load attachment');
+    return res.blob();
+  },
+  // profile / tokens
+  tokens: () => request('GET', `${A}/myself/tokens`),
+  createToken: (label) => request('POST', `${A}/myself/tokens`, { label }),
+  deleteToken: (id) => request('DELETE', `${A}/myself/tokens/${id}`),
+  // admin: webhooks + delivery
+  webhookEvents: () => request('GET', '/rest/webhooks/1.0/events'),
+  webhooks: () => request('GET', '/rest/webhooks/1.0/webhook'),
+  webhook: (id) => request('GET', `/rest/webhooks/1.0/webhook/${id}`),
+  createWebhook: (b) => request('POST', '/rest/webhooks/1.0/webhook', b),
+  updateWebhook: (id, b) => request('PUT', `/rest/webhooks/1.0/webhook/${id}`, b),
+  deleteWebhook: (id) => request('DELETE', `/rest/webhooks/1.0/webhook/${id}`),
+  testWebhook: (id) => request('POST', `/rest/webhooks/1.0/webhook/${id}/test`),
+  deliveryLog: (kind) => request('GET', `/rest/delivery/log${kind ? `?kind=${kind}` : ''}`),
+  retryDelivery: (id) => request('POST', `/rest/delivery/${id}/retry`),
+  testEmail: () => request('POST', '/rest/delivery/test-email'),
+  // dashboards + gadgets
+  dashboards: () => request('GET', `${A}/dashboard`),
+  dashboard: (id) => request('GET', `${A}/dashboard/${id}`),
+  createDashboard: (b) => request('POST', `${A}/dashboard`, b),
+  updateDashboard: (id, b) => request('PUT', `${A}/dashboard/${id}`, b),
+  copyDashboard: (id, name) => request('POST', `${A}/dashboard/${id}/copy`, { name }),
+  deleteDashboard: (id) => request('DELETE', `${A}/dashboard/${id}`),
+  statTypes: () => request('GET', '/rest/gadget/1.0/stattypes'),
+  gadget: (path, params) => request('GET', `/rest/gadget/1.0/${path}?${new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''))}`),
   rank: (issues, { before, after }) => request('PUT', `${G}/issue/rank`, { issues, ...(before ? { rankBeforeIssue: before } : { rankAfterIssue: after }) }),
 };

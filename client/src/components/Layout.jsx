@@ -50,17 +50,27 @@ export default function Layout() {
             <Link data-close to="/issues" className="menu-item">Advanced issue search</Link>
             <Link data-close to="/filters" className="menu-item">View all filters</Link>
           </Dropdown>
+          <NavLink to="/dashboards">Dashboards</NavLink>
           <NavLink to="/people">People</NavLink>
           <button className="btn btn-primary" onClick={() => openCreate(project ? { project: project.key } : {})}>Create</button>
         </nav>
         <form className="topnav-search" onSubmit={onSearch}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (text or issue key)" aria-label="Search" />
         </form>
+        {user.role === 'admin' && (
+          <Dropdown align="right" trigger={({ toggle }) => <button className="icon-btn gear" onClick={toggle} aria-label="Settings" title="Settings">⚙</button>}>
+            <div className="menu-heading">Settings</div>
+            <Link data-close to="/admin/webhooks" className="menu-item">Webhooks & integrations</Link>
+            <Link data-close to="/admin/email" className="menu-item">Email notifications</Link>
+            <Link data-close to="/admin/delivery" className="menu-item">Delivery log</Link>
+            <Link data-close to="/people" className="menu-item">User management</Link>
+          </Dropdown>
+        )}
         <Dropdown align="right" trigger={({ toggle }) => (
           <button className="avatar-btn" onClick={toggle} aria-label="Account"><Avatar user={user} size={30} /></button>
         )}>
           <div className="menu-heading">{user.displayName}<div className="muted small">{user.emailAddress}</div></div>
-          <Link data-close to="/people" className="menu-item">Profile & password</Link>
+          <Link data-close to="/profile" className="menu-item">Profile, notifications & API tokens</Link>
           <button data-close className="menu-item" onClick={logout}>Log out</button>
         </Dropdown>
       </header>

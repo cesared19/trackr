@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Modal, Spinner } from '../components/ui.jsx';
@@ -23,7 +24,7 @@ export default function People() {
       <div className="page-head">
         <h1>People</h1>
         <div className="head-actions">
-          <button className="btn" onClick={() => setProfile(true)}>Edit my profile</button>
+          <Link className="btn" to="/profile">Edit my profile</Link>
           {isAdmin && <button className="btn btn-primary" onClick={() => setAdding(true)}>Add people</button>}
         </div>
       </div>

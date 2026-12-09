@@ -37,6 +37,18 @@ export default function Reports() {
     <div className="page">
       <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
       <h1>Reports</h1>
+      {project.projectTypeKey === 'scrum' && (
+        <div className="report-links">
+          <Link to={`/projects/${projectKey}/reports/sprint`} className="report-link">
+            <strong>Sprint report &amp; burndown</strong>
+            <span className="muted small">Burndown, completed and incomplete work, scope added or removed mid-sprint, and the full event log.</span>
+          </Link>
+          <Link to="/dashboards" className="report-link">
+            <strong>Dashboards</strong>
+            <span className="muted small">Pie charts, created vs resolved, two-dimensional statistics, sprint health and more.</span>
+          </Link>
+        </div>
+      )}
 
       {project.projectTypeKey === 'scrum' && (
         <section className="report-card">

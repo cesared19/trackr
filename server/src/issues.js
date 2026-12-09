@@ -1,4 +1,4 @@
-import { db, tx, now, HttpError } from './db.js';
+import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 export const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
@@ -164,6 +164,7 @@ export function createIssue(fields, reporterId) {
     );
     const id = Number(info.lastInsertRowid);
     if (reporterId) db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(id, reporterId);
+    afterCommit(() => bus.emit('issue_created', { issueId: id, actorId: reporterId }));
     return db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
   });
 }
@@ -175,10 +176,11 @@ export function updateIssue(keyOrId, fields, actorId) {
     const set = {};
     const log = [];
     const nameOf = (id) => (id == null ? null : db.prepare('SELECT display_name FROM users WHERE id = ?').get(id)?.display_name);
-    const change = (col, field, from, to, fromDisplay = from, toDisplay = to) => {
+    const str = (v) => (v == null ? null : String(v));
+    const change = (col, field, from, to, fromDisplay = from, toDisplay = to, withIds = false) => {
       if (from === to) return;
       set[col] = to;
-      log.push([field, fromDisplay == null ? null : String(fromDisplay), toDisplay == null ? null : String(toDisplay)]);
+      log.push([field, str(fromDisplay), str(toDisplay), withIds ? str(from) : null, withIds ? str(to) : null]);
     };
 
     if ('summary' in fields) {
@@ -204,7 +206,7 @@ export function updateIssue(keyOrId, fields, actorId) {
     if ('storyPoints' in fields) {
       const sp = fields.storyPoints === '' || fields.storyPoints == null ? null : Number(fields.storyPoints);
       if (sp != null && Number.isNaN(sp)) throw new HttpError(400, 'Story points must be a number.');
-      change('story_points', 'Story Points', row.story_points, sp);
+      change('story_points', 'Story Points', row.story_points, sp, row.story_points, sp, true);
     }
     if ('labels' in fields) {
       const l = JSON.stringify(normalizeLabels(fields.labels));
@@ -230,14 +232,14 @@ export function updateIssue(keyOrId, fields, actorId) {
         if (s.state === 'closed') throw new HttpError(400, 'Cannot add issues to a closed sprint.');
       }
       const sn = (id) => (id == null ? null : db.prepare('SELECT name FROM sprints WHERE id = ?').get(id)?.name);
-      change('sprint_id', 'Sprint', row.sprint_id, sid, sn(row.sprint_id), sn(sid));
+      change('sprint_id', 'Sprint', row.sprint_id, sid, sn(row.sprint_id), sn(sid), true);
       if (row.type !== 'Subtask' && row.sprint_id !== sid)
         db.prepare('UPDATE issues SET sprint_id = ? WHERE parent_id = ? AND type = ?').run(sid, row.id, 'Subtask');
     }
     if ('status' in fields) {
       const s = resolveStatus(fields.status);
       const old = db.prepare('SELECT name FROM statuses WHERE id = ?').get(row.status_id).name;
-      change('status_id', 'status', row.status_id, s.id, old, s.name);
+      change('status_id', 'status', row.status_id, s.id, old, s.name, true);
       if (s.id !== row.status_id) {
         const done = s.category === 'done';
         set.resolution = done ? 'Done' : null;
@@ -252,8 +254,12 @@ export function updateIssue(keyOrId, fields, actorId) {
       const ts = now();
       db.prepare(`UPDATE issues SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
         .run(...cols.map((c) => set[c]), ts, row.id);
-      const ins = db.prepare('INSERT INTO changelog (issue_id, author_id, field, from_value, to_value, created_at) VALUES (?,?,?,?,?,?)');
-      for (const [f, a, b] of log) ins.run(row.id, actorId, f, a, b, ts);
+      const ins = db.prepare('INSERT INTO changelog (issue_id, author_id, field, from_value, to_value, from_id, to_id, created_at) VALUES (?,?,?,?,?,?,?,?)');
+      for (const [f, a, b, fi, ti] of log) ins.run(row.id, actorId, f, a, b, fi ?? null, ti ?? null, ts);
+      if (log.length) {
+        const changes = log.map(([field, fromString, toString]) => ({ field, fromString, toString }));
+        afterCommit(() => bus.emit('issue_updated', { issueId: row.id, actorId, changes }));
+      }
     }
     return db.prepare('SELECT * FROM issues WHERE id = ?').get(row.id);
   });

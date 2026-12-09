@@ -1,10 +1,11 @@
 // Agile API — mirrors Jira Software's /rest/agile/1.0 (boards, sprints, backlog, ranking).
 // Each project has exactly one board whose id is the project key.
 import { Router } from 'express';
-import { db, tx, now, HttpError } from '../db.js';
+import { db, tx, now, HttpError, bus, afterCommit } from '../db.js';
 import { authenticate } from '../auth.js';
 import { serializeIssues, getIssueRow, updateIssue, serializeStatus } from '../issues.js';
 import { compileJql } from '../jql.js';
+import { sprintReport } from '../reports.js';
 
 export const agile = Router();
 agile.use(authenticate);
@@ -104,10 +105,13 @@ agile.post('/sprint', (req, res) => {
   const n = db.prepare('SELECT COUNT(*) AS n FROM sprints WHERE project_id = ?').get(p.id).n + 1;
   const info = db.prepare('INSERT INTO sprints (project_id, name, goal, start_date, end_date) VALUES (?,?,?,?,?)')
     .run(p.id, name || `${p.key} Sprint ${n}`, goal, startDate, endDate);
-  res.status(201).json(serializeSprint(getSprint(info.lastInsertRowid)));
+  const sprint = serializeSprint(getSprint(info.lastInsertRowid));
+  bus.emit('sprint_created', { sprint, actorId: req.user.id });
+  res.status(201).json(sprint);
 });
 
 agile.get('/sprint/:id', (req, res) => res.json(serializeSprint(getSprint(req.params.id))));
+agile.get('/sprint/:id/report', (req, res) => res.json(sprintReport(req.params.id)));
 
 agile.get('/sprint/:id/issue', (req, res) => {
   const s = getSprint(req.params.id);
@@ -128,15 +132,21 @@ agile.post('/sprint/:id', (req, res) => {
         throw new HttpError(400, 'This board already has an active sprint. Complete it first.');
       const start = b.startDate ?? now();
       const end = b.endDate ?? new Date(Date.parse(start) + 14 * 864e5).toISOString();
-      db.prepare("UPDATE sprints SET state = 'active', start_date = ?, end_date = ? WHERE id = ?").run(start, end, s.id);
+      db.prepare("UPDATE sprints SET state = 'active', start_date = ?, end_date = ?, activated_at = ? WHERE id = ?").run(start, end, now(), s.id);
+      afterCommit(() => bus.emit('sprint_started', { sprint: serializeSprint(getSprint(s.id)), actorId: req.user.id }));
     } else if (b.state === 'closed' && s.state !== 'closed') {
       if (s.state !== 'active') throw new HttpError(400, 'Only the active sprint can be completed.');
       const target = b.moveIncompleteTo ? getSprint(b.moveIncompleteTo) : null;
       if (target && (target.project_id !== s.project_id || target.state === 'closed')) throw new HttpError(400, 'Invalid target sprint.');
-      const open = db.prepare(`SELECT i.key FROM issues i JOIN statuses st ON st.id = i.status_id
-        WHERE i.sprint_id = ? AND st.category != 'done' AND i.type != 'Subtask'`).all(s.id);
-      for (const { key } of open) updateIssue(key, { sprint: target?.id ?? null }, req.user.id);
-      db.prepare("UPDATE sprints SET state = 'closed', completed_at = ? WHERE id = ?").run(now(), s.id);
+      // Snapshot the sprint as it closes (used by the sprint report), and timestamp completion
+      // *before* moving open issues out so the report doesn't count those moves as removals.
+      const completedAt = now();
+      const members = db.prepare(`SELECT i.id, i.key, i.story_points, st.category FROM issues i JOIN statuses st ON st.id = i.status_id
+        WHERE i.sprint_id = ? AND i.type != 'Subtask'`).all(s.id);
+      const snapshot = members.map((m) => ({ id: m.id, key: m.key, points: m.story_points, done: m.category === 'done' }));
+      db.prepare("UPDATE sprints SET state = 'closed', completed_at = ?, completion_snapshot = ? WHERE id = ?").run(completedAt, JSON.stringify(snapshot), s.id);
+      for (const m of members.filter((x) => x.category !== 'done')) updateIssue(m.key, { sprint: target?.id ?? null }, req.user.id);
+      afterCommit(() => bus.emit('sprint_closed', { sprint: serializeSprint(getSprint(s.id)), actorId: req.user.id }));
     }
     if (b.name !== undefined || b.goal !== undefined || (b.state === undefined && (b.startDate || b.endDate))) {
       db.prepare('UPDATE sprints SET name = ?, goal = ?, start_date = ?, end_date = ? WHERE id = ?').run(
