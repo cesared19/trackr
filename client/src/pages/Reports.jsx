@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
-import { Avatar, Spinner } from '../components/ui.jsx';
+import { Avatar, Spinner, catKey } from '../components/ui.jsx';
 
 export default function Reports() {
   const { projectKey } = useParams();
@@ -22,7 +22,7 @@ export default function Reports() {
 
   // Current sprint progress (stat tiles — a single headline per category, no chart needed)
   const cat = { todo: { n: 0, pts: 0 }, inprogress: { n: 0, pts: 0 }, done: { n: 0, pts: 0 } };
-  board.issues.forEach((i) => { const c = cat[i.fields.status.statusCategory.key]; c.n++; c.pts += i.fields.storyPoints ?? 0; });
+  board.issues.forEach((i) => { const c = cat[catKey(i.fields.status)]; c.n++; c.pts += i.fields.storyPoints ?? 0; });
 
   // Workload: open issues per assignee
   const load = new Map();

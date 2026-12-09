@@ -151,6 +151,10 @@ const FIELD_ALIASES = {
   created: 'created', createddate: 'created', updated: 'updated', updateddate: 'updated',
   resolved: 'resolved', resolutiondate: 'resolved', due: 'due', duedate: 'due', resolution: 'resolution',
   watcher: 'watcher', rank: 'rank',
+  // Jira Cloud custom field ids that Trackr maps to built-in fields (see jira3.js)
+  customfield_10016: 'storypoints', 'cf[10016]': 'storypoints', customfield_10020: 'sprint', 'cf[10020]': 'sprint',
+  // Trackr has no components or versions: those fields are always empty
+  component: 'component', components: 'component', fixversion: 'component', fixversions: 'component', affectedversion: 'component',
 };
 
 function dateValue(v, fn) {
@@ -209,6 +213,7 @@ export function compileJql(src, { currentUserId } = {}) {
         description: "NULLIF(i.description, '')",
       }[f];
       if (f === 'labels') return `${neg ? '' : 'NOT '}EXISTS (SELECT 1 FROM json_each(i.labels))`;
+      if (f === 'component') return neg ? '0' : '1';
       if (!col) throw new JqlError(`field '${field}' cannot be EMPTY`);
       return `${col} IS ${neg ? 'NOT ' : ''}NULL`;
     }
@@ -312,6 +317,8 @@ export function compileJql(src, { currentUserId } = {}) {
       }
       case 'rank':
         throw new JqlError('rank can only be used in ORDER BY');
+      case 'component':
+        return neg ? '1' : '0';
       case 'created': case 'updated': case 'resolved': case 'due': {
         const col = { created: 'i.created_at', updated: 'i.updated_at', resolved: 'i.resolved_at', due: 'i.due_date' }[f];
         if (multi) throw new JqlError(`IN is not supported for date field '${field}'`);

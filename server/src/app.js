@@ -7,6 +7,8 @@ import { session } from './routes/session.js';
 import { attachments } from './routes/attachments.js';
 import { integrations } from './routes/integrations.js';
 import { dashboards } from './routes/dashboards.js';
+import { v3 } from './routes/v3.js';
+import { avatars } from './routes/avatars.js';
 import { authenticate } from './auth.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
@@ -15,12 +17,16 @@ export function createApp() {
   wireNotifications();
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '2mb' }));
+  // strict: false accepts bare JSON strings, which some Jira endpoints take (e.g. POST .../watchers)
+  app.use(express.json({ limit: '2mb', strict: false }));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.use(avatars);
   app.use('/rest/auth/1', session);
   app.use('/rest/api/2', attachments);
   app.use('/rest/api/2', api);
+  app.use('/rest/api/3', attachments);
+  app.use('/rest/api/3', v3);
   app.use('/rest', integrations);
   app.use('/rest', dashboards);
   // Jira's internal sprint-report path, kept for scripts that already call it
@@ -40,7 +46,10 @@ export function createApp() {
   app.use((err, _req, res, _next) => {
     const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
     if (status >= 500) console.error(err);
-    res.status(status).json({ errorMessages: [status >= 500 ? 'Internal server error' : err.message] });
+    res.status(status).json({
+      errorMessages: status >= 500 ? ['Internal server error'] : err.errors && !err.message ? [] : [err.message],
+      errors: (status < 500 && err.errors) || {},
+    });
   });
   return app;
 }

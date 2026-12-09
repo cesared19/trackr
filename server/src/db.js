@@ -191,6 +191,20 @@ addColumn('users', 'email_notifications', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('sprints', 'completion_snapshot', 'TEXT'); // JSON of the sprint's issues at close
 addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was clicked (scope baseline)
 
+// Web links other tools add to an issue (Jira's "remote issue links", e.g. a SparkyTC test case)
+db.exec(`CREATE TABLE IF NOT EXISTS remote_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  global_id TEXT,
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  summary TEXT,
+  application TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS remote_links_global ON remote_links(issue_id, global_id) WHERE global_id IS NOT NULL;`);
+
 // Default workflow: To Do -> In Progress -> In Review -> Done
 if (db.prepare('SELECT COUNT(*) AS n FROM statuses').get().n === 0) {
   const ins = db.prepare('INSERT INTO statuses (name, category, position) VALUES (?, ?, ?)');
@@ -235,8 +249,10 @@ export function tx(fn) {
 }
 
 export class HttpError extends Error {
-  constructor(status, message) {
+  /** `errors` holds field-level messages, like Jira's `{ "errors": { "reporter": "..." } }`. */
+  constructor(status, message, errors) {
     super(message);
     this.status = status;
+    this.errors = errors;
   }
 }

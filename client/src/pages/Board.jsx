@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
-import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner } from '../components/ui.jsx';
+import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, catKey } from '../components/ui.jsx';
 
 export default function Board() {
   const { projectKey } = useParams();
@@ -121,7 +121,7 @@ export default function Board() {
             <div className="board-columns-head">
               {statuses.map((s) => {
                 const n = issues.filter((i) => i.fields.status.id === s.id).length;
-                return <div key={s.id} className="board-col-head">{s.name} <span className="muted">{n}</span>{s.statusCategory.key === 'done' && ' ✓'}</div>;
+                return <div key={s.id} className="board-col-head">{s.name} <span className="muted">{n}</span>{catKey(s) === 'done' && ' ✓'}</div>;
               })}
             </div>
             {lanes.map((lane) => (
@@ -153,7 +153,7 @@ export default function Board() {
 
 function Card({ issue, onOpen, onDragStart, onDragEnd, onDropBefore, dragging }) {
   const f = issue.fields;
-  const done = f.status.statusCategory.key === 'done';
+  const done = catKey(f.status) === 'done';
   return (
     <div className={`card ${dragging ? 'dragging' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }} onDragEnd={onDragEnd}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropBefore(); }}
@@ -182,7 +182,7 @@ export function CompleteSprintModal({ projectKey, sprint, issues, onClose, onDon
   const [moveTo, setMoveTo] = useState('');
   const [error, setError] = useState(null);
   useEffect(() => { api.sprints(projectKey, 'future').then((r) => setTargets(r.values)); }, [projectKey]);
-  const done = issues.filter((i) => i.fields.status.statusCategory.key === 'done').length;
+  const done = issues.filter((i) => catKey(i.fields.status) === 'done').length;
   const open = issues.length - done;
   const submit = async () => {
     try { await api.updateSprint(sprint.id, { state: 'closed', moveIncompleteTo: moveTo || undefined }); onDone(); } catch (e) { setError(e); }

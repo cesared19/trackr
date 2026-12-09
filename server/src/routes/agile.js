@@ -3,15 +3,16 @@
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus, afterCommit } from '../db.js';
 import { authenticate } from '../auth.js';
-import { serializeIssues, getIssueRow, updateIssue, serializeStatus } from '../issues.js';
+import { serializeIssues, getIssueRow, updateIssue, serializeStatus, publicUrl } from '../issues.js';
 import { compileJql } from '../jql.js';
 import { sprintReport } from '../reports.js';
 
 export const agile = Router();
 agile.use(authenticate);
 
+// A board is addressed by its numeric id (as in Jira) or, for Trackr's own client, by the project key
 const getProject = (key) => {
-  const p = db.prepare('SELECT * FROM projects WHERE key = ?').get(key);
+  const p = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(String(key), /^\d+$/.test(String(key)) ? Number(key) : -1);
   if (!p) throw new HttpError(404, `Board not found: ${key}`);
   return p;
 };
@@ -29,32 +30,59 @@ const serializeSprint = (s) => {
   ).get(s.id);
   return {
     id: s.id, name: s.name, goal: s.goal, state: s.state, startDate: s.start_date, endDate: s.end_date,
-    completeDate: s.completed_at, originBoardId: db.prepare('SELECT key FROM projects WHERE id = ?').get(s.project_id)?.key,
+    completeDate: s.completed_at, originBoardId: s.project_id, createdDate: s.created_at,
+    self: `${publicUrl()}/rest/agile/1.0/sprint/${s.id}`,
     stats: { ...stats, doneIssues: stats.doneIssues ?? 0 },
   };
 };
 
 // Optional extra JQL filter applied on top of board queries (quick filters / search box)
+function boardWhere(req, baseWhere, baseParams) {
+  if (!req.query.jql) return { where: baseWhere, params: baseParams };
+  const q = compileJql(req.query.jql, { currentUserId: req.user.id });
+  return { where: `(${baseWhere}) AND (${q.where})`, params: [...baseParams, ...q.params] };
+}
 function boardIssues(req, baseWhere, baseParams, order = 'i.rank ASC') {
-  let where = baseWhere, params = baseParams;
-  if (req.query.jql) {
-    const q = compileJql(req.query.jql, { currentUserId: req.user.id });
-    where = `(${baseWhere}) AND (${q.where})`;
-    params = [...baseParams, ...q.params];
-  }
+  const { where, params } = boardWhere(req, baseWhere, baseParams);
   return serializeIssues(db.prepare(`SELECT i.* FROM issues i WHERE ${where} ORDER BY ${order}`).all(...params));
 }
-
-agile.get('/board', (_req, res) => {
-  res.json({ values: db.prepare('SELECT * FROM projects ORDER BY name').all().map((p) => ({ id: p.key, name: `${p.key} board`, type: p.type, location: { projectKey: p.key, projectName: p.name } })) });
+/** Jira's paged issue list ({ startAt, maxResults, total, issues }); unpaged when maxResults isn't given. */
+function pagedIssues(req, baseWhere, baseParams) {
+  const { where, params } = boardWhere(req, baseWhere, baseParams);
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM issues i WHERE ${where}`).get(...params).n;
+  const startAt = Math.max(Number(req.query.startAt) || 0, 0);
+  const maxResults = req.query.maxResults ? Math.min(Math.max(Number(req.query.maxResults) || 50, 1), 1000) : total;
+  const rows = db.prepare(`SELECT i.* FROM issues i WHERE ${where} ORDER BY i.rank ASC LIMIT ? OFFSET ?`).all(...params, maxResults, startAt);
+  return { expand: 'schema,names', startAt, maxResults, total, isLast: startAt + rows.length >= total, issues: serializeIssues(rows) };
+}
+const serializeBoard = (p) => ({
+  id: p.id, self: `${publicUrl()}/rest/agile/1.0/board/${p.id}`, name: `${p.key} board`, type: p.type,
+  key: p.key, // Trackr's client addresses boards by project key
+  location: { projectId: p.id, projectKey: p.key, projectName: p.name, displayName: `${p.name} (${p.key})`, projectTypeKey: 'software', name: p.name },
 });
+
+agile.get('/board', (req, res) => {
+  const name = String(req.query.name ?? '').toLowerCase();
+  const pk = req.query.projectKeyOrId ? String(req.query.projectKeyOrId) : null;
+  const all = db.prepare('SELECT * FROM projects ORDER BY name').all().map(serializeBoard)
+    .filter((b) => (!name || b.name.toLowerCase().includes(name) || b.location.projectName.toLowerCase().includes(name)) && (!req.query.type || req.query.type.split(',').includes(b.type))
+      && (!pk || b.location.projectKey === pk || String(b.id) === pk));
+  const startAt = Math.max(Number(req.query.startAt) || 0, 0);
+  const maxResults = Math.min(Math.max(Number(req.query.maxResults) || 50, 1), 50);
+  const values = all.slice(startAt, startAt + maxResults);
+  res.json({ maxResults, startAt, total: all.length, isLast: startAt + values.length >= all.length, values });
+});
+agile.get('/board/:key', (req, res, next) => (req.params.key.includes('.') ? next() : res.json(serializeBoard(getProject(req.params.key)))));
 
 agile.get('/board/:key/configuration', (req, res) => {
   const p = getProject(req.params.key);
   const statuses = db.prepare('SELECT * FROM statuses ORDER BY position').all();
   res.json({
-    id: p.key, name: `${p.key} board`, type: p.type,
-    columnConfig: { columns: statuses.map((s) => ({ name: s.name, statuses: [serializeStatus(s)] })) },
+    id: p.id, name: `${p.key} board`, type: p.type, self: `${publicUrl()}/rest/agile/1.0/board/${p.id}/configuration`,
+    location: { type: 'project', key: p.key, id: String(p.id) },
+    filter: { id: String(p.id), self: `${publicUrl()}/rest/api/3/filter/${p.id}` },
+    columnConfig: { columns: statuses.map((s) => ({ name: s.name, statuses: [{ ...serializeStatus(s), self: `${publicUrl()}/rest/api/3/status/${s.id}` }] })), constraintType: 'issueCount' },
+    ranking: { rankCustomFieldId: 10019 },
     estimation: { field: { fieldId: 'storyPoints', displayName: 'Story Points' } },
   });
 });
@@ -64,22 +92,33 @@ agile.get('/board/:key/sprint', (req, res) => {
   const states = (req.query.state ?? 'active,future').split(',');
   const rows = db.prepare(`SELECT * FROM sprints WHERE project_id = ? AND state IN (${states.map(() => '?').join(',')})
     ORDER BY CASE state WHEN 'closed' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, id`).all(p.id, ...states);
-  res.json({ values: rows.map(serializeSprint) });
+  const startAt = Math.max(Number(req.query.startAt) || 0, 0);
+  const maxResults = Math.min(Math.max(Number(req.query.maxResults) || 50, 1), 50);
+  const values = rows.slice(startAt, startAt + maxResults).map(serializeSprint);
+  res.json({ maxResults, startAt, total: rows.length, isLast: startAt + values.length >= rows.length, values });
+});
+
+agile.get('/board/:key/sprint/:id/issue', (req, res) => {
+  const p = getProject(req.params.key);
+  const s = getSprint(req.params.id);
+  if (s.project_id !== p.id) throw new HttpError(404, 'Sprint not found on this board.');
+  res.json(pagedIssues(req, "i.sprint_id = ? AND i.type != 'Epic'", [s.id]));
 });
 
 // Board view: issues of the active sprint (scrum) or all non-epic issues (kanban); sub-tasks excluded like Jira's default
 agile.get('/board/:key/issue', (req, res) => {
   const p = getProject(req.params.key);
   const active = db.prepare("SELECT * FROM sprints WHERE project_id = ? AND state = 'active' ORDER BY id LIMIT 1").get(p.id);
-  let issues;
+  let where, params;
   if (p.type === 'kanban') {
     // Kanban hides Done issues resolved more than 14 days ago
-    issues = boardIssues(req, `i.project_id = ? AND i.type NOT IN ('Epic','Subtask') AND (i.resolved_at IS NULL OR i.resolved_at > ?)`,
-      [p.id, new Date(Date.now() - 14 * 864e5).toISOString()]);
+    where = `i.project_id = ? AND i.type NOT IN ('Epic','Subtask') AND (i.resolved_at IS NULL OR i.resolved_at > ?)`;
+    params = [p.id, new Date(Date.now() - 14 * 864e5).toISOString()];
   } else {
-    issues = active ? boardIssues(req, `i.sprint_id = ? AND i.type NOT IN ('Epic','Subtask')`, [active.id]) : [];
+    where = active ? `i.sprint_id = ? AND i.type NOT IN ('Epic','Subtask')` : '0';
+    params = active ? [active.id] : [];
   }
-  res.json({ sprint: active ? serializeSprint(active) : null, issues });
+  res.json({ sprint: active ? serializeSprint(active) : null, ...pagedIssues(req, where, params) });
 });
 
 // Backlog view: every sprint (active+future) with its issues, then the backlog
@@ -115,7 +154,7 @@ agile.get('/sprint/:id/report', (req, res) => res.json(sprintReport(req.params.i
 
 agile.get('/sprint/:id/issue', (req, res) => {
   const s = getSprint(req.params.id);
-  res.json({ issues: boardIssues(req, 'i.sprint_id = ?', [s.id]) });
+  res.json(pagedIssues(req, 'i.sprint_id = ?', [s.id]));
 });
 
 /**

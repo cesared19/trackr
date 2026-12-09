@@ -1,0 +1,419 @@
+// Jira Cloud REST API v3 (/rest/api/3): the surface tools built for Jira Cloud call — SparkyTC, co-bord,
+// ProDash and other scripts. Rich text is Atlassian Document Format; search is the enhanced /search/jql
+// with nextPageToken paging; users carry accountType and avatarUrls; errors use { errorMessages, errors }.
+import { Router } from 'express';
+import { db, tx, now, HttpError, bus } from '../db.js';
+import { authenticate } from '../auth.js';
+import {
+  ISSUE_TYPES, PRIORITIES, serializeUser, getIssueRow, createIssue, updateIssue, addComment, publicUrl,
+} from '../issues.js';
+import { adfToText } from '../adf.js';
+import {
+  serializeIssuesV3, parseFieldList, ALL_FIELDS, projectV3, allIssueTypes, issueTypeV3, issueTypeName, priorityName,
+  priorityV3, statusV3, commentV3, fieldList, searchV3, STORY_POINTS_FIELD, SPRINT_FIELD, STATUS_CATEGORIES,
+} from '../jira3.js';
+import { api as v2 } from './api.js';
+
+export const v3 = Router();
+v3.use(authenticate);
+
+const userRow = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+const getProject = (ref) => {
+  const p = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(String(ref).toUpperCase(), Number(ref) || -1);
+  if (!p) throw new HttpError(404, `No project could be found with key '${ref}'.`);
+  return p;
+};
+const page = (values, req, extra = {}) => {
+  const startAt = Math.max(Number(req.query.startAt) || 0, 0);
+  const maxResults = Math.min(Math.max(Number(req.query.maxResults) || 50, 1), 1000);
+  const slice = values.slice(startAt, startAt + maxResults);
+  return { self: `${publicUrl()}${req.originalUrl}`, maxResults, startAt, total: values.length, isLast: startAt + slice.length >= values.length, values: slice, ...extra };
+};
+
+/** Jira v3 field values -> Trackr's internal field names. */
+function fromV3Fields(fields = {}) {
+  const out = { ...fields };
+  if ('description' in out) out.description = adfToText(out.description);
+  if ('issuetype' in out) out.issuetype = issueTypeName(out.issuetype);
+  if ('priority' in out) out.priority = priorityName(out.priority);
+  if (STORY_POINTS_FIELD in out) { out.storyPoints = out[STORY_POINTS_FIELD]; delete out[STORY_POINTS_FIELD]; }
+  if (SPRINT_FIELD in out) {
+    const v = out[SPRINT_FIELD];
+    out.sprint = Array.isArray(v) ? (v.at(-1)?.id ?? v.at(-1) ?? null) : (v?.id ?? v);
+    delete out[SPRINT_FIELD];
+  }
+  for (const k of ['components', 'fixVersions', 'versions', 'environment', 'timetracking']) delete out[k];
+  return out;
+}
+
+/** Jira's `update` verbs: { labels: [{ add }, { remove }, { set }], comment: [{ add: { body } }], ... }. */
+function applyUpdateOps(row, update = {}, fields, actorId) {
+  for (const [field, ops] of Object.entries(update)) {
+    if (!Array.isArray(ops)) continue;
+    if (field === 'comment') {
+      for (const op of ops) if (op.add) addComment(row, actorId, adfToText(op.add.body));
+      continue;
+    }
+    if (field === 'labels') {
+      let labels = fields.labels ?? JSON.parse(row.labels || '[]');
+      for (const op of ops) {
+        if (op.set) labels = op.set;
+        if (op.add) labels = [...labels, op.add];
+        if (op.remove) labels = labels.filter((l) => l !== op.remove);
+      }
+      fields.labels = labels;
+      continue;
+    }
+    const set = ops.find((o) => 'set' in o);
+    if (set) Object.assign(fields, fromV3Fields({ [field]: set.set }));
+  }
+}
+
+// ---------------- Server, myself, users ----------------
+v3.get('/serverInfo', (_req, res) => res.json({
+  baseUrl: publicUrl(), version: '1001.0.0-SNAPSHOT', versionNumbers: [1001, 0, 0], deploymentType: 'Cloud',
+  buildNumber: 100000, serverTitle: 'Trackr', serverTime: now(),
+}));
+v3.get('/myself', (req, res) => res.json({ self: `${publicUrl()}/rest/api/3/user?accountId=${req.user.id}`, ...serializeUser(req.user), locale: 'en_US', groups: { size: 1, items: [] } }));
+
+const searchUsers = (query, max, includeInactive = false) => db.prepare(
+  `SELECT * FROM users WHERE (display_name LIKE ? OR email LIKE ?) ${includeInactive ? '' : 'AND active = 1'} ORDER BY display_name LIMIT ?`,
+).all(`%${query ?? ''}%`, `%${query ?? ''}%`, Math.min(Number(max) || 50, 1000)).map(serializeUser);
+
+v3.get('/user', (req, res) => {
+  const u = userRow(Number(req.query.accountId) || -1);
+  if (!u) throw new HttpError(404, `Specified user does not exist or you do not have required permissions`);
+  res.json({ self: `${publicUrl()}/rest/api/3/user?accountId=${u.id}`, ...serializeUser(u) });
+});
+v3.get('/user/search', (req, res) => res.json(searchUsers(req.query.query ?? req.query.username, req.query.maxResults, true)));
+v3.get('/users/search', (req, res) => res.json(searchUsers('', req.query.maxResults, true)));
+v3.get('/users', (req, res) => res.json(searchUsers('', req.query.maxResults, true)));
+// Everyone active can be assigned anything (Trackr has no per-project permission schemes)
+v3.get('/user/assignable/search', (req, res) => {
+  if (req.query.issueKey) getIssueRow(req.query.issueKey);
+  else if (req.query.project) getProject(req.query.project);
+  res.json(searchUsers(req.query.query ?? req.query.username, req.query.maxResults));
+});
+v3.get('/user/assignable/multiProjectSearch', (req, res) => res.json(searchUsers(req.query.query, req.query.maxResults)));
+v3.get('/user/picker', (req, res) => {
+  const users = searchUsers(req.query.query, req.query.maxResults);
+  res.json({ users: users.map((u) => ({ accountId: u.accountId, displayName: u.displayName, html: u.displayName, avatarUrl: u.avatarUrls['24x24'] })), total: users.length, header: `Showing ${users.length} matching users` });
+});
+
+// Trackr has two roles: admins can do everything; members everything but administration
+const ADMIN_ONLY = new Set(['ADMINISTER', 'ADMINISTER_PROJECTS', 'SYSTEM_ADMIN']);
+v3.get('/mypermissions', (req, res) => {
+  if (req.query.projectKey) getProject(req.query.projectKey);
+  if (req.query.issueKey) getIssueRow(req.query.issueKey);
+  const keys = String(req.query.permissions ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+  if (!keys.length) throw new HttpError(400, 'The permissions query parameter is required.');
+  res.json({
+    permissions: Object.fromEntries(keys.map((key, i) => [key, {
+      id: String(i + 1), key, name: key.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()),
+      type: ADMIN_ONLY.has(key) ? 'GLOBAL' : 'PROJECT', description: '', havePermission: !ADMIN_ONLY.has(key) || req.user.role === 'admin',
+    }])),
+  });
+});
+
+// ---------------- Metadata ----------------
+v3.get('/status', (_req, res) => res.json(db.prepare('SELECT * FROM statuses ORDER BY position').all().map(statusV3)));
+v3.get('/status/:id', (req, res) => {
+  const s = db.prepare('SELECT * FROM statuses WHERE id = ? OR lower(name) = lower(?)').get(Number(req.params.id) || -1, req.params.id);
+  if (!s) throw new HttpError(404, 'The status does not exist.');
+  res.json(statusV3(s));
+});
+v3.get('/statuscategory', (_req, res) => res.json(Object.values(STATUS_CATEGORIES).map((c) => ({ self: `${publicUrl()}/rest/api/3/statuscategory/${c.id}`, ...c }))));
+v3.get('/priority', (_req, res) => res.json(PRIORITIES.map(priorityV3)));
+v3.get('/priority/search', (req, res) => res.json(page(PRIORITIES.map(priorityV3), req)));
+v3.get('/issuetype', (_req, res) => res.json(allIssueTypes()));
+v3.get('/issuetype/project', (_req, res) => res.json(allIssueTypes()));
+v3.get('/issuetype/:id', (req, res) => {
+  const name = ISSUE_TYPES[Number(req.params.id) - 1];
+  if (!name) throw new HttpError(404, 'The issue type does not exist.');
+  res.json(issueTypeV3(name));
+});
+v3.get('/resolution', (_req, res) => res.json([{ self: `${publicUrl()}/rest/api/3/resolution/10000`, id: '10000', name: 'Done', description: 'Work has been completed on this issue.' }]));
+v3.get('/field', (_req, res) => res.json(fieldList()));
+v3.get('/label', (req, res) => {
+  const rows = db.prepare('SELECT DISTINCT j.value AS v FROM issues, json_each(issues.labels) j ORDER BY v').all();
+  res.json(page(rows.map((r) => r.v), req));
+});
+
+// ---------------- Projects ----------------
+v3.get('/project', (_req, res) => res.json(db.prepare('SELECT * FROM projects ORDER BY name').all().map((p) => projectV3(p))));
+v3.get('/project/search', (req, res) => {
+  const q = String(req.query.query ?? '').toLowerCase();
+  const keys = req.query.keys ? [].concat(req.query.keys).flatMap((k) => String(k).split(',')).map((k) => k.toUpperCase()) : null;
+  let rows = db.prepare('SELECT * FROM projects').all()
+    .filter((p) => (!q || p.name.toLowerCase().includes(q) || p.key.toLowerCase().includes(q)) && (!keys || keys.includes(p.key)));
+  const order = String(req.query.orderBy ?? 'key');
+  const desc = order.startsWith('-');
+  const col = order.replace(/^[+-]/, '');
+  rows.sort((a, b) => String(col === 'name' ? a.name : a.key).localeCompare(String(col === 'name' ? b.name : b.key)) * (desc ? -1 : 1));
+  const withTypes = String(req.query.expand ?? '').includes('issueTypes');
+  res.json(page(rows.map((p) => projectV3(p, { withIssueTypes: withTypes })), req, { nextPage: undefined }));
+});
+v3.get('/project/:key', (req, res) => res.json(projectV3(getProject(req.params.key))));
+v3.get('/project/:key/components', (req, res) => { getProject(req.params.key); res.json([]); });
+v3.get('/project/:key/component', (req, res) => { getProject(req.params.key); res.json(page([], req)); });
+v3.get('/project/:key/versions', (req, res) => { getProject(req.params.key); res.json([]); });
+v3.get('/project/:key/statuses', (req, res) => {
+  getProject(req.params.key);
+  const statuses = db.prepare('SELECT * FROM statuses ORDER BY position').all().map(statusV3);
+  res.json(allIssueTypes().map((t) => ({ self: t.self, id: t.id, name: t.name, subtask: t.subtask, statuses })));
+});
+
+// Create metadata (what SparkyTC and similar tools call before creating an issue)
+const createFields = (type) => {
+  const f = {
+    summary: { required: true, schema: { type: 'string', system: 'summary' }, name: 'Summary', key: 'summary', hasDefaultValue: false, operations: ['set'] },
+    issuetype: { required: true, schema: { type: 'issuetype', system: 'issuetype' }, name: 'Issue Type', key: 'issuetype', hasDefaultValue: false, operations: [], allowedValues: [issueTypeV3(type)] },
+    project: { required: true, schema: { type: 'project', system: 'project' }, name: 'Project', key: 'project', hasDefaultValue: false, operations: ['set'] },
+    description: { required: false, schema: { type: 'string', system: 'description' }, name: 'Description', key: 'description', hasDefaultValue: false, operations: ['set'] },
+    reporter: { required: false, schema: { type: 'user', system: 'reporter' }, name: 'Reporter', key: 'reporter', hasDefaultValue: true, operations: ['set'] },
+    assignee: { required: false, schema: { type: 'user', system: 'assignee' }, name: 'Assignee', key: 'assignee', hasDefaultValue: false, operations: ['set'] },
+    priority: { required: false, schema: { type: 'priority', system: 'priority' }, name: 'Priority', key: 'priority', hasDefaultValue: true, operations: ['set'], allowedValues: PRIORITIES.map(priorityV3), defaultValue: priorityV3('Medium') },
+    labels: { required: false, schema: { type: 'array', items: 'string', system: 'labels' }, name: 'Labels', key: 'labels', hasDefaultValue: false, operations: ['add', 'set', 'remove'] },
+    duedate: { required: false, schema: { type: 'date', system: 'duedate' }, name: 'Due date', key: 'duedate', hasDefaultValue: false, operations: ['set'] },
+    parent: { required: type === 'Subtask', schema: { type: 'issuelink', system: 'parent' }, name: 'Parent', key: 'parent', hasDefaultValue: false, operations: ['set'] },
+    [STORY_POINTS_FIELD]: { required: false, schema: { type: 'number', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:float', customId: 10016 }, name: 'Story Points', key: STORY_POINTS_FIELD, hasDefaultValue: false, operations: ['set'] },
+    [SPRINT_FIELD]: { required: false, schema: { type: 'array', items: 'json', custom: 'com.pyxis.greenhopper.jira:gh-sprint', customId: 10020 }, name: 'Sprint', key: SPRINT_FIELD, hasDefaultValue: false, operations: ['set'] },
+  };
+  return Object.entries(f).map(([fieldId, v]) => ({ fieldId, ...v }));
+};
+v3.get('/issue/createmeta/:key/issuetypes', (req, res) => {
+  getProject(req.params.key);
+  const p = page(allIssueTypes(), req);
+  res.json({ maxResults: p.maxResults, startAt: p.startAt, total: p.total, issueTypes: p.values });
+});
+v3.get('/issue/createmeta/:key/issuetypes/:typeId', (req, res) => {
+  getProject(req.params.key);
+  const type = ISSUE_TYPES[Number(req.params.typeId) - 1];
+  if (!type) throw new HttpError(404, 'The issue type does not exist.');
+  const p = page(createFields(type), req);
+  res.json({ maxResults: p.maxResults, startAt: p.startAt, total: p.total, fields: p.values, results: p.values });
+});
+v3.get('/issue/createmeta', (req, res) => {
+  const keys = req.query.projectKeys ? String(req.query.projectKeys).split(',') : null;
+  const projects = db.prepare('SELECT * FROM projects ORDER BY key').all().filter((p) => !keys || keys.includes(p.key));
+  const withFields = String(req.query.expand ?? '').includes('fields');
+  res.json({
+    expand: 'projects',
+    projects: projects.map((p) => ({
+      ...projectV3(p, { withIssueTypes: false }),
+      issuetypes: ISSUE_TYPES.map((t) => ({ ...issueTypeV3(t), ...(withFields ? { fields: Object.fromEntries(createFields(t).map((f) => [f.fieldId, f])) } : {}) })),
+    })),
+  });
+});
+
+// ---------------- Issues ----------------
+v3.post('/issue', (req, res) => {
+  const fields = fromV3Fields(req.body?.fields ?? {});
+  let reporterId = req.user.id;
+  if (fields.reporter) {
+    const ref = fields.reporter.accountId ?? fields.reporter.id ?? fields.reporter;
+    const u = db.prepare('SELECT id FROM users WHERE id = ? AND active = 1').get(Number(ref) || -1);
+    if (!u) throw new HttpError(400, '', { reporter: 'Specify a valid value for reporter' });
+    reporterId = u.id;
+  }
+  delete fields.reporter;
+  if (!fields.summary) throw new HttpError(400, '', { summary: 'You must specify a summary of the issue.' });
+  if (!fields.project) throw new HttpError(400, '', { project: 'Specify a valid project ID or key' });
+  const row = tx(() => {
+    const created = createIssue(fields, reporterId);
+    if (req.body?.update) {
+      const extra = {};
+      applyUpdateOps(created, req.body.update, extra, req.user.id);
+      if (Object.keys(extra).length) return updateIssue(created.id, extra, req.user.id);
+    }
+    return created;
+  });
+  res.status(201).json({ id: String(row.id), key: row.key, self: `${publicUrl()}/rest/api/3/issue/${row.id}` });
+});
+
+v3.post('/issue/bulk', (req, res) => {
+  const issues = [], errors = [];
+  (req.body?.issueUpdates ?? []).forEach((u, i) => {
+    try {
+      const row = createIssue(fromV3Fields(u.fields ?? {}), req.user.id);
+      issues.push({ id: String(row.id), key: row.key, self: `${publicUrl()}/rest/api/3/issue/${row.id}` });
+    } catch (e) {
+      errors.push({ status: e.status ?? 500, elementErrors: { errorMessages: [e.message], errors: e.errors ?? {} }, failedElementNumber: i });
+    }
+  });
+  res.status(201).json({ issues, errors });
+});
+
+v3.get('/issue/:key', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const [issue] = serializeIssuesV3([row], { fields: parseFieldList(req.query.fields, ['*all']), expand: req.query.expand });
+  res.json(issue);
+});
+
+v3.put('/issue/:key', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  tx(() => {
+    const fields = fromV3Fields(req.body?.fields ?? {});
+    applyUpdateOps(row, req.body?.update, fields, req.user.id);
+    if (Object.keys(fields).length) updateIssue(row.id, fields, req.user.id);
+  });
+  if (req.query.returnIssue === 'true') return res.json(serializeIssuesV3([getIssueRow(row.id)])[0]);
+  res.status(204).end();
+});
+
+v3.put('/issue/:key/assignee', (req, res) => {
+  const ref = req.body?.accountId;
+  // accountId "-1" means the project's default assignee in Jira; Trackr has none, so it unassigns
+  updateIssue(req.params.key, { assignee: ref == null || ref === '-1' ? null : ref }, req.user.id);
+  res.status(204).end();
+});
+
+v3.get('/issue/:key/transitions', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const statuses = db.prepare('SELECT * FROM statuses WHERE id != ? ORDER BY position').all(row.status_id);
+  res.json({
+    expand: 'transitions',
+    transitions: statuses.map((s) => ({
+      id: String(s.id), name: s.name, to: statusV3(s), hasScreen: false, isGlobal: true, isInitial: false,
+      isAvailable: true, isConditional: false, isLooped: false,
+    })),
+  });
+});
+v3.post('/issue/:key/transitions', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const t = req.body?.transition;
+  if (!t?.id) throw new HttpError(400, 'Transition id must be specified.');
+  const target = db.prepare('SELECT * FROM statuses WHERE id = ?').get(Number(t.id) || -1);
+  if (!target || target.id === row.status_id) throw new HttpError(400, `Transition id '${t.id}' is not valid for this issue.`);
+  tx(() => {
+    const fields = fromV3Fields(req.body?.fields ?? {});
+    applyUpdateOps(row, req.body?.update, fields, req.user.id);
+    updateIssue(row.id, { ...fields, status: target.id }, req.user.id);
+  });
+  res.status(204).end();
+});
+
+// Comments (bodies in ADF)
+v3.get('/issue/:key/comment', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const desc = String(req.query.orderBy ?? 'created').startsWith('-');
+  const all = db.prepare(`SELECT * FROM comments WHERE issue_id = ? ORDER BY created_at ${desc ? 'DESC' : 'ASC'}, id ${desc ? 'DESC' : 'ASC'}`).all(row.id);
+  const startAt = Math.max(Number(req.query.startAt) || 0, 0);
+  const maxResults = Math.min(Math.max(Number(req.query.maxResults) || 5000, 1), 5000);
+  res.json({ startAt, maxResults, total: all.length, comments: all.slice(startAt, startAt + maxResults).map(commentV3) });
+});
+v3.post('/issue/:key/comment', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  res.status(201).json(commentV3(addComment(row, req.user.id, adfToText(req.body?.body))));
+});
+v3.get('/issue/:key/comment/:id', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const c = db.prepare('SELECT * FROM comments WHERE id = ? AND issue_id = ?').get(Number(req.params.id), row.id);
+  if (!c) throw new HttpError(404, 'Can not find a comment for the id.');
+  res.json(commentV3(c));
+});
+// Edit/delete reuse the v2 handlers after converting the body to text
+const adfBodyToText = (req, _res, next) => { if (req.body?.body !== undefined) req.body.body = adfToText(req.body.body); next(); };
+v3.put('/issue/:key/comment/:id', adfBodyToText, (req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (v2comment) => json(commentV3(db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(v2comment.id))));
+  next();
+});
+
+// Remote links (e.g. "Test case in SparkyTC", "Board in co-bord")
+const remoteLinkV3 = (l) => ({
+  id: l.id, self: `${publicUrl()}/rest/api/3/issue/${l.issue_id}/remotelink/${l.id}`, globalId: l.global_id ?? undefined,
+  application: l.application ? JSON.parse(l.application) : {}, relationship: 'mentioned in',
+  object: { url: l.url, title: l.title, summary: l.summary ?? undefined, icon: {} },
+});
+v3.get('/issue/:key/remotelink', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const rows = db.prepare(`SELECT * FROM remote_links WHERE issue_id = ? ${req.query.globalId ? 'AND global_id = ?' : ''} ORDER BY id`)
+    .all(row.id, ...(req.query.globalId ? [req.query.globalId] : []));
+  res.json(rows.map(remoteLinkV3));
+});
+v3.post('/issue/:key/remotelink', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const { globalId = null, object = {}, application = null } = req.body ?? {};
+  if (!object.url || !object.title) throw new HttpError(400, '', { object: 'The remote link object must have a url and a title.' });
+  if (!/^https?:\/\//i.test(object.url)) throw new HttpError(400, '', { url: 'Only http and https links are allowed.' });
+  const existing = globalId && db.prepare('SELECT * FROM remote_links WHERE issue_id = ? AND global_id = ?').get(row.id, globalId);
+  if (existing) {
+    db.prepare('UPDATE remote_links SET url = ?, title = ?, summary = ?, application = ? WHERE id = ?')
+      .run(object.url, object.title, object.summary ?? null, application ? JSON.stringify(application) : null, existing.id);
+    return res.status(200).json({ id: existing.id, self: remoteLinkV3(existing).self });
+  }
+  const info = db.prepare('INSERT INTO remote_links (issue_id, global_id, url, title, summary, application, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(row.id, globalId, object.url, object.title, object.summary ?? null, application ? JSON.stringify(application) : null, req.user.id, now());
+  db.prepare('UPDATE issues SET updated_at = ? WHERE id = ?').run(now(), row.id);
+  bus.emit('remotelink_created', { issueId: row.id, actorId: req.user.id, link: { url: object.url, title: object.title } });
+  res.status(201).json({ id: Number(info.lastInsertRowid), self: `${publicUrl()}/rest/api/3/issue/${row.id}/remotelink/${info.lastInsertRowid}` });
+});
+v3.delete('/issue/:key/remotelink/:id', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const info = db.prepare('DELETE FROM remote_links WHERE id = ? AND issue_id = ?').run(Number(req.params.id), row.id);
+  if (!info.changes) throw new HttpError(404, 'Remote link not found.');
+  res.status(204).end();
+});
+v3.delete('/issue/:key/remotelink', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  db.prepare('DELETE FROM remote_links WHERE issue_id = ? AND global_id = ?').run(row.id, String(req.query.globalId ?? ''));
+  res.status(204).end();
+});
+
+v3.get('/issue/:key/changelog', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const [issue] = serializeIssuesV3([row], { fields: new Set(), expand: 'changelog' });
+  res.json(page(issue.changelog.histories, req));
+});
+
+v3.get('/issue/:key/watchers', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const watchers = db.prepare('SELECT u.* FROM watchers w JOIN users u ON u.id = w.user_id WHERE w.issue_id = ?').all(row.id).map(serializeUser);
+  res.json({ self: `${publicUrl()}/rest/api/3/issue/${row.key}/watchers`, isWatching: watchers.some((w) => w.accountId === String(req.user.id)), watchCount: watchers.length, watchers });
+});
+v3.post('/issue/:key/watchers', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  // Jira's body is the accountId as a bare JSON string
+  const ref = typeof req.body === 'string' ? req.body : req.body?.accountId;
+  const id = Number(ref) || req.user.id;
+  if (!userRow(id)) throw new HttpError(404, 'The user does not exist.');
+  db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(row.id, id);
+  res.status(204).end();
+});
+
+// ---------------- Search ----------------
+function enhancedSearch(req, res, b) {
+  const startAt = b.nextPageToken ? Number(Buffer.from(String(b.nextPageToken), 'base64url').toString()) || 0 : 0;
+  const maxResults = Math.min(Math.max(Number(b.maxResults) || 50, 1), 5000);
+  const r = searchV3({ jql: b.jql, fields: b.fields, expand: Array.isArray(b.expand) ? b.expand.join(',') : b.expand, startAt, maxResults, userId: req.user.id });
+  res.json({
+    issues: r.issues,
+    isLast: !r.more,
+    ...(r.more ? { nextPageToken: Buffer.from(String(startAt + maxResults)).toString('base64url') } : {}),
+  });
+}
+v3.post('/search/jql', (req, res) => enhancedSearch(req, res, req.body ?? {}));
+v3.get('/search/jql', (req, res) => enhancedSearch(req, res, req.query));
+v3.post('/search/approximate-count', (req, res) => res.json({ count: searchV3({ jql: req.body?.jql, maxResults: 0, userId: req.user.id }).count() }));
+
+// The older offset-paged search, which Jira Cloud has retired but many scripts still call
+function legacySearch(req, res, b) {
+  const startAt = Math.max(Number(b.startAt) || 0, 0);
+  const maxResults = Math.min(Math.max(Number(b.maxResults) || 50, 0), 1000);
+  const r = searchV3({ jql: b.jql, fields: b.fields, expand: b.expand, startAt, maxResults, userId: req.user.id, defaultFields: ['*navigable'] });
+  res.json({ expand: 'schema,names', startAt, maxResults, total: r.count(), issues: r.issues });
+}
+v3.get('/search', (req, res) => legacySearch(req, res, req.query));
+v3.post('/search', (req, res) => legacySearch(req, res, req.body ?? {}));
+
+v3.get('/issue/picker', (req, res) => {
+  const q = String(req.query.query ?? '').trim();
+  const rows = db.prepare('SELECT * FROM issues WHERE key LIKE ? OR summary LIKE ? ORDER BY updated_at DESC LIMIT 20').all(`${q.toUpperCase()}%`, `%${q}%`);
+  res.json({ sections: [{ label: 'History Search', id: 'hs', issues: rows.map((r) => ({ id: r.id, key: r.key, keyHtml: r.key, summary: r.summary, summaryText: r.summary, img: '' })) }] });
+});
+
+// Everything else (filters, delete issue, comment delete, attachments...) behaves as in v2
+v3.use(v2);
+
+export { ALL_FIELDS };

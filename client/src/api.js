@@ -20,7 +20,7 @@ async function request(method, path, body) {
   }
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, data?.errorMessages?.join(' ') || res.statusText);
+  if (!res.ok) throw new ApiError(res.status, [...(data?.errorMessages ?? []), ...Object.values(data?.errors ?? {})].filter(Boolean).join(' ') || res.statusText);
   return data;
 }
 
@@ -29,6 +29,9 @@ const G = '/rest/agile/1.0';
 const enc = encodeURIComponent;
 
 export const api = {
+  // web links other tools add (Jira's remote links, v3 API)
+  remoteLinks: (key) => request('GET', `/rest/api/3/issue/${enc(key)}/remotelink`),
+  deleteRemoteLink: (key, id) => request('DELETE', `/rest/api/3/issue/${enc(key)}/remotelink/${id}`),
   // auth
   config: () => request('GET', '/rest/auth/1/config'),
   login: (email, password) => request('POST', '/rest/auth/1/session', { email, password }),

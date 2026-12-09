@@ -3,6 +3,9 @@ import { useApp } from '../App.jsx';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 export const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
+// The API speaks Jira's status categories (new / indeterminate / done); the UI styles them as todo / inprogress / done.
+const CATEGORY_CLASS = { new: 'todo', indeterminate: 'inprogress', done: 'done' };
+export const catKey = (status) => CATEGORY_CLASS[status?.statusCategory?.key] ?? 'todo';
 
 export function Avatar({ user, size = 24, title }) {
   if (!user) {
@@ -60,7 +63,7 @@ export function PriorityIcon({ priority, size = 16 }) {
 
 export function StatusLozenge({ status }) {
   if (!status) return null;
-  return <span className={`lozenge lozenge-${status.statusCategory.key}`}>{status.name}</span>;
+  return <span className={`lozenge lozenge-${catKey(status)}`}>{status.name}</span>;
 }
 
 export function EpicLozenge({ epic }) {

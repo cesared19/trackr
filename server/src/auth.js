@@ -34,6 +34,7 @@ export const pickColor = (seed) => COLORS[[...seed].reduce((a, c) => a + c.charC
  * or `Authorization: Basic base64(email:password)` (scripts/CLI, like Jira's REST API).
  */
 export function authenticate(req, _res, next) {
+  if (req.user) return next(); // already authenticated by an outer router
   const header = req.get('authorization') || '';
   let user;
   if (header.startsWith('Bearer ')) {

@@ -2,7 +2,13 @@ import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 export const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
-const CATEGORY_NAMES = { todo: 'To Do', inprogress: 'In Progress', done: 'Done' };
+// Trackr stores categories as todo/inprogress/done; the API speaks Jira's status categories.
+export const STATUS_CATEGORIES = {
+  todo: { id: 2, key: 'new', colorName: 'blue-gray', name: 'To Do' },
+  inprogress: { id: 4, key: 'indeterminate', colorName: 'yellow', name: 'In Progress' },
+  done: { id: 3, key: 'done', colorName: 'green', name: 'Done' },
+};
+export const publicUrl = () => (process.env.APP_URL || `http://localhost:${process.env.PORT || 8080}`).replace(/\/$/, '');
 
 export function serializeUser(u) {
   if (!u || u.id == null) return null;
@@ -13,6 +19,9 @@ export function serializeUser(u) {
     avatarColor: u.avatar_color,
     active: !!u.active,
     role: u.role,
+    accountType: 'atlassian',
+    avatarUrls: Object.fromEntries(['16x16', '24x24', '32x32', '48x48'].map((k) => [k, `${publicUrl()}/avatar/${u.id}.svg`])),
+    timeZone: 'UTC',
   };
 }
 
@@ -21,7 +30,7 @@ export function serializeStatus(s) {
     id: String(s.id),
     name: s.name,
     position: s.position,
-    statusCategory: { key: s.category, name: CATEGORY_NAMES[s.category] },
+    statusCategory: STATUS_CATEGORIES[s.category],
   };
 }
 
@@ -263,4 +272,22 @@ export function updateIssue(keyOrId, fields, actorId) {
     }
     return db.prepare('SELECT * FROM issues WHERE id = ?').get(row.id);
   });
+}
+
+export const serializeComment = (c) => ({
+  id: String(c.id), body: c.body, created: c.created_at, updated: c.updated_at,
+  author: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(c.author_id)),
+});
+
+/** Adds a comment (the author starts watching the issue) and returns the stored row. */
+export function addComment(row, authorId, text) {
+  const body = String(text ?? '').trim();
+  if (!body) throw new HttpError(400, 'Comment body is required.', { comment: 'Comment body can not be empty!' });
+  const ts = now();
+  const info = db.prepare('INSERT INTO comments (issue_id, author_id, body, created_at, updated_at) VALUES (?,?,?,?,?)').run(row.id, authorId, body, ts, ts);
+  db.prepare('UPDATE issues SET updated_at = ? WHERE id = ?').run(ts, row.id);
+  db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(row.id, authorId);
+  const stored = db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid);
+  bus.emit('comment_created', { issueId: row.id, actorId: authorId, comment: serializeComment(stored) });
+  return stored;
 }

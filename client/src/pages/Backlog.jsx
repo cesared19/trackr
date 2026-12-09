@@ -4,8 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import {
-  Avatar, Dropdown, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate,
-} from '../components/ui.jsx';
+  Avatar, Dropdown, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate, catKey } from '../components/ui.jsx';
 import { CompleteSprintModal } from './Board.jsx';
 
 export default function Backlog() {
@@ -95,7 +94,7 @@ export default function Backlog() {
           {containers.map((c) => {
             const list = filter(c.issues);
             const pts = { todo: 0, inprogress: 0, done: 0 };
-            c.issues.forEach((i) => { pts[i.fields.status.statusCategory.key] += i.fields.storyPoints ?? 0; });
+            c.issues.forEach((i) => { pts[catKey(i.fields.status)] += i.fields.storyPoints ?? 0; });
             const isCollapsed = collapsed.has(c.id);
             return (
               <section key={c.id} className={`backlog-container ${drag ? 'drop-target' : ''}`}
@@ -136,7 +135,7 @@ export default function Backlog() {
                           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); move(c.id, i.key); }}
                           onClick={() => select(i.key)}>
                           <IssueTypeIcon type={i.fields.issuetype.name} />
-                          <span className={`issue-key ${i.fields.status.statusCategory.key === 'done' ? 'done' : ''}`}>{i.key}</span>
+                          <span className={`issue-key ${catKey(i.fields.status) === 'done' ? 'done' : ''}`}>{i.key}</span>
                           <span className="grow summary">{i.fields.summary}</span>
                           <EpicLozenge epic={i.fields.parent} />
                           <StatusLozenge status={i.fields.status} />

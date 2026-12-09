@@ -4,7 +4,7 @@ import { db, tx, now, HttpError, bus } from '../db.js';
 import { authenticate, requireAdmin, hashPassword, pickColor } from '../auth.js';
 import {
   ISSUE_TYPES, PRIORITIES, serializeUser, serializeStatus, serializeIssue, serializeIssues,
-  getIssueRow, createIssue, updateIssue,
+  getIssueRow, createIssue, updateIssue, serializeComment, addComment,
 } from '../issues.js';
 import { compileJql } from '../jql.js';
 import { removeStoredFiles } from './attachments.js';
@@ -190,26 +190,13 @@ api.delete('/issue/:key/watchers', (req, res) => {
 });
 
 // Comments
-const serializeComment = (c) => ({
-  id: String(c.id), body: c.body, created: c.created_at, updated: c.updated_at,
-  author: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(c.author_id)),
-});
 api.get('/issue/:key/comment', (req, res) => {
   const row = getIssueRow(req.params.key);
   const comments = db.prepare('SELECT * FROM comments WHERE issue_id = ? ORDER BY created_at').all(row.id).map(serializeComment);
   res.json({ comments, total: comments.length, startAt: 0, maxResults: comments.length });
 });
 api.post('/issue/:key/comment', (req, res) => {
-  const row = getIssueRow(req.params.key);
-  const body = String(req.body?.body ?? '').trim();
-  if (!body) throw new HttpError(400, 'Comment body is required.');
-  const ts = now();
-  const info = db.prepare('INSERT INTO comments (issue_id, author_id, body, created_at, updated_at) VALUES (?,?,?,?,?)').run(row.id, req.user.id, body, ts, ts);
-  db.prepare('UPDATE issues SET updated_at = ? WHERE id = ?').run(ts, row.id);
-  db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(row.id, req.user.id);
-  const comment = serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid));
-  bus.emit('comment_created', { issueId: row.id, actorId: req.user.id, comment });
-  res.status(201).json(comment);
+  res.status(201).json(serializeComment(addComment(getIssueRow(req.params.key), req.user.id, req.body?.body)));
 });
 const getOwnComment = (req) => {
   const c = db.prepare('SELECT * FROM comments WHERE id = ? AND issue_id = ?').get(Number(req.params.id), getIssueRow(req.params.key).id);

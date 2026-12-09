@@ -5,8 +5,7 @@ import { useApp } from '../App.jsx';
 import Attachments from './Attachments.jsx';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
-  StatusLozenge, UserSelect, formatDate, timeAgo,
-} from './ui.jsx';
+  StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
 
 /** Full issue view; used both on /browse/KEY and inside the board/backlog modal. */
 export default function IssueDetail({ issueKey, onClose, onChanged }) {
@@ -88,6 +87,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           </section>
 
           <Attachments issueKey={issue.key} onChange={() => { load(); onChanged?.(); }} />
+          <WebLinks issueKey={issue.key} />
 
           {f.issuetype.name === 'Epic' && (
             <ChildList title="Child issues" items={f.children ?? []}
@@ -110,7 +110,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
 
         <div className="issue-side">
           <Dropdown trigger={({ toggle }) => (
-            <button className={`status-btn status-${f.status.statusCategory.key}`} onClick={toggle}>{f.status.name} ▾</button>
+            <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle}>{f.status.name} ▾</button>
           )}>
             {statuses.filter((s) => s.id !== f.status.id).map((s) => (
               <button key={s.id} data-close className="menu-item" onClick={() => transition(s.id)}>
@@ -195,7 +195,7 @@ function Field({ label, children }) {
 }
 
 function ChildList({ title, items, onAdd }) {
-  const done = items.filter((i) => i.fields.status.statusCategory.key === 'done').length;
+  const done = items.filter((i) => catKey(i.fields.status) === 'done').length;
   return (
     <section>
       <div className="section-head">
@@ -209,7 +209,7 @@ function ChildList({ title, items, onAdd }) {
             {items.map((c) => (
               <Link key={c.key} to={`/browse/${c.key}`} className="child-row">
                 <IssueTypeIcon type={c.fields.issuetype.name} />
-                <span className={`issue-key ${c.fields.status.statusCategory.key === 'done' ? 'done' : ''}`}>{c.key}</span>
+                <span className={`issue-key ${catKey(c.fields.status) === 'done' ? 'done' : ''}`}>{c.key}</span>
                 <span className="grow">{c.fields.summary}</span>
                 <PriorityIcon priority={c.fields.priority.name} />
                 <Avatar user={c.fields.assignee} size={20} />
@@ -265,7 +265,10 @@ function InlineTextarea({ value, onSave, placeholder }) {
 
 /** Tiny formatter: issue keys become links, `code`, **bold**, and "- " bullets. */
 export function RichText({ text }) {
-  const renderInline = (line, li) => line.split(/(\*\*[^*]+\*\*|`[^`]+`|\b[A-Z][A-Z0-9]+-\d+\b)/g).map((part, i) => {
+  const renderInline = (line, li) => line.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|`[^`]+`|\b[A-Z][A-Z0-9]+-\d+\b)/g).map((part, i) => {
+    const md = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part);
+    if (md) return <a key={i} href={md[2]} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>{md[1]}</a>;
+    if (/^https?:\/\//.test(part)) return <a key={i} href={part} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>{part}</a>;
     if (/^\*\*.+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
     if (/^`.+`$/.test(part)) return <code key={i}>{part.slice(1, -1)}</code>;
     if (/^[A-Z][A-Z0-9]+-\d+$/.test(part)) return <Link key={i} to={`/browse/${part}`} onClick={(e) => e.stopPropagation()}>{part}</Link>;
@@ -274,9 +277,13 @@ export function RichText({ text }) {
   const blocks = [];
   let list = null;
   text.split('\n').forEach((line, i) => {
-    if (/^\s*[-*] /.test(line)) {
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) {
+      list = null;
+      blocks.push(<p key={i} className="rich-heading">{renderInline(h[2], i)}</p>);
+    } else if (/^\s*([-*]|\d+\.) /.test(line)) {
       if (!list) { list = []; blocks.push(<ul key={`u${i}`}>{list}</ul>); }
-      list.push(<li key={i}>{renderInline(line.replace(/^\s*[-*] /, ''), i)}</li>);
+      list.push(<li key={i}>{renderInline(line.replace(/^\s*([-*]|\d+\.) /, ''), i)}</li>);
     } else {
       list = null;
       blocks.push(line.trim() ? <p key={i}>{renderInline(line, i)}</p> : <br key={i} />);
@@ -354,5 +361,36 @@ function History({ issueKey, updated }) {
         </div>
       )))}
     </div>
+  );
+}
+
+/** Links other tools added through the API (e.g. the SparkyTC test case that found a bug, or a co-bord board). */
+function WebLinks({ issueKey }) {
+  const { toast } = useApp();
+  const [links, setLinks] = useState([]);
+  const load = useCallback(() => api.remoteLinks(issueKey).then(setLinks).catch(() => setLinks([])), [issueKey]);
+  useEffect(() => { load(); }, [load]);
+  if (!links.length) return null;
+  const remove = async (l) => {
+    try { await api.deleteRemoteLink(issueKey, l.id); load(); } catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <section className="web-links">
+      <h4>Web links</h4>
+      <ul>
+        {links.map((l) => {
+          let host = '';
+          try { host = new URL(l.object.url).host; } catch { /* keep empty */ }
+          return (
+            <li key={l.id}>
+              <span className="web-link-icon" aria-hidden>↗</span>
+              <a href={l.object.url} target="_blank" rel="noreferrer noopener">{l.object.title}</a>
+              <span className="muted">{host}</span>
+              <button className="btn-icon subtle" title="Remove link" aria-label={`Remove link ${l.object.title}`} onClick={() => remove(l)}>×</button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

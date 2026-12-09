@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { BarChart, BurndownChart, CATEGORICAL, DonutChart, LineChart, fmtDay } from './charts.jsx';
 import { RichText } from './IssueDetail.jsx';
-import { Avatar, IssueTypeIcon, PriorityIcon, Spinner, StatusLozenge, timeAgo } from './ui.jsx';
+import { Avatar, IssueTypeIcon, PriorityIcon, Spinner, StatusLozenge, timeAgo, catKey } from './ui.jsx';
 
 /** field kinds used by the config form: source (filter/JQL), stat, xstat, ystat, days, period, cumulative, max, project, text, limit */
 export const GADGETS = {
@@ -228,12 +228,12 @@ function HealthGadget({ gadget }) {
   const t0 = Date.parse(s.startDate), t1 = Date.parse(s.endDate);
   const elapsed = Math.max(0, Math.min(100, Math.round(((Date.now() - t0) / (t1 - t0)) * 100)));
   const pts = { todo: 0, inprogress: 0, done: 0 };
-  board.issues.forEach((i) => { pts[i.fields.status.statusCategory.key] += i.fields.storyPoints ?? 0; });
+  board.issues.forEach((i) => { pts[catKey(i.fields.status)] += i.fields.storyPoints ?? 0; });
   const total = pts.todo + pts.inprogress + pts.done;
   const complete = total ? Math.round((pts.done / total) * 100) : 0;
   const c = report.contents;
   const scope = c.committedAtStartEstimateSum ? Math.round(((c.addedDuringSprintEstimateSum + c.puntedIssuesEstimateSum) / c.committedAtStartEstimateSum) * 100) : 0;
-  const blockers = board.issues.filter((i) => i.fields.priority.name === 'Highest' && i.fields.status.statusCategory.key !== 'done');
+  const blockers = board.issues.filter((i) => i.fields.priority.name === 'Highest' && catKey(i.fields.status) !== 'done');
   return (
     <div className="health">
       <div className="muted small gadget-sub">{s.name}</div>
