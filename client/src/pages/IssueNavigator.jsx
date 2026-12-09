@@ -1,0 +1,212 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useApp } from '../App.jsx';
+import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
+import { Avatar, ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate } from '../components/ui.jsx';
+
+const PAGE = 50;
+const quote = (v) => (/^[\w.@-]+$/.test(v) ? v : `"${v.replace(/"/g, '\\"')}"`);
+
+const COLUMNS = [
+  ['type', 'T', (i) => <IssueTypeIcon type={i.fields.issuetype.name} />],
+  ['key', 'Key', (i) => <Link to={`/browse/${i.key}`} onClick={(e) => e.stopPropagation()} className="issue-key">{i.key}</Link>],
+  ['summary', 'Summary', (i) => <span className="summary">{i.fields.summary}</span>],
+  ['assignee', 'Assignee', (i) => <span className="cell-user"><Avatar user={i.fields.assignee} size={20} /> {i.fields.assignee?.displayName ?? 'Unassigned'}</span>],
+  ['reporter', 'Reporter', (i) => i.fields.reporter?.displayName ?? ''],
+  ['priority', 'P', (i) => <PriorityIcon priority={i.fields.priority.name} />],
+  ['status', 'Status', (i) => <StatusLozenge status={i.fields.status} />],
+  ['resolved', 'Resolution', (i) => i.fields.resolution?.name ?? 'Unresolved'],
+  ['created', 'Created', (i) => formatDate(i.fields.created)],
+  ['updated', 'Updated', (i) => formatDate(i.fields.updated)],
+  ['due', 'Due', (i) => formatDate(i.fields.duedate)],
+];
+
+export default function IssueNavigator({ scoped }) {
+  const { projectKey } = useParams();
+  const { projects, statuses, users, toast, version } = useApp();
+  const select = useSelectIssue();
+  const [params, setParams] = useSearchParams();
+  const defaultJql = scoped ? `project = ${projectKey} ORDER BY created DESC` : 'resolution = Unresolved ORDER BY updated DESC';
+  const jql = params.get('jql') ?? defaultJql;
+  const filterId = params.get('filter');
+  const [draft, setDraft] = useState(jql);
+  const [mode, setMode] = useState('advanced');
+  const [basic, setBasic] = useState({ project: scoped ? projectKey : '', type: '', status: '', assignee: '', text: '' });
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [filterName, setFilterName] = useState(null);
+
+  useEffect(() => setDraft(jql), [jql]);
+  useEffect(() => { setPage(0); }, [jql]);
+  useEffect(() => {
+    if (!filterId) { setFilterName(null); return; }
+    api.filters().then((fs) => setFilterName(fs.find((f) => f.id === filterId)?.name ?? null));
+  }, [filterId]);
+  useEffect(() => {
+    setData(null);
+    api.search(jql, page * PAGE, PAGE).then((d) => { setData(d); setError(null); }).catch((e) => { setError(e); setData({ issues: [], total: 0 }); });
+  }, [jql, page, version]);
+
+  const run = (q) => { const p = new URLSearchParams(params); p.set('jql', q); p.delete('filter'); setParams(p); };
+
+  const runBasic = (b = basic) => {
+    const parts = [];
+    if (b.project) parts.push(`project = ${b.project}`);
+    if (b.type) parts.push(`type = ${b.type}`);
+    if (b.status) parts.push(`status = ${quote(b.status)}`);
+    if (b.assignee === 'EMPTY') parts.push('assignee is EMPTY');
+    else if (b.assignee === 'me') parts.push('assignee = currentUser()');
+    else if (b.assignee) parts.push(`assignee = ${quote(b.assignee)}`);
+    if (b.text.trim()) parts.push(`text ~ ${quote(b.text.trim())}`);
+    run(`${parts.join(' AND ')} ORDER BY updated DESC`.trim());
+  };
+
+  const orderMatch = /\s*ORDER BY\s+(.+)$/i.exec(jql);
+  const sortField = orderMatch?.[1].split(',')[0].trim().split(/\s+/)[0].toLowerCase();
+  const sortDir = /desc/i.test(orderMatch?.[1].split(',')[0] ?? '') ? 'DESC' : 'ASC';
+  const sortBy = (col) => {
+    if (col === 'type') col = 'type';
+    const base = jql.replace(/\s*ORDER BY.+$/i, '');
+    const dir = sortField === col && sortDir === 'ASC' ? 'DESC' : 'ASC';
+    run(`${base} ORDER BY ${col} ${dir}`.trim());
+  };
+
+  const exportCsv = async () => {
+    const all = await api.search(jql, 0, 1000);
+    const rows = [['Issue key', 'Issue Type', 'Summary', 'Status', 'Priority', 'Assignee', 'Reporter', 'Sprint', 'Story Points', 'Labels', 'Parent', 'Created', 'Updated', 'Resolved', 'Due date']];
+    all.issues.forEach(({ key, fields: f }) => rows.push([key, f.issuetype.name, f.summary, f.status.name, f.priority.name, f.assignee?.displayName ?? '', f.reporter?.displayName ?? '',
+      f.sprint?.name ?? '', f.storyPoints ?? '', f.labels.join(' '), f.parent?.key ?? '', f.created, f.updated, f.resolutiondate ?? '', f.duedate ?? '']));
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'issues.csv' });
+    a.click();
+  };
+
+  const pages = data ? Math.ceil(data.total / PAGE) : 0;
+  const project = projects.find((p) => p.key === projectKey);
+
+  return (
+    <div className="page page-wide">
+      {scoped && project && <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>}
+      <div className="page-head">
+        <h1>{filterName ?? (scoped ? 'Issues' : 'Search')}</h1>
+        <div className="head-actions">
+          <button className="btn" onClick={() => setSaving(true)}>Save filter</button>
+          <button className="btn" onClick={exportCsv} disabled={!data?.total}>Export CSV</button>
+        </div>
+      </div>
+
+      {mode === 'advanced' ? (
+        <form className="jql-bar" onSubmit={(e) => { e.preventDefault(); run(draft); }}>
+          <textarea className="jql-input" rows={1} value={draft} spellCheck={false} onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(draft); } }} aria-label="JQL query" />
+          <button className="btn btn-primary">Search</button>
+          <button type="button" className="link-btn" onClick={() => setMode('basic')}>Basic</button>
+        </form>
+      ) : (
+        <form className="basic-bar" onSubmit={(e) => { e.preventDefault(); runBasic(); }}>
+          <select value={basic.project} onChange={(e) => setBasic({ ...basic, project: e.target.value })}>
+            <option value="">Project: All</option>{projects.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+          </select>
+          <select value={basic.type} onChange={(e) => setBasic({ ...basic, type: e.target.value })}>
+            <option value="">Type: All</option>{ISSUE_TYPES.map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <select value={basic.status} onChange={(e) => setBasic({ ...basic, status: e.target.value })}>
+            <option value="">Status: All</option>{statuses.map((s) => <option key={s.id}>{s.name}</option>)}
+          </select>
+          <select value={basic.assignee} onChange={(e) => setBasic({ ...basic, assignee: e.target.value })}>
+            <option value="">Assignee: All</option><option value="me">Current user</option><option value="EMPTY">Unassigned</option>
+            {users.map((u) => <option key={u.accountId} value={u.emailAddress}>{u.displayName}</option>)}
+          </select>
+          <input placeholder="Contains text" value={basic.text} onChange={(e) => setBasic({ ...basic, text: e.target.value })} />
+          <button className="btn btn-primary">Search</button>
+          <button type="button" className="link-btn" onClick={() => setMode('advanced')}>Switch to JQL</button>
+        </form>
+      )}
+      <JqlHelp />
+      <ErrorBanner error={error} />
+
+      {!data ? <Spinner /> : (
+        <>
+          <div className="muted small result-count">{data.total ? `${page * PAGE + 1}–${Math.min((page + 1) * PAGE, data.total)} of ${data.total}` : 'No issues were found to match your search'}</div>
+          {data.total > 0 && (
+            <div className="table-wrap">
+              <table className="table issue-table">
+                <thead>
+                  <tr>{COLUMNS.map(([k, label]) => (
+                    <th key={k} onClick={() => sortBy(k)} className="sortable">{label}{sortField === k && (sortDir === 'ASC' ? ' ↑' : ' ↓')}</th>
+                  ))}</tr>
+                </thead>
+                <tbody>
+                  {data.issues.map((i) => (
+                    <tr key={i.key} onClick={() => select(i.key)} className="clickable">
+                      {COLUMNS.map(([k, , render]) => <td key={k}>{render(i)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {pages > 1 && (
+            <div className="pager">
+              <button className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>‹ Prev</button>
+              <span className="small">Page {page + 1} of {pages}</span>
+              <button className="btn" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next ›</button>
+            </div>
+          )}
+        </>
+      )}
+      {saving && <SaveFilter jql={jql} onClose={() => setSaving(false)} onSaved={(f) => { setSaving(false); toast(`Filter "${f.name}" saved.`, 'success'); setParams({ jql, filter: f.id }); }} />}
+      <IssueModal />
+    </div>
+  );
+}
+
+function SaveFilter({ jql, onClose, onSaved }) {
+  const [name, setName] = useState('');
+  const [shared, setShared] = useState(false);
+  const [error, setError] = useState(null);
+  const submit = async (e) => {
+    e.preventDefault();
+    try { onSaved(await api.createFilter({ name, jql, shared })); } catch (err) { setError(err); }
+  };
+  return (
+    <Modal title="Save filter" onClose={onClose} width={460} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="sf">Save</button></>}>
+      <form id="sf" className="form" onSubmit={submit}>
+        <ErrorBanner error={error} />
+        <label>Name <input autoFocus value={name} onChange={(e) => setName(e.target.value)} required /></label>
+        <label className="checkbox"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> Share with everyone</label>
+        <code className="small">{jql}</code>
+      </form>
+    </Modal>
+  );
+}
+
+function JqlHelp() {
+  const [open, setOpen] = useState(false);
+  const examples = useMemo(() => [
+    'assignee = currentUser() AND resolution = Unresolved',
+    'project = WEB AND sprint in openSprints() ORDER BY rank',
+    'type = Bug AND priority in (Highest, High) AND status != Done',
+    'text ~ "login" AND updated >= -7d',
+    'labels = frontend AND assignee is EMPTY',
+    'parent = WEB-1 ORDER BY status',
+    'created >= startOfWeek() ORDER BY created DESC',
+  ], []);
+  return (
+    <div className="jql-help">
+      <button className="link-btn small" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'} JQL syntax help</button>
+      {open && (
+        <div className="jql-help-body small">
+          <p><strong>Fields:</strong> project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), "story points", resolution, created, updated, resolved, due</p>
+          <p><strong>Operators:</strong> = != ~ !~ &gt; &gt;= &lt; &lt;= IN, NOT IN, IS EMPTY, IS NOT EMPTY · combine with AND, OR, NOT and ( ) · sort with ORDER BY field ASC|DESC</p>
+          <p><strong>Functions:</strong> currentUser(), openSprints(), futureSprints(), closedSprints(), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h</p>
+          <p><strong>Examples:</strong></p>
+          <ul>{examples.map((e) => <li key={e}><Link to={`/issues?jql=${encodeURIComponent(e)}`}><code>{e}</code></Link></li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}

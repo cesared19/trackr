@@ -1,0 +1,206 @@
+// Agile API — mirrors Jira Software's /rest/agile/1.0 (boards, sprints, backlog, ranking).
+// Each project has exactly one board whose id is the project key.
+import { Router } from 'express';
+import { db, tx, now, HttpError } from '../db.js';
+import { authenticate } from '../auth.js';
+import { serializeIssues, getIssueRow, updateIssue, serializeStatus } from '../issues.js';
+import { compileJql } from '../jql.js';
+
+export const agile = Router();
+agile.use(authenticate);
+
+const getProject = (key) => {
+  const p = db.prepare('SELECT * FROM projects WHERE key = ?').get(key);
+  if (!p) throw new HttpError(404, `Board not found: ${key}`);
+  return p;
+};
+const getSprint = (id) => {
+  const s = db.prepare('SELECT * FROM sprints WHERE id = ?').get(Number(id));
+  if (!s) throw new HttpError(404, 'Sprint not found.');
+  return s;
+};
+const serializeSprint = (s) => {
+  const stats = db.prepare(
+    `SELECT COUNT(*) AS issues, COALESCE(SUM(i.story_points), 0) AS points,
+            COALESCE(SUM(CASE WHEN st.category = 'done' THEN i.story_points END), 0) AS donePoints,
+            SUM(CASE WHEN st.category = 'done' THEN 1 ELSE 0 END) AS doneIssues
+     FROM issues i JOIN statuses st ON st.id = i.status_id WHERE i.sprint_id = ? AND i.type != 'Subtask'`
+  ).get(s.id);
+  return {
+    id: s.id, name: s.name, goal: s.goal, state: s.state, startDate: s.start_date, endDate: s.end_date,
+    completeDate: s.completed_at, originBoardId: db.prepare('SELECT key FROM projects WHERE id = ?').get(s.project_id)?.key,
+    stats: { ...stats, doneIssues: stats.doneIssues ?? 0 },
+  };
+};
+
+// Optional extra JQL filter applied on top of board queries (quick filters / search box)
+function boardIssues(req, baseWhere, baseParams, order = 'i.rank ASC') {
+  let where = baseWhere, params = baseParams;
+  if (req.query.jql) {
+    const q = compileJql(req.query.jql, { currentUserId: req.user.id });
+    where = `(${baseWhere}) AND (${q.where})`;
+    params = [...baseParams, ...q.params];
+  }
+  return serializeIssues(db.prepare(`SELECT i.* FROM issues i WHERE ${where} ORDER BY ${order}`).all(...params));
+}
+
+agile.get('/board', (_req, res) => {
+  res.json({ values: db.prepare('SELECT * FROM projects ORDER BY name').all().map((p) => ({ id: p.key, name: `${p.key} board`, type: p.type, location: { projectKey: p.key, projectName: p.name } })) });
+});
+
+agile.get('/board/:key/configuration', (req, res) => {
+  const p = getProject(req.params.key);
+  const statuses = db.prepare('SELECT * FROM statuses ORDER BY position').all();
+  res.json({
+    id: p.key, name: `${p.key} board`, type: p.type,
+    columnConfig: { columns: statuses.map((s) => ({ name: s.name, statuses: [serializeStatus(s)] })) },
+    estimation: { field: { fieldId: 'storyPoints', displayName: 'Story Points' } },
+  });
+});
+
+agile.get('/board/:key/sprint', (req, res) => {
+  const p = getProject(req.params.key);
+  const states = (req.query.state ?? 'active,future').split(',');
+  const rows = db.prepare(`SELECT * FROM sprints WHERE project_id = ? AND state IN (${states.map(() => '?').join(',')})
+    ORDER BY CASE state WHEN 'closed' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, id`).all(p.id, ...states);
+  res.json({ values: rows.map(serializeSprint) });
+});
+
+// Board view: issues of the active sprint (scrum) or all non-epic issues (kanban); sub-tasks excluded like Jira's default
+agile.get('/board/:key/issue', (req, res) => {
+  const p = getProject(req.params.key);
+  const active = db.prepare("SELECT * FROM sprints WHERE project_id = ? AND state = 'active' ORDER BY id LIMIT 1").get(p.id);
+  let issues;
+  if (p.type === 'kanban') {
+    // Kanban hides Done issues resolved more than 14 days ago
+    issues = boardIssues(req, `i.project_id = ? AND i.type NOT IN ('Epic','Subtask') AND (i.resolved_at IS NULL OR i.resolved_at > ?)`,
+      [p.id, new Date(Date.now() - 14 * 864e5).toISOString()]);
+  } else {
+    issues = active ? boardIssues(req, `i.sprint_id = ? AND i.type NOT IN ('Epic','Subtask')`, [active.id]) : [];
+  }
+  res.json({ sprint: active ? serializeSprint(active) : null, issues });
+});
+
+// Backlog view: every sprint (active+future) with its issues, then the backlog
+agile.get('/board/:key/backlog', (req, res) => {
+  const p = getProject(req.params.key);
+  const sprints = db.prepare("SELECT * FROM sprints WHERE project_id = ? AND state != 'closed' ORDER BY CASE state WHEN 'active' THEN 0 ELSE 1 END, id").all(p.id);
+  res.json({
+    sprints: sprints.map((s) => ({ ...serializeSprint(s), issues: boardIssues(req, "i.sprint_id = ? AND i.type NOT IN ('Epic','Subtask')", [s.id]) })),
+    backlog: boardIssues(req, "i.project_id = ? AND i.sprint_id IS NULL AND i.type NOT IN ('Epic','Subtask') AND i.resolved_at IS NULL", [p.id]),
+    epics: boardIssues(req, "i.project_id = ? AND i.type = 'Epic'", [p.id]),
+  });
+});
+
+agile.get('/board/:key/epic', (req, res) => {
+  const p = getProject(req.params.key);
+  res.json({ values: serializeIssues(db.prepare("SELECT * FROM issues WHERE project_id = ? AND type = 'Epic' ORDER BY rank").all(p.id)) });
+});
+
+// ----- Sprints -----
+agile.post('/sprint', (req, res) => {
+  const { originBoardId, name, goal = '', startDate = null, endDate = null } = req.body ?? {};
+  const p = getProject(originBoardId);
+  const n = db.prepare('SELECT COUNT(*) AS n FROM sprints WHERE project_id = ?').get(p.id).n + 1;
+  const info = db.prepare('INSERT INTO sprints (project_id, name, goal, start_date, end_date) VALUES (?,?,?,?,?)')
+    .run(p.id, name || `${p.key} Sprint ${n}`, goal, startDate, endDate);
+  res.status(201).json(serializeSprint(getSprint(info.lastInsertRowid)));
+});
+
+agile.get('/sprint/:id', (req, res) => res.json(serializeSprint(getSprint(req.params.id))));
+
+agile.get('/sprint/:id/issue', (req, res) => {
+  const s = getSprint(req.params.id);
+  res.json({ issues: boardIssues(req, 'i.sprint_id = ?', [s.id]) });
+});
+
+/**
+ * Update a sprint. Setting state:'active' starts it; state:'closed' completes it.
+ * On completion, unfinished issues move to `moveIncompleteTo` (a sprint id) or the backlog.
+ */
+agile.post('/sprint/:id', (req, res) => {
+  const s = getSprint(req.params.id);
+  const b = req.body ?? {};
+  tx(() => {
+    if (b.state === 'active' && s.state !== 'active') {
+      if (s.state !== 'future') throw new HttpError(400, 'Only future sprints can be started.');
+      if (db.prepare("SELECT 1 FROM sprints WHERE project_id = ? AND state = 'active'").get(s.project_id))
+        throw new HttpError(400, 'This board already has an active sprint. Complete it first.');
+      const start = b.startDate ?? now();
+      const end = b.endDate ?? new Date(Date.parse(start) + 14 * 864e5).toISOString();
+      db.prepare("UPDATE sprints SET state = 'active', start_date = ?, end_date = ? WHERE id = ?").run(start, end, s.id);
+    } else if (b.state === 'closed' && s.state !== 'closed') {
+      if (s.state !== 'active') throw new HttpError(400, 'Only the active sprint can be completed.');
+      const target = b.moveIncompleteTo ? getSprint(b.moveIncompleteTo) : null;
+      if (target && (target.project_id !== s.project_id || target.state === 'closed')) throw new HttpError(400, 'Invalid target sprint.');
+      const open = db.prepare(`SELECT i.key FROM issues i JOIN statuses st ON st.id = i.status_id
+        WHERE i.sprint_id = ? AND st.category != 'done' AND i.type != 'Subtask'`).all(s.id);
+      for (const { key } of open) updateIssue(key, { sprint: target?.id ?? null }, req.user.id);
+      db.prepare("UPDATE sprints SET state = 'closed', completed_at = ? WHERE id = ?").run(now(), s.id);
+    }
+    if (b.name !== undefined || b.goal !== undefined || (b.state === undefined && (b.startDate || b.endDate))) {
+      db.prepare('UPDATE sprints SET name = ?, goal = ?, start_date = ?, end_date = ? WHERE id = ?').run(
+        b.name ?? s.name, b.goal ?? s.goal, b.startDate ?? s.start_date, b.endDate ?? s.end_date, s.id);
+    }
+  });
+  res.json(serializeSprint(getSprint(s.id)));
+});
+
+agile.delete('/sprint/:id', (req, res) => {
+  const s = getSprint(req.params.id);
+  if (s.state === 'active') throw new HttpError(400, 'Cannot delete an active sprint.');
+  db.prepare('UPDATE issues SET sprint_id = NULL WHERE sprint_id = ?').run(s.id);
+  db.prepare('DELETE FROM sprints WHERE id = ?').run(s.id);
+  res.status(204).end();
+});
+
+// Move issues into a sprint / back to the backlog
+agile.post('/sprint/:id/issue', (req, res) => {
+  const s = getSprint(req.params.id);
+  tx(() => (req.body?.issues ?? []).forEach((k) => updateIssue(k, { sprint: s.id }, req.user.id)));
+  res.status(204).end();
+});
+agile.post('/backlog/issue', (req, res) => {
+  tx(() => (req.body?.issues ?? []).forEach((k) => updateIssue(k, { sprint: null }, req.user.id)));
+  res.status(204).end();
+});
+
+// Rank issues before/after another issue (drag-and-drop ordering)
+agile.put('/issue/rank', (req, res) => {
+  const { issues = [], rankBeforeIssue, rankAfterIssue } = req.body ?? {};
+  if (!rankBeforeIssue && !rankAfterIssue) throw new HttpError(400, 'rankBeforeIssue or rankAfterIssue is required.');
+  tx(() => {
+    const anchor = getIssueRow(rankBeforeIssue ?? rankAfterIssue);
+    const ids = issues.map((k) => getIssueRow(k).id);
+    const neighbour = rankBeforeIssue
+      ? db.prepare(`SELECT MAX(rank) AS r FROM issues WHERE project_id = ? AND rank < ? AND id NOT IN (${ids.map(() => '?').join(',') || 'NULL'})`).get(anchor.project_id, anchor.rank, ...ids).r
+      : db.prepare(`SELECT MIN(rank) AS r FROM issues WHERE project_id = ? AND rank > ? AND id NOT IN (${ids.map(() => '?').join(',') || 'NULL'})`).get(anchor.project_id, anchor.rank, ...ids).r;
+    const lo = rankBeforeIssue ? (neighbour ?? anchor.rank - 1) : anchor.rank;
+    const hi = rankBeforeIssue ? anchor.rank : (neighbour ?? anchor.rank + 1);
+    const step = (hi - lo) / (ids.length + 1);
+    ids.forEach((id, i) => db.prepare('UPDATE issues SET rank = ? WHERE id = ?').run(lo + step * (i + 1), id));
+    // Re-space ranks if they get too close (float precision)
+    if (step < 1e-6) {
+      const all = db.prepare('SELECT id FROM issues WHERE project_id = ? ORDER BY rank').all(anchor.project_id);
+      all.forEach((r, i) => db.prepare('UPDATE issues SET rank = ? WHERE id = ?').run(i + 1, r.id));
+    }
+  });
+  res.status(204).end();
+});
+
+// Sprint report / velocity
+agile.get('/board/:key/velocity', (req, res) => {
+  const p = getProject(req.params.key);
+  const closed = db.prepare("SELECT * FROM sprints WHERE project_id = ? AND state = 'closed' ORDER BY completed_at DESC LIMIT 7").all(p.id).reverse();
+  res.json({
+    sprints: closed.map((s) => {
+      const done = db.prepare(`SELECT COALESCE(SUM(i.story_points),0) AS pts FROM issues i JOIN statuses st ON st.id = i.status_id
+        WHERE i.sprint_id = ? AND st.category = 'done' AND i.type != 'Subtask'`).get(s.id).pts;
+      // Committed = completed + whatever was carried out of the sprint when it closed
+      const carried = db.prepare(`SELECT COALESCE(SUM(i.story_points),0) AS pts FROM issues i
+        WHERE i.type != 'Subtask' AND EXISTS (SELECT 1 FROM changelog c WHERE c.issue_id = i.id AND c.field = 'Sprint'
+          AND c.from_value = ? AND c.created_at >= ?)`).get(s.name, s.start_date ?? s.created_at).pts;
+      return { id: s.id, name: s.name, completed: done, committed: done + carried, completeDate: s.completed_at };
+    }),
+  });
+});

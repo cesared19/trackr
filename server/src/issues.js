@@ -1,0 +1,260 @@
+import { db, tx, now, HttpError } from './db.js';
+
+export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
+export const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
+const CATEGORY_NAMES = { todo: 'To Do', inprogress: 'In Progress', done: 'Done' };
+
+export function serializeUser(u) {
+  if (!u || u.id == null) return null;
+  return {
+    accountId: String(u.id),
+    emailAddress: u.email,
+    displayName: u.display_name,
+    avatarColor: u.avatar_color,
+    active: !!u.active,
+    role: u.role,
+  };
+}
+
+export function serializeStatus(s) {
+  return {
+    id: String(s.id),
+    name: s.name,
+    position: s.position,
+    statusCategory: { key: s.category, name: CATEGORY_NAMES[s.category] },
+  };
+}
+
+const userCache = () => {
+  const m = new Map();
+  return (id) => {
+    if (id == null) return null;
+    if (!m.has(id)) m.set(id, serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)));
+    return m.get(id);
+  };
+};
+
+/** Turn issue rows into the `{ id, key, fields: {...} }` shape Jira's REST API uses. */
+export function serializeIssues(rows) {
+  const user = userCache();
+  const statuses = new Map(db.prepare('SELECT * FROM statuses').all().map((s) => [s.id, serializeStatus(s)]));
+  const projects = new Map();
+  const sprints = new Map();
+  const parents = new Map();
+  return rows.map((r) => {
+    if (!projects.has(r.project_id)) {
+      const p = db.prepare('SELECT id, key, name, type FROM projects WHERE id = ?').get(r.project_id);
+      projects.set(r.project_id, { id: String(p.id), key: p.key, name: p.name, projectTypeKey: p.type });
+    }
+    if (r.sprint_id != null && !sprints.has(r.sprint_id)) {
+      const s = db.prepare('SELECT id, name, state FROM sprints WHERE id = ?').get(r.sprint_id);
+      sprints.set(r.sprint_id, s ? { id: s.id, name: s.name, state: s.state } : null);
+    }
+    if (r.parent_id != null && !parents.has(r.parent_id)) {
+      const p = db.prepare('SELECT id, key, summary, type, status_id FROM issues WHERE id = ?').get(r.parent_id);
+      parents.set(r.parent_id, p ? {
+        id: String(p.id), key: p.key,
+        fields: { summary: p.summary, issuetype: { name: p.type }, status: statuses.get(p.status_id) },
+      } : null);
+    }
+    return {
+      id: String(r.id),
+      key: r.key,
+      fields: {
+        summary: r.summary,
+        description: r.description,
+        issuetype: { name: r.type, subtask: r.type === 'Subtask' },
+        status: statuses.get(r.status_id),
+        priority: { name: r.priority },
+        assignee: user(r.assignee_id),
+        reporter: user(r.reporter_id),
+        project: projects.get(r.project_id),
+        parent: r.parent_id != null ? parents.get(r.parent_id) : null,
+        sprint: r.sprint_id != null ? sprints.get(r.sprint_id) : null,
+        storyPoints: r.story_points,
+        labels: JSON.parse(r.labels || '[]'),
+        duedate: r.due_date,
+        resolution: r.resolution ? { name: r.resolution } : null,
+        rank: r.rank,
+        created: r.created_at,
+        updated: r.updated_at,
+        resolutiondate: r.resolved_at,
+      },
+    };
+  });
+}
+
+export const serializeIssue = (row) => serializeIssues([row])[0];
+
+export function getIssueRow(keyOrId) {
+  const row = /^\d+$/.test(String(keyOrId))
+    ? db.prepare('SELECT * FROM issues WHERE id = ?').get(Number(keyOrId))
+    : db.prepare('SELECT * FROM issues WHERE key = ?').get(String(keyOrId));
+  if (!row) throw new HttpError(404, `Issue does not exist: ${keyOrId}`);
+  return row;
+}
+
+function resolveUser(v) {
+  if (v == null || v === '') return null;
+  const id = typeof v === 'object' ? (v.accountId ?? v.id) : v;
+  const u = db.prepare('SELECT id FROM users WHERE id = ? OR email = ?').get(Number(id) || -1, String(id));
+  if (!u) throw new HttpError(400, `User not found: ${id}`);
+  return u.id;
+}
+
+function resolveStatus(v) {
+  const name = typeof v === 'object' ? (v.id ?? v.name) : v;
+  const s = db.prepare('SELECT * FROM statuses WHERE id = ? OR name = ?').get(Number(name) || -1, String(name));
+  if (!s) throw new HttpError(400, `Status not found: ${name}`);
+  return s;
+}
+
+function resolveParent(v, projectId) {
+  if (v == null || v === '') return null;
+  const key = typeof v === 'object' ? (v.key ?? v.id) : v;
+  const p = getIssueRow(key);
+  if (p.project_id !== projectId) throw new HttpError(400, 'Parent must be in the same project.');
+  return p;
+}
+
+const enumField = (v, allowed, label) => {
+  const name = typeof v === 'object' && v ? v.name : v;
+  const hit = allowed.find((a) => a.toLowerCase() === String(name).toLowerCase());
+  if (!hit) throw new HttpError(400, `Invalid ${label}: ${name}. Allowed: ${allowed.join(', ')}`);
+  return hit;
+};
+
+function normalizeLabels(v) {
+  if (!Array.isArray(v)) throw new HttpError(400, 'labels must be an array');
+  return [...new Set(v.map((l) => String(l).trim().replace(/\s+/g, '-')).filter(Boolean))];
+}
+
+export function createIssue(fields, reporterId) {
+  return tx(() => {
+    const pRef = typeof fields.project === 'object' ? (fields.project.key ?? fields.project.id) : fields.project;
+    const project = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(String(pRef ?? ''), Number(pRef) || -1);
+    if (!project) throw new HttpError(400, 'A valid project is required.');
+    if (!fields.summary || !String(fields.summary).trim()) throw new HttpError(400, 'Summary is required.');
+    const type = enumField(fields.issuetype ?? 'Task', ISSUE_TYPES, 'issue type');
+    const parent = resolveParent(fields.parent, project.id);
+    if (type === 'Subtask' && !parent) throw new HttpError(400, 'Sub-tasks require a parent issue.');
+    if (type === 'Epic' && parent) throw new HttpError(400, 'Epics cannot have a parent.');
+    if (parent && type !== 'Subtask' && parent.type !== 'Epic') throw new HttpError(400, 'Only epics can be the parent of standard issues.');
+    if (parent && type === 'Subtask' && ['Epic', 'Subtask'].includes(parent.type)) throw new HttpError(400, 'Sub-tasks must belong to a standard issue.');
+
+    const status = fields.status ? resolveStatus(fields.status) : db.prepare('SELECT * FROM statuses ORDER BY position LIMIT 1').get();
+    const number = project.issue_counter + 1;
+    db.prepare('UPDATE projects SET issue_counter = ? WHERE id = ?').run(number, project.id);
+    const maxRank = db.prepare('SELECT COALESCE(MAX(rank), 0) AS r FROM issues WHERE project_id = ?').get(project.id).r;
+    const ts = now();
+    let sprintId = fields.sprint?.id ?? fields.sprint ?? null;
+    if (type === 'Subtask') sprintId = parent.sprint_id; // sub-tasks follow their parent
+    const info = db.prepare(`
+      INSERT INTO issues (project_id, number, key, type, summary, description, status_id, priority,
+        assignee_id, reporter_id, parent_id, sprint_id, story_points, labels, due_date, rank,
+        resolution, resolved_at, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      project.id, number, `${project.key}-${number}`, type, String(fields.summary).trim(),
+      fields.description ?? '', status.id,
+      fields.priority ? enumField(fields.priority, PRIORITIES, 'priority') : 'Medium',
+      resolveUser(fields.assignee), reporterId, parent?.id ?? null, sprintId ? Number(sprintId) : null,
+      fields.storyPoints ?? null, JSON.stringify(normalizeLabels(fields.labels ?? [])),
+      fields.duedate || null, maxRank + 1,
+      status.category === 'done' ? 'Done' : null, status.category === 'done' ? ts : null, ts, ts,
+    );
+    const id = Number(info.lastInsertRowid);
+    if (reporterId) db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(id, reporterId);
+    return db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
+  });
+}
+
+/** Apply a partial update, recording each changed field in the changelog (Jira's "History" tab). */
+export function updateIssue(keyOrId, fields, actorId) {
+  return tx(() => {
+    const row = getIssueRow(keyOrId);
+    const set = {};
+    const log = [];
+    const nameOf = (id) => (id == null ? null : db.prepare('SELECT display_name FROM users WHERE id = ?').get(id)?.display_name);
+    const change = (col, field, from, to, fromDisplay = from, toDisplay = to) => {
+      if (from === to) return;
+      set[col] = to;
+      log.push([field, fromDisplay == null ? null : String(fromDisplay), toDisplay == null ? null : String(toDisplay)]);
+    };
+
+    if ('summary' in fields) {
+      if (!String(fields.summary).trim()) throw new HttpError(400, 'Summary is required.');
+      change('summary', 'summary', row.summary, String(fields.summary).trim());
+    }
+    if ('description' in fields) change('description', 'description', row.description, fields.description ?? '', '…', '…');
+    if ('issuetype' in fields) {
+      const t = enumField(fields.issuetype, ISSUE_TYPES, 'issue type');
+      if ((t === 'Subtask') !== (row.type === 'Subtask')) throw new HttpError(400, 'Cannot convert between sub-task and standard issue types.');
+      if (t === 'Epic' && row.parent_id) throw new HttpError(400, 'Remove the parent before converting to an epic.');
+      change('type', 'issuetype', row.type, t);
+    }
+    if ('priority' in fields) change('priority', 'priority', row.priority, enumField(fields.priority, PRIORITIES, 'priority'));
+    if ('assignee' in fields) {
+      const id = resolveUser(fields.assignee);
+      change('assignee_id', 'assignee', row.assignee_id, id, nameOf(row.assignee_id), nameOf(id));
+    }
+    if ('reporter' in fields) {
+      const id = resolveUser(fields.reporter);
+      change('reporter_id', 'reporter', row.reporter_id, id, nameOf(row.reporter_id), nameOf(id));
+    }
+    if ('storyPoints' in fields) {
+      const sp = fields.storyPoints === '' || fields.storyPoints == null ? null : Number(fields.storyPoints);
+      if (sp != null && Number.isNaN(sp)) throw new HttpError(400, 'Story points must be a number.');
+      change('story_points', 'Story Points', row.story_points, sp);
+    }
+    if ('labels' in fields) {
+      const l = JSON.stringify(normalizeLabels(fields.labels));
+      change('labels', 'labels', row.labels, l, JSON.parse(row.labels).join(' '), JSON.parse(l).join(' '));
+    }
+    if ('duedate' in fields) change('due_date', 'duedate', row.due_date, fields.duedate || null);
+    if ('parent' in fields) {
+      const p = resolveParent(fields.parent, row.project_id);
+      if (p) {
+        if (p.id === row.id) throw new HttpError(400, 'An issue cannot be its own parent.');
+        if (row.type === 'Epic') throw new HttpError(400, 'Epics cannot have a parent.');
+        if (row.type === 'Subtask' ? ['Epic', 'Subtask'].includes(p.type) : p.type !== 'Epic')
+          throw new HttpError(400, row.type === 'Subtask' ? 'Sub-tasks must belong to a standard issue.' : 'Only epics can be the parent of standard issues.');
+      } else if (row.type === 'Subtask') throw new HttpError(400, 'Sub-tasks require a parent.');
+      const oldKey = row.parent_id ? db.prepare('SELECT key FROM issues WHERE id = ?').get(row.parent_id)?.key : null;
+      change('parent_id', 'Parent', row.parent_id, p?.id ?? null, oldKey, p?.key ?? null);
+    }
+    if ('sprint' in fields) {
+      const sid = fields.sprint == null || fields.sprint === '' ? null : Number(fields.sprint?.id ?? fields.sprint);
+      if (sid != null) {
+        const s = db.prepare('SELECT * FROM sprints WHERE id = ?').get(sid);
+        if (!s || s.project_id !== row.project_id) throw new HttpError(400, 'Sprint not found in this project.');
+        if (s.state === 'closed') throw new HttpError(400, 'Cannot add issues to a closed sprint.');
+      }
+      const sn = (id) => (id == null ? null : db.prepare('SELECT name FROM sprints WHERE id = ?').get(id)?.name);
+      change('sprint_id', 'Sprint', row.sprint_id, sid, sn(row.sprint_id), sn(sid));
+      if (row.type !== 'Subtask' && row.sprint_id !== sid)
+        db.prepare('UPDATE issues SET sprint_id = ? WHERE parent_id = ? AND type = ?').run(sid, row.id, 'Subtask');
+    }
+    if ('status' in fields) {
+      const s = resolveStatus(fields.status);
+      const old = db.prepare('SELECT name FROM statuses WHERE id = ?').get(row.status_id).name;
+      change('status_id', 'status', row.status_id, s.id, old, s.name);
+      if (s.id !== row.status_id) {
+        const done = s.category === 'done';
+        set.resolution = done ? 'Done' : null;
+        set.resolved_at = done ? (row.resolved_at ?? now()) : null;
+        if ((row.resolution ?? null) !== set.resolution) log.push(['resolution', row.resolution, set.resolution]);
+      }
+    }
+    if ('rank' in fields) set.rank = Number(fields.rank);
+
+    const cols = Object.keys(set);
+    if (cols.length) {
+      const ts = now();
+      db.prepare(`UPDATE issues SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+        .run(...cols.map((c) => set[c]), ts, row.id);
+      const ins = db.prepare('INSERT INTO changelog (issue_id, author_id, field, from_value, to_value, created_at) VALUES (?,?,?,?,?,?)');
+      for (const [f, a, b] of log) ins.run(row.id, actorId, f, a, b, ts);
+    }
+    return db.prepare('SELECT * FROM issues WHERE id = ?').get(row.id);
+  });
+}

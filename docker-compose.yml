@@ -1,0 +1,11 @@
+services:
+  trackr:
+    build: .
+    ports: ["8080:8080"]
+    volumes: ["trackr-data:/data"]
+    environment:
+      # Set to "false" once your team has signed up; admins can still add people.
+      ALLOW_SIGNUP: "true"
+    restart: unless-stopped
+volumes:
+  trackr-data:

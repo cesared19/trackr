@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useApp } from '../App.jsx';
+import { Avatar, Spinner } from '../components/ui.jsx';
+
+export default function Reports() {
+  const { projectKey } = useParams();
+  const { projects, version } = useApp();
+  const project = projects.find((p) => p.key === projectKey);
+  const [velocity, setVelocity] = useState(null);
+  const [board, setBoard] = useState(null);
+  const [open, setOpen] = useState(null);
+
+  useEffect(() => {
+    api.velocity(projectKey).then(setVelocity);
+    api.boardIssues(projectKey).then(setBoard);
+    api.search(`project = ${projectKey} AND resolution = Unresolved AND type != Epic`, 0, 1000).then(setOpen);
+  }, [projectKey, version]);
+
+  if (!velocity || !board || !open || !project) return <div className="page"><Spinner /></div>;
+
+  // Current sprint progress (stat tiles — a single headline per category, no chart needed)
+  const cat = { todo: { n: 0, pts: 0 }, inprogress: { n: 0, pts: 0 }, done: { n: 0, pts: 0 } };
+  board.issues.forEach((i) => { const c = cat[i.fields.status.statusCategory.key]; c.n++; c.pts += i.fields.storyPoints ?? 0; });
+
+  // Workload: open issues per assignee
+  const load = new Map();
+  open.issues.forEach((i) => {
+    const k = i.fields.assignee?.accountId ?? '';
+    if (!load.has(k)) load.set(k, { user: i.fields.assignee, n: 0, pts: 0 });
+    const r = load.get(k); r.n++; r.pts += i.fields.storyPoints ?? 0;
+  });
+  const workload = [...load.values()].sort((a, b) => b.pts - a.pts || b.n - a.n);
+
+  return (
+    <div className="page">
+      <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
+      <h1>Reports</h1>
+
+      {project.projectTypeKey === 'scrum' && (
+        <section className="report-card">
+          <h3>{board.sprint ? `${board.sprint.name}: progress` : 'No active sprint'}</h3>
+          {board.sprint && (
+            <div className="stat-tiles">
+              {[['todo', 'To Do'], ['inprogress', 'In Progress'], ['done', 'Done']].map(([k, label]) => (
+                <div key={k} className={`stat-tile stat-${k}`}>
+                  <div className="stat-label">{label}</div>
+                  <div className="stat-value">{cat[k].pts}<span className="stat-unit"> pts</span></div>
+                  <div className="muted small">{cat[k].n} issue{cat[k].n === 1 ? '' : 's'}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {project.projectTypeKey === 'scrum' && (
+        <section className="report-card">
+          <h3>Velocity: story points committed vs completed, last {velocity.sprints.length || 0} sprints</h3>
+          {velocity.sprints.length ? <VelocityChart sprints={velocity.sprints} /> : <p className="muted">Complete a sprint to see velocity.</p>}
+        </section>
+      )}
+
+      <section className="report-card">
+        <h3>Workload: unresolved issues by assignee</h3>
+        <table className="table">
+          <thead><tr><th>Assignee</th><th className="num">Issues</th><th className="num">Story points</th><th /></tr></thead>
+          <tbody>
+            {workload.map((r) => (
+              <tr key={r.user?.accountId ?? 'none'}>
+                <td><span className="cell-user"><Avatar user={r.user} size={22} /> {r.user?.displayName ?? 'Unassigned'}</span></td>
+                <td className="num">{r.n}</td>
+                <td className="num">{r.pts}</td>
+                <td><Link to={`/issues?jql=${encodeURIComponent(`project = ${projectKey} AND resolution = Unresolved AND ${r.user ? `assignee = "${r.user.emailAddress}"` : 'assignee is EMPTY'}`)}`}>View issues</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+const SERIES = [
+  { key: 'committed', label: 'Committed', cls: 'series-1' },
+  { key: 'completed', label: 'Completed', cls: 'series-2' },
+];
+
+function VelocityChart({ sprints }) {
+  const [hover, setHover] = useState(null);
+  const [asTable, setAsTable] = useState(false);
+  const W = 640, H = 240, pad = { l: 36, r: 8, t: 12, b: 28 };
+  const max = Math.max(1, ...sprints.flatMap((s) => [s.committed, s.completed]));
+  const step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max / step) * step;
+  const ticks = Array.from({ length: 5 }, (_, i) => (top / 4) * i);
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / top);
+  const groupW = (W - pad.l - pad.r) / sprints.length;
+  const barW = Math.min(28, (groupW - 16) / 2);
+  const avg = sprints.reduce((a, s) => a + s.completed, 0) / sprints.length;
+
+  return (
+    <div className="chart">
+      <div className="chart-bar">
+        <div className="legend">
+          {SERIES.map((s) => <span key={s.key} className="legend-item"><span className={`legend-swatch ${s.cls}`} />{s.label}</span>)}
+          <span className="muted small">Average completed: {avg.toFixed(1)} pts</span>
+        </div>
+        <button className="link-btn small" onClick={() => setAsTable(!asTable)}>{asTable ? 'Show chart' : 'Show as table'}</button>
+      </div>
+      {asTable ? (
+        <table className="table">
+          <thead><tr><th>Sprint</th><th className="num">Committed</th><th className="num">Completed</th></tr></thead>
+          <tbody>{sprints.map((s) => <tr key={s.id}><td>{s.name}</td><td className="num">{s.committed}</td><td className="num">{s.completed}</td></tr>)}</tbody>
+        </table>
+      ) : (
+        <div className="chart-area">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Velocity chart">
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="grid" />
+                <text x={pad.l - 6} y={y(t)} className="axis-label" textAnchor="end" dominantBaseline="middle">{t}</text>
+              </g>
+            ))}
+            {sprints.map((s, i) => {
+              const cx = pad.l + groupW * (i + 0.5);
+              return (
+                <g key={s.id} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+                  <rect x={pad.l + groupW * i} y={pad.t} width={groupW} height={H - pad.t - pad.b} className={`hit ${hover === i ? 'on' : ''}`} />
+                  {SERIES.map((ser, j) => {
+                    const v = s[ser.key];
+                    const x = cx - barW - 1 + j * (barW + 2); // 2px gap between adjacent bars
+                    const h = Math.max(0, y(0) - y(v));
+                    const r = Math.min(4, h / 2, barW / 2);
+                    // rounded data-end (top), square at the baseline
+                    const d = h > 0 ? `M${x},${y(0)} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + barW - r} Q${x + barW},${y(v)} ${x + barW},${y(v) + r} V${y(0)} Z` : '';
+                    return <path key={ser.key} d={d} className={`bar ${ser.cls}`} />;
+                  })}
+                  <text x={cx} y={H - 8} className="axis-label" textAnchor="middle">{s.name.length > 16 ? s.name.slice(-12) : s.name}</text>
+                </g>
+              );
+            })}
+            <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} className="baseline" />
+          </svg>
+          {hover != null && (
+            <div className="tooltip" style={{ left: `${((pad.l + groupW * (hover + 0.5)) / W) * 100}%` }}>
+              <strong>{sprints[hover].name}</strong>
+              {SERIES.map((ser) => <div key={ser.key}><span className={`legend-swatch ${ser.cls}`} />{ser.label}: {sprints[hover][ser.key]} pts</div>)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,42 @@
+// Authentication — same path family as Jira Server's /rest/auth/1/session
+import { Router } from 'express';
+import { db, HttpError } from '../db.js';
+import { hashPassword, verifyPassword, createSession, pickColor, authenticate } from '../auth.js';
+import { serializeUser } from '../issues.js';
+
+export const session = Router();
+
+const signupAllowed = () =>
+  process.env.ALLOW_SIGNUP !== 'false' || db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0;
+
+session.get('/config', (_req, res) => {
+  res.json({ signupAllowed: signupAllowed(), hasUsers: db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0 });
+});
+
+session.post('/session', (req, res) => {
+  const { username, email, password } = req.body ?? {};
+  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email ?? username ?? ''));
+  if (!u || !u.active || !verifyPassword(String(password ?? ''), u.password_hash))
+    throw new HttpError(401, 'Sorry, your email or password is incorrect.');
+  res.json({ session: { name: 'token', value: createSession(u.id) }, user: serializeUser(u) });
+});
+
+session.post('/register', (req, res) => {
+  if (!signupAllowed()) throw new HttpError(403, 'Sign-up is disabled. Ask an administrator to create your account.');
+  const { email, displayName, password } = req.body ?? {};
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'A valid email is required.');
+  if (!displayName?.trim()) throw new HttpError(400, 'Full name is required.');
+  if (!password || password.length < 8) throw new HttpError(400, 'Password must be at least 8 characters.');
+  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) throw new HttpError(400, 'An account with that email already exists.');
+  const isFirst = db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0;
+  const info = db.prepare('INSERT INTO users (email, display_name, password_hash, role, avatar_color) VALUES (?,?,?,?,?)')
+    .run(email, displayName.trim(), hashPassword(password), isFirst ? 'admin' : 'member', pickColor(email));
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json({ session: { name: 'token', value: createSession(u.id) }, user: serializeUser(u) });
+});
+
+session.get('/session', authenticate, (req, res) => res.json(serializeUser(req.user)));
+session.delete('/session', authenticate, (req, res) => {
+  if (req.token) db.prepare('DELETE FROM sessions WHERE token = ?').run(req.token);
+  res.status(204).end();
+});

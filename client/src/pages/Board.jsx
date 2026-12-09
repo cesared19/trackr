@@ -1,0 +1,208 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useApp } from '../App.jsx';
+import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
+import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner } from '../components/ui.jsx';
+
+export default function Board() {
+  const { projectKey } = useParams();
+  const { statuses, user, users, projects, toast, version } = useApp();
+  const project = projects.find((p) => p.key === projectKey);
+  const select = useSelectIssue();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [q, setQ] = useState('');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [recent, setRecent] = useState(false);
+  const [people, setPeople] = useState(new Set());
+  const [groupBy, setGroupBy] = useState(() => localStorage.getItem('trackr.groupBy') || 'none');
+  const [dragKey, setDragKey] = useState(null);
+  const [completing, setCompleting] = useState(false);
+
+  const load = useCallback(() => api.boardIssues(projectKey).then((d) => { setData(d); setError(null); }).catch(setError), [projectKey]);
+  useEffect(() => { load(); }, [load, version]);
+  useEffect(() => localStorage.setItem('trackr.groupBy', groupBy), [groupBy]);
+
+  const issues = useMemo(() => {
+    if (!data) return [];
+    const t = q.trim().toLowerCase();
+    return data.issues.filter((i) =>
+      (!t || i.key.toLowerCase().includes(t) || i.fields.summary.toLowerCase().includes(t)) &&
+      (!onlyMine || i.fields.assignee?.accountId === user.accountId) &&
+      (!recent || Date.now() - Date.parse(i.fields.updated) < 86400e3) &&
+      (!people.size || people.has(i.fields.assignee?.accountId ?? 'none')));
+  }, [data, q, onlyMine, recent, people, user]);
+
+  const boardPeople = useMemo(() => {
+    const ids = new Set(data?.issues.map((i) => i.fields.assignee?.accountId).filter(Boolean));
+    return users.filter((u) => ids.has(u.accountId));
+  }, [data, users]);
+
+  const lanes = useMemo(() => {
+    if (groupBy === 'assignee') {
+      const m = new Map();
+      issues.forEach((i) => { const k = i.fields.assignee?.accountId ?? ''; if (!m.has(k)) m.set(k, { id: k, title: i.fields.assignee?.displayName ?? 'Unassigned', user: i.fields.assignee, issues: [] }); m.get(k).issues.push(i); });
+      return [...m.values()].sort((a, b) => (a.id === '' ? 1 : b.id === '' ? -1 : a.title.localeCompare(b.title)));
+    }
+    if (groupBy === 'epic') {
+      const m = new Map();
+      issues.forEach((i) => { const k = i.fields.parent?.key ?? ''; if (!m.has(k)) m.set(k, { id: k, title: i.fields.parent ? `${i.fields.parent.key} ${i.fields.parent.fields.summary}` : 'Issues without epic', issues: [] }); m.get(k).issues.push(i); });
+      return [...m.values()].sort((a, b) => (a.id === '' ? 1 : b.id === '' ? -1 : a.id.localeCompare(b.id, undefined, { numeric: true })));
+    }
+    return [{ id: 'all', title: null, issues }];
+  }, [issues, groupBy]);
+
+  const drop = async (statusId, beforeKey) => {
+    const key = dragKey;
+    setDragKey(null);
+    if (!key) return;
+    const issue = data.issues.find((i) => i.key === key);
+    if (!issue) return;
+    const status = statuses.find((s) => s.id === statusId);
+    // optimistic update
+    setData((d) => ({ ...d, issues: d.issues.map((i) => (i.key === key ? { ...i, fields: { ...i.fields, status } } : i)) }));
+    try {
+      if (issue.fields.status.id !== statusId) await api.transition(key, statusId);
+      if (beforeKey && beforeKey !== key) await api.rank([key], { before: beforeKey });
+    } catch (e) { toast(e.message, 'error'); }
+    load();
+  };
+
+  if (error) return <div className="page"><ErrorBanner error={error} /></div>;
+  if (!data || !project) return <div className="page"><Spinner /></div>;
+  const sprint = data.sprint;
+  const daysLeft = sprint?.endDate ? Math.ceil((Date.parse(sprint.endDate) - Date.now()) / 864e5) : null;
+
+  return (
+    <div className="page page-wide">
+      <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
+      <div className="page-head">
+        <h1>{project.projectTypeKey === 'scrum' ? (sprint ? sprint.name : 'Active sprint') : `${projectKey} board`}</h1>
+        <div className="head-actions">
+          {sprint && <span className="muted small">🕑 {daysLeft >= 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : `${-daysLeft} days overdue`}</span>}
+          {sprint && <button className="btn" onClick={() => setCompleting(true)}>Complete sprint</button>}
+        </div>
+      </div>
+      {sprint?.goal && <p className="sprint-goal"><strong>Sprint goal:</strong> {sprint.goal}</p>}
+
+      {project.projectTypeKey === 'scrum' && !sprint ? (
+        <div className="empty-state">
+          <h2>Get started in the backlog</h2>
+          <p className="muted">Plan and start a sprint to see issues here.</p>
+          <Link className="btn btn-primary" to={`/projects/${projectKey}/backlog`}>Go to backlog</Link>
+        </div>
+      ) : (
+        <>
+          <div className="toolbar">
+            <input className="search-input" placeholder="Search this board" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="avatar-filter">
+              {boardPeople.map((u) => (
+                <button key={u.accountId} className={`avatar-toggle ${people.has(u.accountId) ? 'on' : ''}`}
+                  onClick={() => setPeople((s) => { const n = new Set(s); n.has(u.accountId) ? n.delete(u.accountId) : n.add(u.accountId); return n; })}>
+                  <Avatar user={u} size={30} />
+                </button>
+              ))}
+              <button className={`avatar-toggle ${people.has('none') ? 'on' : ''}`} onClick={() => setPeople((s) => { const n = new Set(s); n.has('none') ? n.delete('none') : n.add('none'); return n; })}>
+                <Avatar user={null} size={30} />
+              </button>
+            </div>
+            <button className={`chip ${onlyMine ? 'on' : ''}`} onClick={() => setOnlyMine(!onlyMine)}>Only my issues</button>
+            <button className={`chip ${recent ? 'on' : ''}`} onClick={() => setRecent(!recent)}>Recently updated</button>
+            <span className="spacer" />
+            <label className="small">Group by{' '}
+              <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
+                <option value="none">None</option><option value="assignee">Assignee</option><option value="epic">Epic</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="board" style={{ '--cols': statuses.length }}>
+            <div className="board-columns-head">
+              {statuses.map((s) => {
+                const n = issues.filter((i) => i.fields.status.id === s.id).length;
+                return <div key={s.id} className="board-col-head">{s.name} <span className="muted">{n}</span>{s.statusCategory.key === 'done' && ' ✓'}</div>;
+              })}
+            </div>
+            {lanes.map((lane) => (
+              <div key={lane.id} className="swimlane">
+                {lane.title && <div className="swimlane-head">{lane.user !== undefined && <Avatar user={lane.user} size={20} />} {lane.title} <span className="muted small">({lane.issues.length} issue{lane.issues.length === 1 ? '' : 's'})</span></div>}
+                <div className="board-columns">
+                  {statuses.map((s) => (
+                    <div key={s.id} className={`board-col ${dragKey ? 'droppable' : ''}`}
+                      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); drop(s.id); }}>
+                      {lane.issues.filter((i) => i.fields.status.id === s.id).map((i) => (
+                        <Card key={i.key} issue={i} onOpen={() => select(i.key)} dragging={dragKey === i.key}
+                          onDragStart={() => setDragKey(i.key)} onDragEnd={() => setDragKey(null)}
+                          onDropBefore={() => drop(s.id, i.key)} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {completing && sprint && <CompleteSprintModal projectKey={projectKey} sprint={sprint} issues={data.issues} onClose={() => setCompleting(false)}
+        onDone={() => { setCompleting(false); toast(`${sprint.name} completed.`, 'success'); load(); }} />}
+      <IssueModal onChanged={load} />
+    </div>
+  );
+}
+
+function Card({ issue, onOpen, onDragStart, onDragEnd, onDropBefore, dragging }) {
+  const f = issue.fields;
+  const done = f.status.statusCategory.key === 'done';
+  return (
+    <div className={`card ${dragging ? 'dragging' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }} onDragEnd={onDragEnd}
+      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropBefore(); }}
+      onClick={onOpen} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+      <div className="card-summary">{f.summary}</div>
+      {(f.parent || f.labels.length > 0) && (
+        <div className="card-tags">
+          {f.parent && <EpicLozenge epic={f.parent} />}
+          {f.labels.slice(0, 2).map((l) => <span key={l} className="label-chip">{l}</span>)}
+        </div>
+      )}
+      <div className="card-foot">
+        <IssueTypeIcon type={f.issuetype.name} />
+        <span className={`issue-key ${done ? 'done' : ''}`}>{issue.key}</span>
+        <span className="spacer" />
+        {f.storyPoints != null && <span className="points">{f.storyPoints}</span>}
+        <PriorityIcon priority={f.priority.name} />
+        <Avatar user={f.assignee} size={24} />
+      </div>
+    </div>
+  );
+}
+
+export function CompleteSprintModal({ projectKey, sprint, issues, onClose, onDone }) {
+  const [targets, setTargets] = useState([]);
+  const [moveTo, setMoveTo] = useState('');
+  const [error, setError] = useState(null);
+  useEffect(() => { api.sprints(projectKey, 'future').then((r) => setTargets(r.values)); }, [projectKey]);
+  const done = issues.filter((i) => i.fields.status.statusCategory.key === 'done').length;
+  const open = issues.length - done;
+  const submit = async () => {
+    try { await api.updateSprint(sprint.id, { state: 'closed', moveIncompleteTo: moveTo || undefined }); onDone(); } catch (e) { setError(e); }
+  };
+  return (
+    <Modal title={`Complete ${sprint.name}`} onClose={onClose} width={480} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={submit}>Complete sprint</button></>}>
+      <ErrorBanner error={error} />
+      <p>This sprint contains:</p>
+      <ul>
+        <li><strong>{done}</strong> completed issue{done === 1 ? '' : 's'}</li>
+        <li><strong>{open}</strong> open issue{open === 1 ? '' : 's'}</li>
+      </ul>
+      {open > 0 && (
+        <label className="form">Move open issues to
+          <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+            <option value="">Backlog</option>
+            {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </label>
+      )}
+    </Modal>
+  );
+}

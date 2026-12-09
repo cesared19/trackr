@@ -1,0 +1,271 @@
+// Core platform API — mirrors the layout of Jira's /rest/api/2
+import { Router } from 'express';
+import { db, tx, now, HttpError } from '../db.js';
+import { authenticate, requireAdmin, hashPassword, pickColor } from '../auth.js';
+import {
+  ISSUE_TYPES, PRIORITIES, serializeUser, serializeStatus, serializeIssue, serializeIssues,
+  getIssueRow, createIssue, updateIssue,
+} from '../issues.js';
+import { compileJql } from '../jql.js';
+
+export const api = Router();
+api.use(authenticate);
+
+// ---------------- Myself & users ----------------
+api.get('/myself', (req, res) => res.json(serializeUser(req.user)));
+
+api.get('/user/search', (req, res) => {
+  const q = `%${req.query.query ?? ''}%`;
+  const rows = db.prepare(
+    `SELECT * FROM users WHERE (display_name LIKE ? OR email LIKE ?) ${req.query.includeInactive ? '' : 'AND active = 1'}
+     ORDER BY display_name LIMIT ?`
+  ).all(q, q, Math.min(Number(req.query.maxResults) || 50, 1000));
+  res.json(rows.map(serializeUser));
+});
+
+api.post('/user', requireAdmin, (req, res) => {
+  const { emailAddress, displayName, password, role = 'member' } = req.body ?? {};
+  if (!emailAddress || !displayName || !password) throw new HttpError(400, 'emailAddress, displayName and password are required.');
+  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(emailAddress)) throw new HttpError(400, 'A user with that email already exists.');
+  const info = db.prepare('INSERT INTO users (email, display_name, password_hash, role, avatar_color) VALUES (?,?,?,?,?)')
+    .run(emailAddress, displayName, hashPassword(password), role === 'admin' ? 'admin' : 'member', pickColor(emailAddress));
+  res.status(201).json(serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)));
+});
+
+api.put('/user/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const isSelf = id === req.user.id;
+  if (!isSelf && req.user.role !== 'admin') throw new HttpError(403, 'You can only edit your own profile.');
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!u) throw new HttpError(404, 'User not found.');
+  const b = req.body ?? {};
+  if (b.displayName) db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(b.displayName, id);
+  if (b.password) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.password), id);
+  if (req.user.role === 'admin' && !isSelf) {
+    if (b.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role === 'admin' ? 'admin' : 'member', id);
+    if (b.active !== undefined) {
+      db.prepare('UPDATE users SET active = ? WHERE id = ?').run(b.active ? 1 : 0, id);
+      if (!b.active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+    }
+  }
+  res.json(serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)));
+});
+
+// ---------------- Metadata ----------------
+api.get('/status', (_req, res) => res.json(db.prepare('SELECT * FROM statuses ORDER BY position').all().map(serializeStatus)));
+api.get('/priority', (_req, res) => res.json(PRIORITIES.map((name, i) => ({ id: String(i + 1), name }))));
+api.get('/issuetype', (_req, res) => res.json(ISSUE_TYPES.map((name, i) => ({ id: String(i + 1), name, subtask: name === 'Subtask', hierarchyLevel: name === 'Epic' ? 1 : name === 'Subtask' ? -1 : 0 }))));
+api.get('/label', (_req, res) => {
+  const rows = db.prepare('SELECT DISTINCT j.value AS v FROM issues, json_each(issues.labels) j ORDER BY v').all();
+  res.json({ values: rows.map((r) => r.v) });
+});
+
+api.post('/status', requireAdmin, (req, res) => {
+  const { name, statusCategory } = req.body ?? {};
+  if (!name || !['todo', 'inprogress', 'done'].includes(statusCategory)) throw new HttpError(400, 'name and statusCategory (todo|inprogress|done) are required.');
+  const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM statuses').get().p;
+  const info = db.prepare('INSERT INTO statuses (name, category, position) VALUES (?,?,?)').run(name, statusCategory, pos);
+  res.status(201).json(serializeStatus(db.prepare('SELECT * FROM statuses WHERE id = ?').get(info.lastInsertRowid)));
+});
+
+// ---------------- Projects ----------------
+function serializeProject(p) {
+  const counts = db.prepare(
+    `SELECT COUNT(*) AS total, SUM(CASE WHEN s.category != 'done' THEN 1 ELSE 0 END) AS open
+     FROM issues i JOIN statuses s ON s.id = i.status_id WHERE i.project_id = ?`
+  ).get(p.id);
+  return {
+    id: String(p.id), key: p.key, name: p.name, description: p.description, projectTypeKey: p.type,
+    lead: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(p.lead_id)),
+    issueCount: counts.total, openIssueCount: counts.open ?? 0, created: p.created_at,
+  };
+}
+const getProject = (key) => {
+  const p = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(key, Number(key) || -1);
+  if (!p) throw new HttpError(404, `No project could be found with key '${key}'.`);
+  return p;
+};
+
+api.get('/project', (_req, res) => res.json(db.prepare('SELECT * FROM projects ORDER BY name').all().map(serializeProject)));
+api.get('/project/:key', (req, res) => res.json(serializeProject(getProject(req.params.key))));
+
+api.post('/project', (req, res) => {
+  const { key, name, description = '', projectTypeKey = 'scrum', leadAccountId } = req.body ?? {};
+  if (!key || !/^[A-Z][A-Z0-9]{1,9}$/.test(key)) throw new HttpError(400, 'Project key must be 2–10 uppercase letters/digits, starting with a letter.');
+  if (!name) throw new HttpError(400, 'Project name is required.');
+  if (db.prepare('SELECT 1 FROM projects WHERE key = ?').get(key)) throw new HttpError(400, `A project with key '${key}' already exists.`);
+  const info = db.prepare('INSERT INTO projects (key, name, description, type, lead_id) VALUES (?,?,?,?,?)')
+    .run(key, name, description, projectTypeKey === 'kanban' ? 'kanban' : 'scrum', Number(leadAccountId) || req.user.id);
+  const pid = Number(info.lastInsertRowid);
+  if (projectTypeKey !== 'kanban') db.prepare('INSERT INTO sprints (project_id, name) VALUES (?, ?)').run(pid, `${key} Sprint 1`);
+  res.status(201).json(serializeProject(db.prepare('SELECT * FROM projects WHERE id = ?').get(pid)));
+});
+
+api.put('/project/:key', (req, res) => {
+  const p = getProject(req.params.key);
+  if (req.user.role !== 'admin' && p.lead_id !== req.user.id) throw new HttpError(403, 'Only the project lead or an admin can edit project settings.');
+  const b = req.body ?? {};
+  db.prepare('UPDATE projects SET name = ?, description = ?, lead_id = ?, type = ? WHERE id = ?').run(
+    b.name ?? p.name, b.description ?? p.description,
+    b.leadAccountId !== undefined ? (Number(b.leadAccountId) || null) : p.lead_id,
+    ['scrum', 'kanban'].includes(b.projectTypeKey) ? b.projectTypeKey : p.type, p.id,
+  );
+  res.json(serializeProject(db.prepare('SELECT * FROM projects WHERE id = ?').get(p.id)));
+});
+
+api.delete('/project/:key', requireAdmin, (req, res) => {
+  const p = getProject(req.params.key);
+  db.prepare('DELETE FROM projects WHERE id = ?').run(p.id);
+  res.status(204).end();
+});
+
+// ---------------- Issues ----------------
+api.post('/issue', (req, res) => {
+  const row = createIssue(req.body?.fields ?? req.body ?? {}, req.user.id);
+  res.status(201).json({ id: String(row.id), key: row.key, self: `/rest/api/2/issue/${row.key}` });
+});
+
+api.get('/issue/:key', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const issue = serializeIssue(row);
+  issue.fields.subtasks = serializeIssues(db.prepare("SELECT * FROM issues WHERE parent_id = ? AND type = 'Subtask' ORDER BY rank").all(row.id));
+  if (row.type === 'Epic') issue.fields.children = serializeIssues(db.prepare("SELECT * FROM issues WHERE parent_id = ? AND type != 'Subtask' ORDER BY rank").all(row.id));
+  issue.fields.watchers = db.prepare('SELECT u.* FROM watchers w JOIN users u ON u.id = w.user_id WHERE w.issue_id = ?').all(row.id).map(serializeUser);
+  issue.fields.commentCount = db.prepare('SELECT COUNT(*) AS n FROM comments WHERE issue_id = ?').get(row.id).n;
+  res.json(issue);
+});
+
+api.put('/issue/:key', (req, res) => {
+  const row = updateIssue(req.params.key, req.body?.fields ?? req.body ?? {}, req.user.id);
+  res.json(serializeIssue(row));
+});
+
+api.delete('/issue/:key', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  if (req.user.role !== 'admin' && row.reporter_id !== req.user.id) throw new HttpError(403, 'Only the reporter or an admin can delete this issue.');
+  tx(() => {
+    const kids = db.prepare("SELECT COUNT(*) AS n FROM issues WHERE parent_id = ? AND type = 'Subtask'").get(row.id).n;
+    if (kids && req.query.deleteSubtasks !== 'true') throw new HttpError(400, 'Issue has sub-tasks. Pass deleteSubtasks=true to delete them too.');
+    db.prepare("DELETE FROM issues WHERE parent_id = ? AND type = 'Subtask'").run(row.id);
+    db.prepare('DELETE FROM issues WHERE id = ?').run(row.id);
+  });
+  res.status(204).end();
+});
+
+api.put('/issue/:key/assignee', (req, res) => {
+  res.json(serializeIssue(updateIssue(req.params.key, { assignee: req.body?.accountId ?? null }, req.user.id)));
+});
+
+// Transitions: any status can move to any other (simplified workflow), same shape as Jira
+api.get('/issue/:key/transitions', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const statuses = db.prepare('SELECT * FROM statuses WHERE id != ? ORDER BY position').all(row.status_id);
+  res.json({ transitions: statuses.map((s) => ({ id: String(s.id), name: s.name, to: serializeStatus(s) })) });
+});
+api.post('/issue/:key/transitions', (req, res) => {
+  const t = req.body?.transition;
+  if (!t?.id && !t?.name) throw new HttpError(400, 'transition.id is required.');
+  updateIssue(req.params.key, { status: t.id ?? t.name, ...(req.body.fields ?? {}) }, req.user.id);
+  res.status(204).end();
+});
+
+// Watchers
+api.post('/issue/:key/watchers', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(row.id, Number(req.body?.accountId) || req.user.id);
+  res.status(204).end();
+});
+api.delete('/issue/:key/watchers', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  db.prepare('DELETE FROM watchers WHERE issue_id = ? AND user_id = ?').run(row.id, Number(req.query.accountId) || req.user.id);
+  res.status(204).end();
+});
+
+// Comments
+const serializeComment = (c) => ({
+  id: String(c.id), body: c.body, created: c.created_at, updated: c.updated_at,
+  author: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(c.author_id)),
+});
+api.get('/issue/:key/comment', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const comments = db.prepare('SELECT * FROM comments WHERE issue_id = ? ORDER BY created_at').all(row.id).map(serializeComment);
+  res.json({ comments, total: comments.length, startAt: 0, maxResults: comments.length });
+});
+api.post('/issue/:key/comment', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const body = String(req.body?.body ?? '').trim();
+  if (!body) throw new HttpError(400, 'Comment body is required.');
+  const ts = now();
+  const info = db.prepare('INSERT INTO comments (issue_id, author_id, body, created_at, updated_at) VALUES (?,?,?,?,?)').run(row.id, req.user.id, body, ts, ts);
+  db.prepare('UPDATE issues SET updated_at = ? WHERE id = ?').run(ts, row.id);
+  db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(row.id, req.user.id);
+  res.status(201).json(serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid)));
+});
+const getOwnComment = (req) => {
+  const c = db.prepare('SELECT * FROM comments WHERE id = ? AND issue_id = ?').get(Number(req.params.id), getIssueRow(req.params.key).id);
+  if (!c) throw new HttpError(404, 'Comment not found.');
+  if (c.author_id !== req.user.id && req.user.role !== 'admin') throw new HttpError(403, 'You can only change your own comments.');
+  return c;
+};
+api.put('/issue/:key/comment/:id', (req, res) => {
+  const c = getOwnComment(req);
+  const body = String(req.body?.body ?? '').trim();
+  if (!body) throw new HttpError(400, 'Comment body is required.');
+  db.prepare('UPDATE comments SET body = ?, updated_at = ? WHERE id = ?').run(body, now(), c.id);
+  res.json(serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(c.id)));
+});
+api.delete('/issue/:key/comment/:id', (req, res) => {
+  db.prepare('DELETE FROM comments WHERE id = ?').run(getOwnComment(req).id);
+  res.status(204).end();
+});
+
+// Changelog (History tab)
+api.get('/issue/:key/changelog', (req, res) => {
+  const row = getIssueRow(req.params.key);
+  const values = db.prepare('SELECT * FROM changelog WHERE issue_id = ? ORDER BY created_at DESC, id DESC').all(row.id).map((c) => ({
+    id: String(c.id), created: c.created_at,
+    author: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(c.author_id)),
+    items: [{ field: c.field, fromString: c.from_value, toString: c.to_value }],
+  }));
+  res.json({ values, total: values.length });
+});
+
+// ---------------- Search (JQL) ----------------
+function runSearch(req, { jql, startAt = 0, maxResults = 50 }) {
+  const q = compileJql(jql, { currentUserId: req.user.id });
+  const lim = Math.min(Math.max(Number(maxResults) || 50, 0), 1000);
+  const off = Math.max(Number(startAt) || 0, 0);
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM issues i WHERE ${q.where}`).get(...q.params).n;
+  const rows = db.prepare(`SELECT i.* FROM issues i WHERE ${q.where} ORDER BY ${q.orderBy} LIMIT ? OFFSET ?`).all(...q.params, lim, off);
+  return { startAt: off, maxResults: lim, total, issues: serializeIssues(rows) };
+}
+api.get('/search', (req, res) => res.json(runSearch(req, req.query)));
+api.post('/search', (req, res) => res.json(runSearch(req, req.body ?? {})));
+
+// ---------------- Saved filters ----------------
+const serializeFilter = (f) => ({
+  id: String(f.id), name: f.name, jql: f.jql, shared: !!f.shared,
+  owner: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(f.owner_id)),
+});
+api.get('/filter', (req, res) => {
+  res.json(db.prepare('SELECT * FROM filters WHERE owner_id = ? OR shared = 1 ORDER BY name').all(req.user.id).map(serializeFilter));
+});
+api.get('/filter/:id', (req, res) => {
+  const f = db.prepare('SELECT * FROM filters WHERE id = ? AND (owner_id = ? OR shared = 1)').get(Number(req.params.id), req.user.id);
+  if (!f) throw new HttpError(404, 'Filter not found.');
+  res.json(serializeFilter(f));
+});
+api.post('/filter', (req, res) => {
+  const { name, jql, shared = false } = req.body ?? {};
+  if (!name || !jql) throw new HttpError(400, 'name and jql are required.');
+  compileJql(jql, { currentUserId: req.user.id }); // validate
+  const info = db.prepare('INSERT INTO filters (owner_id, name, jql, shared) VALUES (?,?,?,?)').run(req.user.id, name, jql, shared ? 1 : 0);
+  res.status(201).json(serializeFilter(db.prepare('SELECT * FROM filters WHERE id = ?').get(info.lastInsertRowid)));
+});
+api.delete('/filter/:id', (req, res) => {
+  const f = db.prepare('SELECT * FROM filters WHERE id = ?').get(Number(req.params.id));
+  if (!f) throw new HttpError(404, 'Filter not found.');
+  if (f.owner_id !== req.user.id && req.user.role !== 'admin') throw new HttpError(403, 'Not your filter.');
+  db.prepare('DELETE FROM filters WHERE id = ?').run(f.id);
+  res.status(204).end();
+});
