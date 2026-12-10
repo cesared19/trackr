@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api, getToken, setToken } from './api.js';
 import Layout from './components/Layout.jsx';
@@ -21,6 +21,7 @@ import Admin from './pages/Admin.jsx';
 import Profile from './pages/Profile.jsx';
 import Insights from './pages/Insights.jsx';
 import Whiteboards from './pages/Whiteboards.jsx';
+const Docs = lazy(() => import('./pages/Docs.jsx')); // the editor is big: loaded when Docs opens
 
 const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -92,6 +93,7 @@ export default function App() {
             <Route path="/projects/:projectKey/reports" element={<Reports />} />
             <Route path="/projects/:projectKey/reports/sprint" element={<SprintReport />} />
             <Route path="/whiteboards/*" element={<Whiteboards />} />
+            <Route path="/wiki/*" element={<Suspense fallback={<div className="page"><div className="spinner" aria-label="Loading" /></div>}><Docs /></Suspense>} />
             <Route path="/insights" element={<Navigate to="/projects" replace />} />
             <Route path="/projects/:projectKey/insights" element={<Insights />} />
             <Route path="/dashboards" element={<Dashboards />} />

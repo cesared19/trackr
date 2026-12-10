@@ -9,6 +9,7 @@ import ChipPicker from './ChipPicker.jsx';
 import { Avatar, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, StatusLozenge, UserSelect, catKey, formatDate, timeAgo } from './ui.jsx';
 import { validDuration } from '../fieldsMeta.js';
 import Select from './Select.jsx';
+import DatePicker from './DatePicker.jsx';
 
 export const LINK_CHOICES = [
   { label: 'blocks', type: 'Blocks', out: true },
@@ -106,8 +107,11 @@ export function TimeTracking({ issue, onChanged }) {
   );
 }
 
+/** Now as 'YYYY-MM-DDTHH:mm' in local time (toISOString would give UTC). */
+const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
 function LogWork({ issue, onClose, onSaved }) {
-  const [f, setF] = useState({ timeSpent: '', started: new Date().toISOString().slice(0, 16), comment: '' });
+  const [f, setF] = useState({ timeSpent: '', started: localNow(), comment: '' });
   const [error, setError] = useState(null);
   const ok = f.timeSpent.trim() && validDuration(f.timeSpent);
   const submit = async (e) => {
@@ -124,7 +128,7 @@ function LogWork({ issue, onClose, onSaved }) {
         <ErrorBanner error={error} />
         <div className="form-row-2">
           <label>Time spent <input autoFocus value={f.timeSpent} placeholder="2h 30m" onChange={(e) => setF({ ...f, timeSpent: e.target.value })} aria-invalid={!validDuration(f.timeSpent)} /></label>
-          <label>Date started <input type="datetime-local" value={f.started} onChange={(e) => setF({ ...f, started: e.target.value })} /></label>
+          <label>Date started <DatePicker time value={f.started} onChange={(e) => setF({ ...f, started: e.target.value })} /></label>
         </div>
         <span className="muted small">Use w, d, h and m: 1w = 5d, 1d = 8h. The remaining estimate goes down by the time you log.</span>
         <label>What you worked on <textarea rows={3} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></label>
@@ -394,7 +398,7 @@ export function CustomFieldInput({ field, value, onChange, id }) {
   switch (field.type) {
     case 'paragraph': return <textarea id={id} rows={3} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'number': return <input id={id} type="number" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
-    case 'date': return <input id={id} type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'date': return <DatePicker id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'url': return <input id={id} type="url" placeholder="https://" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'select': return (
       <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>

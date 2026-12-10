@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, docsApi } from '../api.js';
 import { useApp } from '../App.jsx';
 import Attachments from './Attachments.jsx';
 import LabelsInput, { forgetLabels } from './LabelsInput.jsx';
@@ -15,6 +15,7 @@ import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
 import Select from './Select.jsx';
+import DatePicker from './DatePicker.jsx';
 
 /** Full issue view; used both on /browse/KEY and inside the board/backlog modal. */
 export default function IssueDetail({ issueKey, onClose, onChanged }) {
@@ -134,6 +135,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           <Attachments issueKey={issue.key} openRef={attachRef} updated={f.updated} onChange={() => { load(); onChanged?.(); }} />
           {on('issuelinks') && <LinkedIssues issue={issue} adding={linking} setAdding={setLinking} onChanged={() => { load(); onChanged?.(); }} />}
           <WebLinks issueKey={issue.key} />
+          <DocPages issueKey={issue.key} />
 
           {f.issuetype.name === 'Epic' && (
             <ChildList title="Child issues" items={f.children ?? []}
@@ -256,12 +258,12 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             )}
             {on('startDate') && (
               <Field label="Start date">
-                <input type="date" aria-label="Start date" value={f.startDate ?? ''} onChange={(e) => save({ startDate: e.target.value || null })} />
+                <DatePicker aria-label="Start date" value={f.startDate ?? ''} onChange={(e) => save({ startDate: e.target.value || null })} />
               </Field>
             )}
             {on('duedate') && (
               <Field label="Due date">
-                <input type="date" aria-label="Due date" value={f.duedate ?? ''} onChange={(e) => save({ duedate: e.target.value || null })} />
+                <DatePicker aria-label="Due date" value={f.duedate ?? ''} onChange={(e) => save({ duedate: e.target.value || null })} />
               </Field>
             )}
             {customs.filter((c) => c.type !== 'paragraph').map((c) => (
@@ -539,6 +541,55 @@ function WebLinks({ issueKey }) {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+const RELATION = { mention: 'mentions it', created: 'it was created from', link: 'linked' };
+/** Docs pages about this issue: they mention it, it was created from them, or someone linked them. */
+function DocPages({ issueKey }) {
+  const { toast } = useApp();
+  const [pages, setPages] = useState([]);
+  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState([]);
+  const load = useCallback(() => docsApi.issuePages(issueKey).then(setPages).catch(() => setPages([])), [issueKey]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!adding) return undefined;
+    const t = setTimeout(() => docsApi.search({ q, limit: 8, order: q ? undefined : 'updated' }).then((r) => setFound(r.results)).catch(() => setFound([])), 150);
+    return () => clearTimeout(t);
+  }, [q, adding]);
+  const link = async (p) => {
+    try { await docsApi.linkIssue(p.id, issueKey); setAdding(false); setQ(''); load(); } catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <section className="web-links doc-pages-on-issue">
+      <h4>Docs pages <button type="button" className="link-btn" onClick={() => setAdding((a) => !a)}>{adding ? 'Cancel' : 'Link a page'}</button></h4>
+      {adding && (
+        <div className="page-link-search">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Docs pages" aria-label="Search Docs pages" />
+          <ul>
+            {found.filter((p) => !pages.some((x) => x.id === p.id)).map((p) => (
+              <li key={p.id}><button type="button" className="menu-item" onClick={() => link(p)}><span aria-hidden="true">{p.emoji || '📄'}</span> {p.title} <span className="muted small">{p.spaceName}</span></button></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {pages.length ? (
+        <ul>
+          {pages.map((p) => (
+            <li key={p.id}>
+              <span className="web-link-icon" aria-hidden>{p.emoji || '📄'}</span>
+              <Link to={p.url}>{p.title}</Link>
+              <span className="muted">{p.spaceName} · {p.relation.map((r) => RELATION[r]).join(', ')}</span>
+              {p.relation.some((r) => r !== 'mention') && (
+                <button className="btn-icon subtle" title="Unlink page" aria-label={`Unlink ${p.title}`} onClick={() => docsApi.unlinkIssue(p.id, issueKey).then(load)}>×</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : !adding && <p className="muted small" style={{ margin: 0 }}>No pages yet. Mention {issueKey} on a page, or link one.</p>}
     </section>
   );
 }

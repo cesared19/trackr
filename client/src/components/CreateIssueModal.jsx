@@ -9,13 +9,14 @@ import { CustomFieldInput, IssueSearch, LINK_CHOICES, SeveritySelect, componentO
 import { useFieldMeta, uses, isRequired, customFieldsFor, severityOptions, validDuration } from '../fieldsMeta.js';
 import { ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PRIORITIES, PriorityIcon, UserSelect } from './ui.jsx';
 import Select from './Select.jsx';
+import DatePicker from './DatePicker.jsx';
 
 export default function CreateIssueModal({ defaults, onClose, onCreated }) {
   const { projects, user, toast, refresh } = useApp();
   const [f, setF] = useState({
     project: defaults.project ?? projects[0]?.key ?? '',
     issuetype: defaults.issuetype ?? 'Story',
-    summary: '', description: '', priority: 'Medium',
+    summary: defaults.summary ?? '', description: defaults.description ?? '', priority: 'Medium',
     assignee: null, reporter: user.accountId, labels: [], storyPoints: '', duedate: '',
     parent: defaults.parent ?? '', sprint: defaults.sprint ?? '',
     severity: null, components: [], fixVersions: [], versions: [], environment: '', startDate: '', originalEstimate: '', custom: {},
@@ -92,6 +93,7 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         }
         if (failed.length) toast(`${r.key} was created, but it couldn't be linked to ${failed.join(', ')}.`, 'error');
       }
+      defaults.onCreated?.(r.key); // e.g. a Docs page linking the issue it was created from
       if (f.labels.length) forgetLabels();
       if (f.reporter && f.reporter !== user.accountId) await api.updateIssue(r.key, { reporter: f.reporter });
       if (another) {
@@ -230,8 +232,8 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
               <input value={f.originalEstimate} onChange={set('originalEstimate')} placeholder="2d 4h" aria-invalid={!validDuration(f.originalEstimate)} />
             </label>
           )}
-          {on('startDate') && <label><span>Start date{req('startDate')}</span><input type="date" value={f.startDate} onChange={set('startDate')} /></label>}
-          {on('duedate') && <label><span>Due date{req('duedate')}</span><input type="date" value={f.duedate} onChange={set('duedate')} /></label>}
+          {on('startDate') && <label><span>Start date{req('startDate')}</span><DatePicker value={f.startDate} onChange={set('startDate')} /></label>}
+          {on('duedate') && <label><span>Due date{req('duedate')}</span><DatePicker value={f.duedate} onChange={set('duedate')} /></label>}
           {customs.filter((c) => c.type !== 'paragraph').map((c) => (
             <div key={c.id} className="form-field">
               <label htmlFor={`cf-${c.id}`}>{c.name}{c.required && <span className="req"> *</span>}</label>

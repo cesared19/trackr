@@ -8,6 +8,7 @@ import {
   Avatar, Dropdown, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate, catKey } from '../components/ui.jsx';
 import { CompleteSprintModal } from './Board.jsx';
 import Select from '../components/Select.jsx';
+import DatePicker from '../components/DatePicker.jsx';
 
 export default function Backlog() {
   const { projectKey } = useParams();
@@ -230,8 +231,8 @@ function SprintModal({ mode, sprint, onClose, onDone }) {
           </Select>
         </label>
         <div className="form-row-2">
-          <label>Start date<input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
-          <label>End date<input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value, duration: 'custom' })} /></label>
+          <label>Start date<DatePicker value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+          <label>End date<DatePicker value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value, duration: 'custom' })} /></label>
         </div>
         <label>Sprint goal<textarea rows={3} value={f.goal} onChange={(e) => setF({ ...f, goal: e.target.value })} /></label>
       </form>

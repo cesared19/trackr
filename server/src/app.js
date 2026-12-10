@@ -13,6 +13,8 @@ import { avatars } from './routes/avatars.js';
 import { setup } from './routes/setup.js';
 import { importer } from './routes/importer.js';
 import { insights } from './insights/router.js';
+import { docsApi } from './routes/docs.js';
+import { wikiV1, wikiV2, wikiDownloads, wikiErrors } from './routes/wiki.js';
 import { cobordApi, mountCobord } from './cobord.js';
 import { authenticate } from './auth.js';
 import { sprintReport } from './reports.js';
@@ -47,6 +49,11 @@ export function createApp() {
   app.use('/rest/agile/1.0', agile);
   app.use('/rest/insights/1.0', insights); // ProDash, built in
   app.use('/rest/cobord/1.0', cobordApi);   // co-bord sign-in
+  app.use('/rest/docs/1.0', docsApi);      // Docs (Trackr's Confluence)
+  // Confluence's own REST API on the same data, at Confluence Cloud's paths, with Confluence's error shapes
+  app.use('/wiki/rest/api', wikiV1, (_req, res) => res.status(404).json({ statusCode: 404, message: 'Not found' }), wikiErrors(1));
+  app.use('/wiki/api/v2', wikiV2, (_req, res) => res.status(404).json({ errors: [{ status: 404, code: 'NOT_FOUND', title: 'Not found' }] }), wikiErrors(2));
+  app.use('/wiki', wikiDownloads);
   app.use('/rest', (_req, res) => res.status(404).json({ errorMessages: ['Not found'] }));
 
   // Serve the built web client in production

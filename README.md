@@ -2,7 +2,7 @@
 
 A self-hosted issue and project tracker for software teams. It works the way Jira does, so anyone who has used Jira can find their way around: same concepts, same screens, same URLs, same query language, same REST API layout. **There is no seat limit.**
 
-co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written for Jira Cloud, such as SparkyTC, co-bord's Jira features and ProDash, connect to Trackr the same way they connect to Jira. The interface follows co-bord's look and feel on Trackr's indigo palette, with light, dark and system themes. Trackr runs in the browser as an installable web app, and as Android, iOS, macOS and Windows apps.
+**Docs** (Trackr's Confluence: spaces of pages, linked both ways with issues), co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written for Jira Cloud, such as SparkyTC, co-bord's Jira features and ProDash, connect to Trackr the same way they connect to Jira. The interface follows co-bord's look and feel on Trackr's indigo palette, with light, dark and system themes. Trackr runs in the browser as an installable web app, and as Android, iOS, macOS and Windows apps.
 
 ## What's included
 
@@ -26,8 +26,10 @@ co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written
 | Dashboards | Multiple dashboards per user, 5 layouts, share or copy. Gadgets: Filter results, Assigned to me, Watched issues, Activity stream, Pie chart, Issue statistics, Two-dimensional filter statistics, Created vs. resolved, Recently created, Average age, Resolution time, Sprint burndown, Sprint health, Days remaining, Text |
 | Reports | Sprint report, velocity (committed vs completed), sprint progress, team workload |
 | Integrations | Outgoing webhooks (signed with HMAC-SHA256, event and JQL filters, retries with backoff, delivery log) and personal API tokens for scripts |
+| Docs (Confluence) | **Docs** in the top bar (`/wiki`): spaces with a page tree (drag to move or reorder), templates (meeting notes, requirements, decision, retrospective, how-to, troubleshooting, project plan, release notes, plus your own), a rich editor (type `/` for headings, tables, action items, info/note/success/warning/error panels, status lozenges, dates, expand sections, code with highlighting, table of contents, child pages, images and files, `@` mentions), live Trackr issues and JQL issue tables on pages, drafts saved as you type, a warning when someone else is editing or published first, version history with compare and restore, page and inline comments (select text → **Comment**, resolve), **Create issue** from selected text, labels, likes, stars, watching (emails), view and edit restrictions, copy and move, trash, search with highlights, and export to PDF, Word, HTML and Markdown. Issues list the pages that mention them, were created from them or are linked to them. Spaces can be linked to a project, which then shows **Docs** in its sidebar |
 | Whiteboards (co-bord) | co-bord's real-time boards inside Trackr at `/whiteboards`, running in Trackr's own server (nothing extra to install or run): one sign-in, same theme, boards copied over from another co-bord server in one step, and co-bord's Jira features (Kanban block, cards that create issues, dailies) pointed at this Trackr with one click (**Use this Trackr**) |
 | Insights (ProDash) | ProDash's dashboard in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
+| Confluence REST API | `/wiki/rest/api` (v1: `content`, `content/{id}/child/attachment`, `label`, `space`, `search?cql=` with `type`, `space`, `title ~`, `text ~`, `label`, `ancestor`, `parent`, `creator`, `lastmodified`, `AND/OR/NOT`, `ORDER BY`) and `/wiki/api/v2` (`pages`, `spaces`, `children`, `attachments`, `labels`, `versions`, comments). Bodies in Confluence storage format, converted both ways (panels, status, Jira issue and JQL macros, code, expand, task lists, images, page links). Sign in with the email and a Trackr API token, as for Jira, so co-bord's Confluence export and other Confluence tools work with Trackr's address |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
 | Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates, and components, versions, severity, environment, flag, estimates, work log and issue links. Re-import with **Fill in fields on issues already in Trackr** to add these to issues imported earlier |
@@ -204,6 +206,9 @@ trackr/
 │   ├── src/routes/api.js   /rest/api/2: issues, projects, users, search, filters, comments
 │   ├── src/routes/agile.js /rest/agile/1.0: boards, sprints, backlog, ranking, velocity
 │   ├── src/routes/v3.js    /rest/api/3 (Jira Cloud shape), with adf.js and jira3.js
+│   ├── src/docs.js         Docs: spaces, pages, drafts, versions, comments, files, restrictions, search (SQLite FTS5)
+│   ├── src/docsHtml.js     Docs: page HTML sanitizing, Confluence storage format in and out; docsTemplates.js
+│   ├── src/routes/docs.js, wiki.js  /rest/docs/1.0 (the web app) and the Confluence-compatible /wiki API
 │   ├── src/insights/       ProDash's metrics, forecast, stuck and bug report, on an in-process Jira client
 │   ├── src/builtinCobord.js Whiteboards: starts co-bord in this process (embedded database in /data/cobord)
 │   ├── src/cobord.js       Whiteboards: sign-in tickets, /cobord client, proxy for /api and /collab, board import
@@ -212,6 +217,7 @@ trackr/
 │   └── src/
 │       ├── pages/          Your work, Projects, Board, Backlog, Issues/Search, Reports, Dashboards,
 │       │                   Whiteboards, Insights, People, Filters
+│       ├── docs/           Docs UI: TipTap editor and its blocks, space tree, page view, history, search
 │       ├── insights/       ProDash's dashboard UI
 │       └── components/     Layout (header + project sidebar), IssueDetail, CreateIssueModal, UI kit
 ├── cobord/                 co-bord (server: Fastify + Yjs on Postgres or embedded PGlite; client built for /cobord/)
@@ -330,4 +336,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), per-project permission schemes, field configurations per screen (Trackr has one per project), and inbound email (creating issues by email). The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), per-project permission schemes, field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, typing on the same page at the same time as someone else (Trackr shows who else is editing and stops one person overwriting another's published changes, but doesn't merge two people's typing live), page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

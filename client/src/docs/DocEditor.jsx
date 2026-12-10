@@ -1,0 +1,331 @@
+// The Docs editor (and viewer: the same document, read-only), built on TipTap.
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { Extension } from '@tiptap/core';
+import { PluginKey } from '@tiptap/pm/state';
+import StarterKit from '@tiptap/starter-kit';
+import { TableKit } from '@tiptap/extension-table';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TextAlign } from '@tiptap/extension-text-align';
+import { Highlight } from '@tiptap/extension-highlight';
+import { Color, TextStyle } from '@tiptap/extension-text-style';
+import { Mention } from '@tiptap/extension-mention';
+import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
+import { Placeholder } from '@tiptap/extensions';
+import Suggestion from '@tiptap/suggestion';
+import {
+  AlignCenter, AlignLeft, AlignRight, Baseline, Bold, CalendarDays, ChevronRight, Code, Columns3, FileCode2, Heading1, Heading2, Heading3,
+  Highlighter, Image as ImageIcon, Info, Italic, Link2, List, ListChecks, ListOrdered, ListTree, Minus, Plus, Quote, Redo2, Rows3,
+  SquareCheckBig, Strikethrough, Table, TableOfContents, Tag, Trash2, Underline, Undo2, FolderTree, Ticket,
+} from 'lucide-react';
+import { useApp } from '../App.jsx';
+import { Avatar } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
+import Popover from './Popover.jsx';
+import { createSuggestionStore } from './lib.js';
+import {
+  Children, DateNode, DocCodeBlock, DocContext, DocImage, InlineComments, IssueChip, JqlTable, PANELS, Panel, Status, Toc,
+} from './nodes.jsx';
+
+// ---------------- what "/" offers ----------------
+export const BLOCKS = [
+  { id: 'h1', title: 'Heading 1', keys: 'title big', Icon: Heading1, run: (c) => c.setNode('heading', { level: 1 }) },
+  { id: 'h2', title: 'Heading 2', keys: 'subtitle', Icon: Heading2, run: (c) => c.setNode('heading', { level: 2 }) },
+  { id: 'h3', title: 'Heading 3', keys: '', Icon: Heading3, run: (c) => c.setNode('heading', { level: 3 }) },
+  { id: 'bullets', title: 'Bulleted list', keys: 'ul unordered', Icon: List, run: (c) => c.toggleBulletList() },
+  { id: 'numbers', title: 'Numbered list', keys: 'ol ordered', Icon: ListOrdered, run: (c) => c.toggleOrderedList() },
+  { id: 'tasks', title: 'Action items', keys: 'task todo checklist checkbox', Icon: ListChecks, run: (c) => c.toggleTaskList() },
+  { id: 'table', title: 'Table', keys: 'grid', Icon: Table, run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
+  ...PANELS.map((p) => ({ id: `panel-${p.id}`, title: `${p.label} panel`, keys: 'panel callout', Icon: p.Icon, run: (c) => c.setPanel(p.id) })),
+  { id: 'status', title: 'Status', keys: 'lozenge badge', Icon: Tag, run: (c) => c.insertStatus({ color: 'blue', text: '' }) },
+  { id: 'date', title: 'Date', keys: 'today calendar', Icon: CalendarDays, run: (c) => c.insertDate() },
+  { id: 'issue', title: 'Trackr issue', keys: 'jira ticket link', Icon: Ticket, action: 'issue' },
+  { id: 'jql', title: 'Trackr issue list', keys: 'jql jira table query filter', Icon: ListTree, action: 'jql' },
+  { id: 'mention', title: 'Mention someone', keys: 'user person @', Icon: Plus, run: (c) => c.insertContent('@') },
+  { id: 'image', title: 'Image or file', keys: 'picture upload attachment photo', Icon: ImageIcon, action: 'file' },
+  { id: 'code', title: 'Code snippet', keys: 'pre', Icon: FileCode2, run: (c) => c.toggleCodeBlock() },
+  { id: 'quote', title: 'Quote', keys: 'blockquote', Icon: Quote, run: (c) => c.toggleBlockquote() },
+  { id: 'expand', title: 'Expand', keys: 'details collapse toggle', Icon: ChevronRight, run: (c) => c.setDetails() },
+  { id: 'divider', title: 'Divider', keys: 'hr rule line', Icon: Minus, run: (c) => c.setHorizontalRule() },
+  { id: 'toc', title: 'Table of contents', keys: 'toc headings', Icon: TableOfContents, run: (c) => c.insertToc() },
+  { id: 'children', title: 'Child pages', keys: 'children subpages tree', Icon: FolderTree, run: (c) => c.insertChildren() },
+];
+/** Runs a block from the menu, removing the typed "/query" first when there is one. */
+export function runBlock(editor, item, range) {
+  let chain = editor.chain().focus();
+  if (range) chain = chain.deleteRange(range);
+  if (item.action) { chain.run(); editor.storage.docContext.actions[item.action]?.(); return; }
+  item.run(chain).run();
+}
+const matches = (item, q) => !q || `${item.title} ${item.keys}`.toLowerCase().includes(q.toLowerCase());
+
+const slashKey = new PluginKey('slash');
+const SlashCommands = Extension.create({
+  name: 'slashCommands',
+  addOptions() { return { store: null }; },
+  addProseMirrorPlugins() {
+    return [Suggestion({
+      editor: this.editor,
+      pluginKey: slashKey,
+      char: '/',
+      allowSpaces: false,
+      startOfLine: false,
+      items: ({ query }) => BLOCKS.filter((b) => matches(b, query)).slice(0, 12),
+      command: ({ editor, range, props }) => runBlock(editor, props, range),
+      render: () => this.options.store.render(),
+    })];
+  },
+});
+
+/** The popup next to the caret for "/" and "@". */
+function SuggestionPopup({ store, renderItem, label }) {
+  const s = useSyncExternalStore(store.subscribe, store.get);
+  const list = useRef(null);
+  useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [s?.selected]);
+  if (!s) return null;
+  const r = s.rect?.();
+  if (!r) return null;
+  const below = window.innerHeight - r.bottom;
+  const style = below < 260 && r.top > below ? { left: r.left, bottom: window.innerHeight - r.top + 6 } : { left: r.left, top: r.bottom + 6 };
+  return createPortal(
+    <div ref={list} className="labels-menu suggest-menu" role="listbox" aria-label={label} style={{ position: 'fixed', ...style, left: Math.min(style.left, window.innerWidth - 290) }}>
+      {s.items.length ? s.items.map((item, i) => (
+        <button key={item.id ?? item.accountId ?? i} type="button" role="option" aria-selected={i === s.selected} className={`menu-item${i === s.selected ? ' active' : ''}`}
+          onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => store.hover(i)} onClick={() => store.choose(i)}>
+          {renderItem(item)}
+        </button>
+      )) : <div className="muted small" style={{ padding: 8 }}>Nothing matches</div>}
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * The editor. `content` is the page HTML (read once; later changes go through `editor.commands.setContent`).
+ * `context` = { pageId, spaceKey, actions: { issue, jql, file } } for the blocks that need the page or a dialog.
+ */
+export function useDocEditor({ content, editable, onUpdate, onTaskToggle, context, placeholder = 'Type / to add tables, panels, issues and more, or @ to mention someone' }) {
+  const { users } = useApp();
+  const usersRef = useRef(users);
+  usersRef.current = users;
+  const slash = useMemo(createSuggestionStore, []);
+  const mention = useMemo(createSuggestionStore, []);
+  const onUpdateRef = useRef(onUpdate);
+  onUpdateRef.current = onUpdate;
+  const onTaskRef = useRef(onTaskToggle);
+  onTaskRef.current = onTaskToggle;
+  const editor = useEditor({
+    editable,
+    content,
+    immediatelyRender: true,
+    shouldRerenderOnTransaction: false,
+    extensions: [
+      StarterKit.configure({
+        codeBlock: false,
+        heading: { levels: [1, 2, 3, 4, 5, 6] },
+        link: { openOnClick: !editable, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } },
+      }),
+      DocContext,
+      TableKit.configure({ table: { resizable: false } }),
+      TaskList,
+      // ticking an action item while reading: allowed when the page view says so (it saves the page)
+      TaskItem.configure({ nested: true, onReadOnlyChecked: (node, checked) => onTaskRef.current?.(node, checked) ?? false }),
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
+      Details.configure({ persist: false, HTMLAttributes: { class: 'doc-details' } }),
+      DetailsSummary,
+      DetailsContent,
+      Panel, Status, IssueChip, JqlTable, Toc, Children, DateNode, DocImage, DocCodeBlock, InlineComments,
+      Mention.configure({
+        HTMLAttributes: { class: 'mention' },
+        suggestion: {
+          items: ({ query }) => usersRef.current.filter((u) => u.active !== false && `${u.displayName} ${u.emailAddress ?? ''}`.toLowerCase().includes(query.toLowerCase())).slice(0, 8)
+            .map((u) => ({ ...u, id: u.accountId, label: u.displayName })),
+          render: () => mention.render(),
+        },
+      }),
+      SlashCommands.configure({ store: slash }),
+      Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'paragraph' ? placeholder : node.type.name === 'heading' ? 'Heading' : '') }),
+    ],
+    onUpdate: ({ editor: e }) => onUpdateRef.current?.(e),
+  }, []);
+  if (editor && context) Object.assign(editor.storage.docContext, context);
+  useEffect(() => { if (editor && editor.isEditable !== editable) editor.setEditable(editable); }, [editor, editable]);
+  const popups = (
+    <>
+      <SuggestionPopup store={slash} label="Insert" renderItem={(b) => <><span className="suggest-icon"><b.Icon size={16} /></span>{b.title}</>} />
+      <SuggestionPopup store={mention} label="People" renderItem={(u) => <><Avatar user={u} size={20} /> {u.displayName}</>} />
+    </>
+  );
+  return { editor, popups };
+}
+
+export function DocContent({ editor, className = '' }) {
+  return <EditorContent editor={editor} className={`doc-content ${className}`} />;
+}
+
+// ---------------- toolbar ----------------
+const TEXT_COLORS = [null, '#c9372c', '#e56910', '#b38600', '#216e4e', '#0c66e4', '#4c3fd1', '#6b6e82'];
+const HIGHLIGHTS = [null, '#fff3a3', '#ffd5d2', '#d3f1a7', '#c6e4ff', '#e3d9ff'];
+
+function TB({ on, label, active, disabled, children }) {
+  return (
+    <button type="button" className={`tb-btn${active ? ' active' : ''}`} aria-label={label} title={label} aria-pressed={active ?? undefined}
+      disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={on}>{children}</button>
+  );
+}
+
+function LinkButton({ editor, active }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [href, setHref] = useState('');
+  const save = () => {
+    const url = href.trim();
+    const chain = editor.chain().focus().extendMarkRange('link');
+    if (!url) chain.unsetLink().run();
+    else {
+      const full = /^(https?:|mailto:|\/)/i.test(url) ? url : `https://${url}`;
+      if (editor.state.selection.empty && !active) chain.insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs: { href: full } }] }).run();
+      else chain.setLink({ href: full }).run();
+    }
+    setOpen(false);
+  };
+  return (
+    <>
+      <span ref={ref}><TB label="Link (Ctrl+K)" active={active} on={() => { setHref(editor.getAttributes('link').href ?? ''); setOpen(true); }}><Link2 size={16} /></TB></span>
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={300} label="Link">
+        <form className="doc-pop-pad" onSubmit={(e) => { e.preventDefault(); save(); }}>
+          <input className="input" autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder="Paste a link" aria-label="Link address" />
+          <div className="btn-row">
+            <button className="btn btn-primary" type="submit">{href ? 'Apply' : 'Remove link'}</button>
+            {active && <button className="btn btn-subtle" type="button" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setOpen(false); }}>Remove</button>}
+          </div>
+        </form>
+      </Popover>
+    </>
+  );
+}
+
+function ColorButton({ editor, kind }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const colors = kind === 'text' ? TEXT_COLORS : HIGHLIGHTS;
+  const apply = (c) => {
+    const chain = editor.chain().focus();
+    if (kind === 'text') (c ? chain.setColor(c) : chain.unsetColor()).run();
+    else (c ? chain.setHighlight({ color: c }) : chain.unsetHighlight()).run();
+    setOpen(false);
+  };
+  return (
+    <>
+      <span ref={ref}>
+        <TB label={kind === 'text' ? 'Text colour' : 'Highlight'} on={() => setOpen((o) => !o)}>
+          {kind === 'text' ? <Baseline size={16} /> : <Highlighter size={16} />}
+        </TB>
+      </span>
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={200} label={kind === 'text' ? 'Text colour' : 'Highlight'}>
+        <div className="swatches doc-pop-pad">
+          {colors.map((c) => (
+            <button key={c ?? 'none'} type="button" className="swatch" aria-label={c ?? 'Default'} title={c ?? 'Default'}
+              style={{ background: c ? (kind === 'text' ? 'var(--surface)' : c) : 'var(--surface)', color: kind === 'text' ? (c ?? 'var(--text)') : 'var(--text)' }}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => apply(c)}>{kind === 'text' ? 'A' : c ? '' : '⌀'}</button>
+          ))}
+        </div>
+      </Popover>
+    </>
+  );
+}
+
+function InsertMenu({ editor }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const items = BLOCKS.filter((b) => matches(b, q));
+  return (
+    <>
+      <span ref={ref}><TB label="Insert elements" on={() => { setQ(''); setOpen((o) => !o); }}><Plus size={16} /> <span className="tb-text">Insert</span></TB></span>
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={260} label="Insert">
+        <div className="select-search"><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search elements"
+          onKeyDown={(e) => { if (e.key === 'Enter' && items[0]) { e.preventDefault(); setOpen(false); runBlock(editor, items[0]); } }} /></div>
+        {items.map((b) => (
+          <button key={b.id} type="button" className="menu-item" onClick={() => { setOpen(false); runBlock(editor, b); }}>
+            <span className="suggest-icon"><b.Icon size={16} /></span>{b.title}
+          </button>
+        ))}
+      </Popover>
+    </>
+  );
+}
+
+export function Toolbar({ editor }) {
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), strike: e.isActive('strike'), code: e.isActive('code'),
+      link: e.isActive('link'), bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), task: e.isActive('taskList'),
+      table: e.isActive('table'), quote: e.isActive('blockquote'),
+      style: e.isActive('heading', { level: 1 }) ? 'h1' : e.isActive('heading', { level: 2 }) ? 'h2' : e.isActive('heading', { level: 3 }) ? 'h3'
+        : e.isActive('heading', { level: 4 }) ? 'h4' : e.isActive('codeBlock') ? 'code' : 'p',
+      align: ['center', 'right'].find((a) => e.isActive({ textAlign: a })) ?? 'left',
+      canUndo: e.can().undo(), canRedo: e.can().redo(),
+    }),
+  });
+  if (!s) return null;
+  const c = () => editor.chain().focus();
+  const setStyle = (v) => {
+    if (v === 'p') c().setParagraph().run();
+    else if (v === 'code') c().toggleCodeBlock().run();
+    else c().setHeading({ level: Number(v[1]) }).run();
+  };
+  return (
+    <div className="doc-toolbar" role="toolbar" aria-label="Formatting">
+      <TB label="Undo" on={() => c().undo().run()} disabled={!s.canUndo}><Undo2 size={16} /></TB>
+      <TB label="Redo" on={() => c().redo().run()} disabled={!s.canRedo}><Redo2 size={16} /></TB>
+      <span className="tb-sep" />
+      <Select className="tb-select" value={s.style} onChange={(e) => setStyle(e.target.value)} aria-label="Text style" menuWidth={180}>
+        <option value="p">Normal text</option>
+        <option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option>
+        <option value="h3">Heading 3</option>
+        <option value="h4">Heading 4</option>
+        <option value="code">Code snippet</option>
+      </Select>
+      <span className="tb-sep" />
+      <TB label="Bold (Ctrl+B)" active={s.bold} on={() => c().toggleBold().run()}><Bold size={16} /></TB>
+      <TB label="Italic (Ctrl+I)" active={s.italic} on={() => c().toggleItalic().run()}><Italic size={16} /></TB>
+      <TB label="Underline (Ctrl+U)" active={s.underline} on={() => c().toggleUnderline().run()}><Underline size={16} /></TB>
+      <TB label="Strikethrough" active={s.strike} on={() => c().toggleStrike().run()}><Strikethrough size={16} /></TB>
+      <TB label="Inline code" active={s.code} on={() => c().toggleCode().run()}><Code size={16} /></TB>
+      <ColorButton editor={editor} kind="text" />
+      <ColorButton editor={editor} kind="highlight" />
+      <span className="tb-sep" />
+      <TB label="Bulleted list" active={s.bullet} on={() => c().toggleBulletList().run()}><List size={16} /></TB>
+      <TB label="Numbered list" active={s.ordered} on={() => c().toggleOrderedList().run()}><ListOrdered size={16} /></TB>
+      <TB label="Action items" active={s.task} on={() => c().toggleTaskList().run()}><SquareCheckBig size={16} /></TB>
+      <TB label="Align left" active={s.align === 'left'} on={() => c().setTextAlign('left').run()}><AlignLeft size={16} /></TB>
+      <TB label="Align centre" active={s.align === 'center'} on={() => c().setTextAlign('center').run()}><AlignCenter size={16} /></TB>
+      <TB label="Align right" active={s.align === 'right'} on={() => c().setTextAlign('right').run()}><AlignRight size={16} /></TB>
+      <span className="tb-sep" />
+      <LinkButton editor={editor} active={s.link} />
+      <TB label="Info panel" on={() => c().setPanel('info').run()}><Info size={16} /></TB>
+      <TB label="Table" active={s.table} on={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table size={16} /></TB>
+      <TB label="Image or file" on={() => editor.storage.docContext.actions.file?.()}><ImageIcon size={16} /></TB>
+      <TB label="Trackr issue" on={() => editor.storage.docContext.actions.issue?.()}><Ticket size={16} /></TB>
+      <InsertMenu editor={editor} />
+      {s.table && (
+        <span className="tb-group" aria-label="Table">
+          <span className="tb-sep" />
+          <TB label="Add row below" on={() => c().addRowAfter().run()}><Rows3 size={16} /></TB>
+          <TB label="Add column right" on={() => c().addColumnAfter().run()}><Columns3 size={16} /></TB>
+          <TB label="Delete row" on={() => c().deleteRow().run()}><span className="tb-text">−Row</span></TB>
+          <TB label="Delete column" on={() => c().deleteColumn().run()}><span className="tb-text">−Col</span></TB>
+          <TB label="Header row" on={() => c().toggleHeaderRow().run()}><span className="tb-text">Header</span></TB>
+          <TB label="Delete table" on={() => c().deleteTable().run()}><Trash2 size={16} /></TB>
+        </span>
+      )}
+    </div>
+  );
+}

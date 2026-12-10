@@ -6,6 +6,7 @@ import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, UserSelect, formatDate, IssueTypeIcon } from '../components/ui.jsx';
 import { fieldMetaChanged } from '../fieldsMeta.js';
 import Select from '../components/Select.jsx';
+import DatePicker from '../components/DatePicker.jsx';
 
 const TABS = [['details', 'Details'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -438,8 +439,8 @@ function Versions({ projectKey, canEdit }) {
             <ErrorBanner error={error} />
             <label>Name <input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="2.4.0" /></label>
             <div className="form-row-2">
-              <label>Start date <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></label>
-              <label>Release date <input type="date" value={form.releaseDate} onChange={(e) => setForm({ ...form, releaseDate: e.target.value })} /></label>
+              <label>Start date <DatePicker value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></label>
+              <label>Release date <DatePicker value={form.releaseDate} onChange={(e) => setForm({ ...form, releaseDate: e.target.value })} /></label>
             </div>
             <label>Description <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           </form>

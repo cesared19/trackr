@@ -288,6 +288,152 @@ db.exec(`CREATE TABLE IF NOT EXISTS remote_links (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS remote_links_global ON remote_links(issue_id, global_id) WHERE global_id IS NOT NULL;`);
 
+// Docs (Trackr's Confluence): spaces of pages, with versions, comments, attachments and full-text search (docs.js)
+db.exec(`
+CREATE TABLE IF NOT EXISTS doc_spaces (
+  id           INTEGER PRIMARY KEY,
+  key          TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name         TEXT NOT NULL,
+  description  TEXT NOT NULL DEFAULT '',
+  icon         TEXT NOT NULL DEFAULT '',
+  color        TEXT NOT NULL DEFAULT '#4c3fd1',
+  project_id   INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  home_page_id INTEGER,
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  archived     INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS doc_pages (
+  id         INTEGER PRIMARY KEY,
+  space_id   INTEGER NOT NULL REFERENCES doc_spaces(id) ON DELETE CASCADE,
+  parent_id  INTEGER REFERENCES doc_pages(id) ON DELETE SET NULL,
+  position   REAL NOT NULL DEFAULT 0,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  status     TEXT NOT NULL DEFAULT 'current' CHECK (status IN ('current','draft','trashed')),
+  version    INTEGER NOT NULL DEFAULT 1,
+  emoji      TEXT NOT NULL DEFAULT '',
+  full_width INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  trashed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_doc_pages_space ON doc_pages(space_id, parent_id, position);
+CREATE TABLE IF NOT EXISTS doc_page_versions (
+  id         INTEGER PRIMARY KEY,
+  page_id    INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  version    INTEGER NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL,
+  author_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  message    TEXT NOT NULL DEFAULT '',
+  minor      INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (page_id, version)
+);
+-- unpublished edits of a page, one per person (saved as they type)
+CREATE TABLE IF NOT EXISTS doc_drafts (
+  page_id      INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  body         TEXT NOT NULL,
+  base_version INTEGER NOT NULL,
+  updated_at   TEXT NOT NULL,
+  PRIMARY KEY (page_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS doc_comments (
+  id           INTEGER PRIMARY KEY,
+  page_id      INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  parent_id    INTEGER REFERENCES doc_comments(id) ON DELETE CASCADE,
+  author_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body         TEXT NOT NULL,
+  quote        TEXT,              -- inline comments: the text they're about
+  quote_index  INTEGER NOT NULL DEFAULT 0,
+  resolved     INTEGER NOT NULL DEFAULT 0,
+  resolved_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_doc_comments_page ON doc_comments(page_id);
+CREATE TABLE IF NOT EXISTS doc_attachments (
+  id         INTEGER PRIMARY KEY,
+  page_id    INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  author_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  filename   TEXT NOT NULL,
+  mime_type  TEXT NOT NULL,
+  size       INTEGER NOT NULL,
+  storage    TEXT NOT NULL,
+  version    INTEGER NOT NULL DEFAULT 1,
+  comment    TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (page_id, filename)
+);
+CREATE TABLE IF NOT EXISTS doc_labels (
+  page_id INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  label   TEXT NOT NULL,
+  PRIMARY KEY (page_id, label)
+);
+CREATE TABLE IF NOT EXISTS doc_likes (
+  page_id    INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (page_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS doc_stars (
+  page_id    INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (page_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS doc_page_watchers (
+  page_id INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (page_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS doc_space_watchers (
+  space_id INTEGER NOT NULL REFERENCES doc_spaces(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (space_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS doc_views (
+  page_id   INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewed_at TEXT NOT NULL,
+  count     INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (page_id, user_id)
+);
+-- who may see or edit a page; none = everyone. View restrictions also cover the page's children
+CREATE TABLE IF NOT EXISTS doc_restrictions (
+  page_id INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  kind    TEXT NOT NULL CHECK (kind IN ('view','edit')),
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (page_id, kind, user_id)
+);
+-- issues a page talks about: chips and keys in its text (mention), issues created from it (created), linked by hand (link)
+CREATE TABLE IF NOT EXISTS doc_page_issues (
+  page_id  INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  kind     TEXT NOT NULL CHECK (kind IN ('mention','created','link')),
+  PRIMARY KEY (page_id, issue_id, kind)
+);
+CREATE INDEX IF NOT EXISTS idx_doc_page_issues_issue ON doc_page_issues(issue_id);
+CREATE TABLE IF NOT EXISTS doc_templates (
+  id          INTEGER PRIMARY KEY,
+  space_id    INTEGER REFERENCES doc_spaces(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  title       TEXT NOT NULL DEFAULT '',
+  body        TEXT NOT NULL,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS doc_search USING fts5(title, text, tokenize = 'unicode61 remove_diacritics 2');
+`);
+
 // Default workflow: To Do -> In Progress -> In Review -> Done
 if (db.prepare('SELECT COUNT(*) AS n FROM statuses').get().n === 0) {
   const ins = db.prepare('INSERT INTO statuses (name, category, position) VALUES (?, ?, ?)');

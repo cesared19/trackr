@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
-  PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
+  BookOpen, PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
 } from 'lucide-react';
 import { useApp } from '../App.jsx';
+import { docsApi } from '../api.js';
 import { useTheme } from '../lib/theme.js';
 import { Avatar, Dropdown } from './ui.jsx';
 
@@ -69,6 +70,10 @@ export default function Layout() {
   const changeServer = nativeChangeServer();
 
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
+  // the Docs space linked to the open project, for its sidebar
+  const [docSpaces, setDocSpaces] = useState(null);
+  useEffect(() => { if (projectKey && !docSpaces) docsApi.spaces().then(setDocSpaces).catch(() => setDocSpaces([])); }, [projectKey, docSpaces]);
+  const projectSpace = docSpaces?.find((s) => s.project?.key === projectKey);
 
   const onSearch = (e) => {
     e.preventDefault();
@@ -120,6 +125,7 @@ export default function Layout() {
             <Link data-close to="/filters" className="menu-item">View all filters</Link>
           </Dropdown>
           <NavLink to="/dashboards">Dashboards</NavLink>
+          <NavLink to="/wiki">Docs</NavLink>
           <NavLink to="/whiteboards">Whiteboards</NavLink>
           <NavLink to="/people">People</NavLink>
           <button className="btn btn-primary" onClick={create}>Create</button>
@@ -158,6 +164,7 @@ export default function Layout() {
             <NavLink to="/projects" end><Columns3 size={17} /> Projects</NavLink>
             <NavLink to="/issues"><Search size={17} /> Issues & filters</NavLink>
             <NavLink to="/dashboards"><LayoutDashboard size={17} /> Dashboards</NavLink>
+            <NavLink to="/wiki"><BookOpen size={17} /> Docs</NavLink>
             <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>
             <NavLink to="/people"><Users size={17} /> People</NavLink>
             {isAdmin && <NavLink to="/admin/server"><Settings size={17} /> Settings</NavLink>}
@@ -186,6 +193,7 @@ export default function Layout() {
             <SideLink to={`/projects/${project.key}/reports`} Icon={BarChart3}>Reports</SideLink>
             <SideLink to={`/projects/${project.key}/insights`} Icon={Gauge}>Insights</SideLink>
             <SideLink to={`/projects/${project.key}/issues`} Icon={Rows3}>Issues</SideLink>
+            {projectSpace && <SideLink to={`/wiki/spaces/${projectSpace.key}/overview`} Icon={BookOpen}>Docs</SideLink>}
             <div className="sidebar-heading">Settings</div>
             <SideLink to={`/projects/${project.key}/settings`} Icon={Settings}>Project settings</SideLink>
           </aside>

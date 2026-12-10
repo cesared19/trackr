@@ -31,6 +31,33 @@ function readOptions(children, group, out = []) {
  * An <option> may carry `icon` (shown before its text) and `hint` (shown after it, dimmed).
  * Long lists get a search box; typing while the button is focused jumps to or searches for a match.
  */
+/**
+ * Where a floating menu goes under (or, without room, over) `anchor`: fixed position, so modals and tables don't clip it.
+ * Follows the anchor on scroll and resize; scrolling inside `menu` itself doesn't move it.
+ */
+export function useMenuPosition(anchor, open, { minWidth = 180, maxHeight = 340, menu } = {}) {
+  const [pos, setPos] = useState(null);
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return undefined; }
+    const place = () => {
+      const r = anchor.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom;
+      const width = Math.min(Math.max(r.width, minWidth), window.innerWidth - 16);
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+      setPos(below < 240 && r.top > below
+        ? { left, width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(maxHeight, r.top - 12) }
+        : { left, width, top: r.bottom + 4, maxHeight: Math.min(maxHeight, below - 12) });
+    };
+    place();
+    const onScroll = (e) => { if (!menu?.current?.contains(e.target)) place(); };
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', onScroll, true);
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', onScroll, true); };
+  }, [open, minWidth, maxHeight]); // eslint-disable-line react-hooks/exhaustive-deps
+  return pos;
+}
+
 export default function Select({
   value, onChange, children, id, name, disabled, className = '', style, placeholder = 'Choose…',
   searchable, 'aria-label': ariaLabel, 'aria-invalid': ariaInvalid, autoFocus, menuWidth,
@@ -42,7 +69,6 @@ export default function Select({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(-1);
-  const [pos, setPos] = useState(null);
   const button = useRef(null);
   const menu = useRef(null);
   const listId = useId();
@@ -79,25 +105,7 @@ export default function Select({
     }
   };
 
-  // The menu floats over everything (it's not clipped by modals or tables) and flips up when there's no room below
-  useLayoutEffect(() => {
-    if (!open) return undefined;
-    const place = () => {
-      const r = button.current?.getBoundingClientRect();
-      if (!r) return;
-      const below = window.innerHeight - r.bottom;
-      const width = Math.max(r.width, menuWidth ?? 180);
-      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
-      setPos(below < 240 && r.top > below
-        ? { left, width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(340, r.top - 12) }
-        : { left, width, top: r.bottom + 4, maxHeight: Math.min(340, below - 12) });
-    };
-    place();
-    const onScroll = (e) => { if (!menu.current?.contains(e.target)) place(); };
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', onScroll, true);
-    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', onScroll, true); };
-  }, [open, menuWidth]);
+  const pos = useMenuPosition(button, open, { minWidth: menuWidth ?? 180, menu });
 
   useEffect(() => {
     if (!open) return undefined;
