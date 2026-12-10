@@ -9,6 +9,7 @@ import { integrations } from './routes/integrations.js';
 import { dashboards } from './routes/dashboards.js';
 import { v3 } from './routes/v3.js';
 import { avatars } from './routes/avatars.js';
+import { insights } from './insights/router.js';
 import { authenticate } from './auth.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
@@ -33,6 +34,7 @@ export function createApp() {
   app.get('/rest/greenhopper/1.0/rapid/charts/sprintreport', authenticate, (req, res) => res.json(sprintReport(req.query.sprintId)));
   app.use('/rest/api/latest', api);
   app.use('/rest/agile/1.0', agile);
+  app.use('/rest/insights/1.0', insights); // ProDash, built in
   app.use('/rest', (_req, res) => res.status(404).json({ errorMessages: ['Not found'] }));
 
   // Serve the built web client in production

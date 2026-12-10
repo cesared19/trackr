@@ -139,6 +139,8 @@ function parse(src) {
 }
 
 // ---------- Compiler (AST → SQL) ----------
+// Issue type ids in the order of issues.js ISSUE_TYPES (1 = Epic ... 5 = Subtask)
+const TYPE_IDS = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 const PRIORITY_ORDER = `CASE i.priority WHEN 'Highest' THEN 1 WHEN 'High' THEN 2 WHEN 'Medium' THEN 3 WHEN 'Low' THEN 4 ELSE 5 END`;
 const CATEGORY_ALIASES = { 'to do': 'todo', todo: 'todo', new: 'todo', 'in progress': 'inprogress', inprogress: 'inprogress', indeterminate: 'inprogress', done: 'done', complete: 'done' };
 
@@ -247,7 +249,7 @@ export function compileJql(src, { currentUserId } = {}) {
 
     switch (f) {
       case 'project':
-        return eqIn('i.project_id', (it) => `(SELECT id FROM projects WHERE key = ${P(lit(it))} OR lower(name) = lower(${P(lit(it))}))`);
+        return eqIn('i.project_id', (it) => `(SELECT id FROM projects WHERE key = upper(${P(lit(it))}) OR lower(name) = lower(${P(lit(it))}) OR CAST(id AS TEXT) = ${P(lit(it))})`);
       case 'key': {
         if (range) {
           const m = /^([A-Za-z][A-Za-z0-9]*)-(\d+)$/.exec(lit(items[0]));
@@ -259,10 +261,10 @@ export function compileJql(src, { currentUserId } = {}) {
       case 'summary':
         return eqIn('lower(i.summary)', (it) => `lower(${P(lit(it))})`);
       case 'status':
-        return eqIn('i.status_id', (it) => `(SELECT id FROM statuses WHERE name = ${P(lit(it))} OR CAST(id AS TEXT) = ${P(lit(it))})`);
+        return eqIn('i.status_id', (it) => `(SELECT id FROM statuses WHERE lower(name) = lower(${P(lit(it))}) OR CAST(id AS TEXT) = ${P(lit(it))})`);
       case 'statuscategory':
         return eqIn('(SELECT category FROM statuses WHERE id = i.status_id)', (it) => {
-          const c = CATEGORY_ALIASES[lit(it).toLowerCase()];
+          const c = CATEGORY_ALIASES[lit(it).toLowerCase()] ?? { 2: 'todo', 4: 'inprogress', 3: 'done' }[lit(it)];
           if (!c) throw new JqlError(`unknown status category '${lit(it)}'`);
           return P(c);
         });
@@ -279,6 +281,7 @@ export function compileJql(src, { currentUserId } = {}) {
         return eqIn('lower(i.type)', (it) => {
           let v = lit(it).toLowerCase();
           if (v === 'sub-task' || v === 'sub task') v = 'subtask';
+          if (/^\d+$/.test(v)) v = (TYPE_IDS[Number(v) - 1] ?? v).toLowerCase(); // issue type ids, as Jira tools send
           return P(v);
         });
       case 'assignee':

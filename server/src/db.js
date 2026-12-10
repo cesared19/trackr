@@ -11,6 +11,9 @@ export const db = new DatabaseSync(DB_PATH);
 export const ATTACHMENTS_DIR = process.env.TRACKR_ATTACHMENTS_DIR
   || (DB_PATH === ':memory:' ? path.join(os.tmpdir(), `trackr-attachments-${process.pid}`) : path.join(path.dirname(DB_PATH), 'attachments'));
 fs.mkdirSync(ATTACHMENTS_DIR, { recursive: true });
+// Other files Trackr keeps next to the database (e.g. saved Insights views)
+export const DATA_DIR = process.env.TRACKR_DATA_DIR
+  || (DB_PATH === ':memory:' ? path.join(os.tmpdir(), `trackr-data-${process.pid}`) : path.dirname(DB_PATH));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
 db.exec(`

@@ -18,6 +18,7 @@ import SprintReport from './pages/SprintReport.jsx';
 import Dashboards from './pages/Dashboards.jsx';
 import Admin from './pages/Admin.jsx';
 import Profile from './pages/Profile.jsx';
+import Insights from './pages/Insights.jsx';
 
 const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -81,6 +82,8 @@ export default function App() {
             <Route path="/projects/:projectKey/issues" element={<IssueNavigator scoped />} />
             <Route path="/projects/:projectKey/reports" element={<Reports />} />
             <Route path="/projects/:projectKey/reports/sprint" element={<SprintReport />} />
+            <Route path="/insights" element={<Insights />} />
+            <Route path="/projects/:projectKey/insights" element={<Insights />} />
             <Route path="/dashboards" element={<Dashboards />} />
             <Route path="/dashboards/:dashboardId" element={<Dashboards />} />
             <Route path="/admin" element={<Admin />} />
