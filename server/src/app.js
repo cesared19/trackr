@@ -9,6 +9,7 @@ import { integrations } from './routes/integrations.js';
 import { dashboards } from './routes/dashboards.js';
 import { v3 } from './routes/v3.js';
 import { avatars } from './routes/avatars.js';
+import { setup } from './routes/setup.js';
 import { insights } from './insights/router.js';
 import { cobordApi, mountCobord } from './cobord.js';
 import { authenticate } from './auth.js';
@@ -27,6 +28,7 @@ export function createApp() {
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use(avatars);
   app.use('/rest/auth/1', session);
+  app.use('/rest/setup/1.0', setup); // first-run setup and server settings
   app.use('/rest/api/2', attachments);
   app.use('/rest/api/2', api);
   app.use('/rest/api/3', attachments);

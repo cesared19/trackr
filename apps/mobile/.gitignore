@@ -8,3 +8,5 @@ ios/App/Pods
 *.keystore
 keystore.properties
 *.jks
+build
+android/local.properties

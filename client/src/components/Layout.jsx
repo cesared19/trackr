@@ -133,6 +133,7 @@ export default function Layout() {
               <button className="icon-btn" onClick={toggle} aria-label="Settings" title="Settings"><Settings size={18} /></button>
             )}>
               <div className="menu-heading">Settings</div>
+              <Link data-close to="/admin/server" className="menu-item">Server settings</Link>
               <Link data-close to="/admin/webhooks" className="menu-item">Webhooks & integrations</Link>
               <Link data-close to="/admin/email" className="menu-item">Email notifications</Link>
               <Link data-close to="/admin/delivery" className="menu-item">Delivery log</Link>
@@ -161,7 +162,7 @@ export default function Layout() {
             <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>
             <NavLink to="/insights" end><Gauge size={17} /> Insights</NavLink>
             <NavLink to="/people"><Users size={17} /> People</NavLink>
-            {isAdmin && <NavLink to="/admin/webhooks"><Settings size={17} /> Settings</NavLink>}
+            {isAdmin && <NavLink to="/admin/server"><Settings size={17} /> Settings</NavLink>}
             <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>
             <div className="mobile-foot">
               <ThemeSwitch />

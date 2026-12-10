@@ -14,7 +14,14 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { api.config().then((c) => { setCfg(c); if (!c.hasUsers) setMode('register'); }); }, []);
+  useEffect(() => {
+    api.config().then((c) => {
+      // a new server goes through the setup screen first
+      if (c.needsSetup) { nav('/setup', { replace: true }); return; }
+      setCfg(c);
+      if (c.siteName) document.title = c.siteName;
+    });
+  }, [nav]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const submit = async (e) => {
@@ -33,7 +40,7 @@ export default function Login() {
       <form className="login-card" onSubmit={submit}>
         <div className="login-logo">
           <svg width="40" height="40" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="var(--primary)" /><path d="M9 10h14M16 10v13" stroke="white" strokeWidth="3.5" strokeLinecap="round" /></svg>
-          <span>Trackr</span>
+          <span>{cfg.siteName || 'Trackr'}</span>
         </div>
         <h1>{mode === 'login' ? 'Log in to continue' : cfg.hasUsers ? 'Sign up to continue' : 'Create the first admin account'}</h1>
         <ErrorBanner error={error} />

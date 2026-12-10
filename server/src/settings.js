@@ -1,0 +1,88 @@
+// Server settings: set in the web UI (first-run setup, then System settings → Server) and kept in the database.
+// An environment variable, when set to a non-empty value, wins and the UI shows that setting as locked.
+import crypto from 'node:crypto';
+import { db, HttpError } from './db.js';
+
+const TIMEZONES = (() => { try { return new Set(Intl.supportedValuesOf('timeZone')); } catch { return null; } })();
+const httpUrl = (v) => /^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(v);
+
+export const SETTINGS = {
+  siteName: { env: 'TRACKR_SITE_NAME', default: 'Trackr', check: (v) => v.length <= 60 || 'Use at most 60 characters.' },
+  appUrl: { env: 'APP_URL', check: (v) => httpUrl(v) || 'Use an http(s) address like https://trackr.example.com.', clean: (v) => v.replace(/\/+$/, '') },
+  allowSignup: { env: 'ALLOW_SIGNUP', type: 'bool', default: true },
+  smtpUrl: { env: 'SMTP_URL', secret: true, check: (v) => /^smtps?:\/\/\S+$/i.test(v) || 'Use smtp://… or smtps://user:password@host:port.' },
+  mailFrom: { env: 'MAIL_FROM', check: (v) => /@/.test(v) || 'Use an address like Trackr <trackr@example.com>.' },
+  timezone: { env: 'TIMEZONE', default: 'America/Mexico_City', check: (v) => !TIMEZONES || TIMEZONES.has(v) || 'Unknown time zone.' },
+  cobordUrl: { env: 'COBORD_URL', check: (v) => httpUrl(v) || 'Use the address of co-bord’s server, e.g. http://cobord:8080.', clean: (v) => v.replace(/\/+$/, '') },
+  cobordSsoSecret: { env: 'COBORD_SSO_SECRET', secret: true, check: (v) => v.length >= 16 || 'Use at least 16 characters.' },
+};
+
+const fromEnv = (key) => {
+  const v = process.env[SETTINGS[key].env];
+  return v === undefined || v === '' ? undefined : v;
+};
+const parse = (key, raw) => (SETTINGS[key].type === 'bool' ? raw !== 'false' && raw !== '0' : raw);
+
+let cache = null;
+const stored = () => {
+  if (!cache) cache = Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map((r) => [r.key, r.value]));
+  return cache;
+};
+const listeners = new Set();
+/** Called with the changed keys after settings are saved (e.g. to rebuild the mail transport). */
+export const onSettingsChange = (fn) => listeners.add(fn);
+
+export function getSetting(key) {
+  const def = SETTINGS[key];
+  if (!def) throw new Error(`Unknown setting ${key}`);
+  const env = fromEnv(key);
+  if (env !== undefined) return parse(key, env);
+  const v = stored()[key];
+  if (v !== undefined && v !== null && v !== '') return parse(key, v);
+  return def.default ?? null;
+}
+export const lockedByEnv = (key) => fromEnv(key) !== undefined;
+
+/** Validates and saves a partial update. Empty string clears a setting; secrets left undefined keep their value. */
+export function saveSettings(patch = {}) {
+  const errors = {};
+  const writes = [];
+  for (const [key, raw] of Object.entries(patch)) {
+    const def = SETTINGS[key];
+    if (!def || raw === undefined) continue;
+    if (lockedByEnv(key)) { errors[key] = `Set by the ${def.env} environment variable.`; continue; }
+    let value;
+    if (def.type === 'bool') value = raw ? 'true' : 'false';
+    else {
+      value = String(raw ?? '').trim();
+      if (value && def.clean) value = def.clean(value);
+      if (value && def.check) { const ok = def.check(value); if (ok !== true) { errors[key] = ok; continue; } }
+    }
+    writes.push([key, value]);
+  }
+  if (Object.keys(errors).length) throw new HttpError(400, 'Some settings are not valid.', errors);
+  const up = db.prepare(`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`);
+  for (const [k, v] of writes) up.run(k, v);
+  cache = null;
+  const changed = writes.map(([k]) => k);
+  if (changed.length) for (const fn of listeners) fn(changed);
+  return changed;
+}
+
+/** For the UI: values (secrets only say whether they are set), where each comes from, and defaults. */
+export function describeSettings() {
+  return Object.fromEntries(Object.entries(SETTINGS).map(([key, def]) => {
+    const value = getSetting(key);
+    return [key, {
+      value: def.secret ? null : value,
+      isSet: value !== null && value !== '',
+      locked: lockedByEnv(key),
+      env: def.env,
+      default: def.default ?? null,
+      secret: !!def.secret,
+    }];
+  }));
+}
+
+export const randomSecret = () => crypto.randomBytes(32).toString('hex');

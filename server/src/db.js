@@ -259,3 +259,10 @@ export class HttpError extends Error {
     this.errors = errors;
   }
 }
+
+// Server settings chosen in the setup screen or System settings → Server. Environment variables win over them.
+db.exec(`CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+)`);

@@ -14,20 +14,23 @@ import nodemailer from 'nodemailer';
 import { db, bus, now } from './db.js';
 import { serializeIssue, serializeUser } from './issues.js';
 import { compileJql } from './jql.js';
+import { getSetting, onSettingsChange } from './settings.js';
 
 export const WEBHOOK_EVENTS = [
   'issue_created', 'issue_updated', 'issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted',
   'attachment_created', 'attachment_deleted', 'sprint_created', 'sprint_started', 'sprint_closed',
 ];
 
-const APP_URL = () => (process.env.APP_URL || `http://localhost:${process.env.PORT || 8080}`).replace(/\/$/, '');
-export const smtpConfigured = () => !!process.env.SMTP_URL;
+const APP_URL = () => (getSetting('appUrl') || `http://localhost:${process.env.PORT || 8080}`).replace(/\/$/, '');
+export const smtpConfigured = () => !!getSetting('smtpUrl');
+export const mailFrom = () => getSetting('mailFrom') || 'Trackr <no-reply@localhost>';
 
 let transport;
 function getTransport() {
-  if (!transport) transport = smtpConfigured() ? nodemailer.createTransport(process.env.SMTP_URL) : nodemailer.createTransport({ jsonTransport: true });
+  if (!transport) transport = smtpConfigured() ? nodemailer.createTransport(getSetting('smtpUrl')) : nodemailer.createTransport({ jsonTransport: true });
   return transport;
 }
+onSettingsChange((keys) => { if (keys.includes('smtpUrl')) transport = null; });
 
 const user = (id) => (id == null ? null : db.prepare('SELECT * FROM users WHERE id = ?').get(id));
 const issueRow = (id) => db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
@@ -156,7 +159,7 @@ async function deliver(row) {
   const payload = JSON.parse(row.payload);
   if (row.kind === 'email') {
     const info = await getTransport().sendMail({
-      from: process.env.MAIL_FROM || 'Trackr <no-reply@localhost>', to: row.target,
+      from: mailFrom(), to: row.target,
       subject: payload.subject, text: payload.text, html: payload.html,
     });
     if (!smtpConfigured() && process.env.NODE_ENV !== 'test') console.log(`[email not sent: SMTP_URL not set] to=${row.target} subject="${payload.subject}"`);

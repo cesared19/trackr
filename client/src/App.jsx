@@ -4,6 +4,7 @@ import { api, getToken, setToken } from './api.js';
 import Layout from './components/Layout.jsx';
 import CreateIssueModal from './components/CreateIssueModal.jsx';
 import Login from './pages/Login.jsx';
+import Setup from './pages/Setup.jsx';
 import YourWork from './pages/YourWork.jsx';
 import Projects from './pages/Projects.jsx';
 import Board from './pages/Board.jsx';
@@ -73,6 +74,7 @@ export default function App() {
       {!user ? (
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/setup" element={<Setup />} />
           <Route path="*" element={<RedirectToLogin />} />
         </Routes>
       ) : (
@@ -80,6 +82,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Navigate to="/your-work" replace />} />
             <Route path="/login" element={<Navigate to="/your-work" replace />} />
+            <Route path="/setup" element={<Navigate to="/your-work" replace />} />
             <Route path="/your-work" element={<YourWork />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:projectKey" element={<ProjectHome />} />

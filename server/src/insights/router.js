@@ -2,6 +2,7 @@
 // cycle times, forecast and stuck tickets, epics, daily bug report, saved views), under /rest/insights/1.0,
 // signed in with Trackr's session and reading Trackr's issues instead of calling Jira Cloud.
 import { Router } from 'express';
+import { getSetting } from '../settings.js';
 import { authenticate } from '../auth.js';
 import { DATA_DIR } from '../db.js';
 import { createTrackrJiraClient, JiraError } from './jira.js';
@@ -26,7 +27,7 @@ function validTimeZone(name) {
   if (!name) return null;
   try { new Intl.DateTimeFormat('en', { timeZone: name }); return name; } catch { return null; }
 }
-const timeZone = () => validTimeZone(process.env.TIMEZONE) ?? 'America/Mexico_City';
+const timeZone = () => validTimeZone(getSetting('timezone')) ?? 'America/Mexico_City';
 
 function projectKey(req, res) {
   if (!PROJECT_KEY.test(req.params.key)) {

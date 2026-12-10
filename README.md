@@ -41,7 +41,23 @@ cp .env.example .env    # set SSO_SECRET, DB_PASSWORD and ENCRYPTION_KEY (openss
 docker compose up -d --build
 ```
 
-Open http://localhost:8080 (or your `APP_URL`). The first account you create becomes the administrator.
+Open http://localhost:8080 (or your `APP_URL`). The **setup screen** walks you through:
+
+- the admin account
+- the site name, public address, time zone and whether people can sign up
+- email (with a test email)
+- Whiteboards (with a connection check)
+- a first project
+
+Everything except the admin account can be changed later in ⚙ → **Server settings**.
+
+From another computer, the setup screen asks for the **setup code** printed in the server's log. This keeps someone else on the network from taking over a new server:
+
+```bash
+docker compose logs trackr | grep "Setup code"
+```
+
+A browser on the server itself doesn't need it. `TRACKR_SETUP_CODE` sets your own code instead.
 
 The compose file runs three containers:
 
@@ -71,6 +87,8 @@ npm run build && npm start   # serves UI + API on :8080
 ```
 
 ### Configuration
+
+The site name, public address, sign-up, email, time zone and Whiteboards connection are set in the web UI (setup screen, then ⚙ → Server settings). The variables below override them; a setting fixed by a variable shows a lock in the UI.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -143,7 +161,15 @@ All apps open your team's Trackr server, so they always have the current version
 
   The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. For a signed release, add `android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), then run `npm run android:apk`.
 
-  For iOS you need a Mac with Xcode. Run the following, then choose your team under Signing and run or Archive:
+  **On a Mac, the quickest way to build both the macOS and iOS apps** is one script. It builds the macOS `.dmg`, checks that the iOS project compiles, and opens it in Xcode:
+
+  ```bash
+  git clone https://github.com/cesared19/trackr && cd trackr && ./apps/build-mac.sh
+  ```
+
+  In Xcode, choose your team under **Signing & Capabilities**, connect your iPhone, and press ⌘R. Use **Product → Archive** for TestFlight. Add `TRACKR_URL=https://your-server` before the script to build your server's address into the apps; `--mac-only` and `--ios-only` build just one.
+
+  To do the iOS steps by hand instead (in `apps/mobile`), run the following, then choose your team under Signing and run or Archive:
 
   ```bash
   npm run ios:open

@@ -1,14 +1,23 @@
 import { createApp } from './app.js';
 import { startOutboxWorker, smtpConfigured } from './notify.js';
+import { currentSetupCode } from './routes/setup.js';
 
 const port = Number(process.env.PORT) || 8080;
 const app = createApp();
 const server = app.listen(port, () => {
   console.log(`Trackr API listening on http://localhost:${port}`);
-  if (!smtpConfigured()) console.log('Email: SMTP_URL not set; notification emails will be logged instead of sent.');
+  if (!smtpConfigured()) console.log('Email: no mail server set; notification emails will be logged instead of sent.');
+  const code = currentSetupCode();
+  if (code) {
+    console.log('');
+    console.log('  Trackr is not set up yet. Open it in your browser to finish setup (/setup).');
+    console.log(`  Setup code: ${code}`);
+    console.log('  (Not needed in a browser on this same machine.)');
+    console.log('');
+  }
 });
 // co-bord's real-time socket (/collab) is upgraded here and forwarded to its server
-if (app.cobordProxy) server.on('upgrade', (req, socket, head) => {
+server.on('upgrade', (req, socket, head) => {
   if (req.url.startsWith('/collab')) app.cobordProxy.upgrade(req, socket, head);
 });
 startOutboxWorker();

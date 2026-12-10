@@ -20,7 +20,11 @@ async function request(method, path, body) {
   }
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, [...(data?.errorMessages ?? []), ...Object.values(data?.errors ?? {})].filter(Boolean).join(' ') || res.statusText);
+  if (!res.ok) {
+    const err = new ApiError(res.status, [...(data?.errorMessages ?? []), ...Object.values(data?.errors ?? {})].filter(Boolean).join(' ') || res.statusText);
+    err.fields = data?.errors ?? {}; // per-field messages, for forms
+    throw err;
+  }
   return data;
 }
 
@@ -29,6 +33,14 @@ const G = '/rest/agile/1.0';
 const enc = encodeURIComponent;
 
 export const api = {
+  // first-run setup and server settings
+  setupStatus: () => request('GET', '/rest/setup/1.0/status'),
+  setupVerify: (setupCode) => request('POST', '/rest/setup/1.0/verify-code', { setupCode }),
+  setupComplete: (b) => request('POST', '/rest/setup/1.0', b),
+  setupTestEmail: (b) => request('POST', '/rest/setup/1.0/test-email', b),
+  setupCheckCobord: (b) => request('POST', '/rest/setup/1.0/check-cobord', b),
+  serverSettings: () => request('GET', '/rest/setup/1.0/settings'),
+  saveServerSettings: (b) => request('PUT', '/rest/setup/1.0/settings', b),
   // co-bord (whiteboards)
   cobordConfig: () => request('GET', '/rest/cobord/1.0/config'),
   cobordSession: (next) => request('POST', '/rest/cobord/1.0/session', { next }),

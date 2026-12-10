@@ -7,16 +7,18 @@ services:
     ports: ['${TRACKR_PORT:-8080}:8080']
     volumes: ['trackr-data:/data']
     environment:
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      # Set to "false" once your team has signed up; admins can still add people.
-      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      # Site name, public address, sign-up, email and time zone are set in the setup screen the first time
+      # you open Trackr (and later in System settings → Server). Setting them here locks them in the UI.
+      APP_URL: ${APP_URL:-}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-}
+      # Optional: a fixed setup code instead of the one printed in the log
+      TRACKR_SETUP_CODE: ${TRACKR_SETUP_CODE:-}
       # Whiteboards: Trackr signs people into co-bord with this shared secret and proxies /api and /collab to it
       COBORD_URL: http://cobord:8080
       COBORD_SSO_SECRET: ${SSO_SECRET:?Set SSO_SECRET in .env}
-      # Email notifications (optional)
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
-      TIMEZONE: ${TIMEZONE:-America/Mexico_City}
+      TIMEZONE: ${TIMEZONE:-}
     depends_on:
       cobord:
         condition: service_started

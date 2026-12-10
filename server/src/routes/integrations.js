@@ -4,7 +4,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { db, HttpError } from '../db.js';
 import { authenticate, requireAdmin, createApiToken } from '../auth.js';
-import { WEBHOOK_EVENTS, smtpConfigured, processOutbox } from '../notify.js';
+import { WEBHOOK_EVENTS, smtpConfigured, processOutbox, mailFrom } from '../notify.js';
 import { compileJql } from '../jql.js';
 
 export const integrations = Router();
@@ -78,7 +78,7 @@ integrations.get('/delivery/log', requireAdmin, (req, res) => {
       json_extract(payload, '$.subject') AS subject, json_extract(payload, '$.webhookEvent') AS event
     FROM outbox ${kind ? 'WHERE kind = ?' : ''} ORDER BY id DESC LIMIT 200`).all(...(kind ? [kind] : []));
   res.json({
-    email: { configured: smtpConfigured(), from: process.env.MAIL_FROM || null },
+    email: { configured: smtpConfigured(), from: smtpConfigured() ? mailFrom() : null },
     values: rows.map((r) => ({
       id: r.id, kind: r.kind, status: r.status, attempts: r.attempts, error: r.last_error, created: r.created_at, sent: r.sent_at,
       nextAttempt: r.status === 'pending' ? r.next_try_at : null,

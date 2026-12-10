@@ -1,4 +1,5 @@
 import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
+import { getSetting } from './settings.js';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 export const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
@@ -8,7 +9,7 @@ export const STATUS_CATEGORIES = {
   inprogress: { id: 4, key: 'indeterminate', colorName: 'yellow', name: 'In Progress' },
   done: { id: 3, key: 'done', colorName: 'green', name: 'Done' },
 };
-export const publicUrl = () => (process.env.APP_URL || `http://localhost:${process.env.PORT || 8080}`).replace(/\/$/, '');
+export const publicUrl = () => (getSetting('appUrl') || `http://localhost:${process.env.PORT || 8080}`).replace(/\/$/, '');
 
 export function serializeUser(u) {
   if (!u || u.id == null) return null;

@@ -3,23 +3,66 @@ import { NavLink, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, timeAgo } from '../components/ui.jsx';
+import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
 
 export default function Admin() {
-  const { section = 'webhooks' } = useParams();
+  const { section = 'server' } = useParams();
   const { user } = useApp();
   if (user.role !== 'admin') return <div className="page"><div className="banner">Only administrators can see system settings.</div></div>;
   return (
     <div className="page">
       <h1>System settings</h1>
       <div className="tabs">
+        <NavLink to="/admin/server" className={({ isActive }) => (isActive ? 'active' : '')}>Server</NavLink>
         <NavLink to="/admin/webhooks" className={({ isActive }) => (isActive ? 'active' : '')}>Webhooks</NavLink>
         <NavLink to="/admin/email" className={({ isActive }) => (isActive ? 'active' : '')}>Email notifications</NavLink>
         <NavLink to="/admin/delivery" className={({ isActive }) => (isActive ? 'active' : '')}>Delivery log</NavLink>
       </div>
+      {section === 'server' && <ServerSettings />}
       {section === 'webhooks' && <Webhooks />}
       {section === 'email' && <Email />}
       {section === 'delivery' && <DeliveryLog />}
     </div>
+  );
+}
+
+function ServerSettings() {
+  const { toast, user } = useApp();
+  const [data, setData] = useState(null);
+  const [values, setValues] = useState({});
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const load = useCallback(() => api.serverSettings().then((d) => { setData(d); setValues(initialValues(d.settings)); }), []);
+  useEffect(() => { load().catch(setError); }, [load]);
+  if (!data) return error ? <ErrorBanner error={error} /> : <Spinner />;
+  const meta = data.settings;
+  const set = (k, v) => { setValues((x) => ({ ...x, [k]: v })); setErrors((e) => ({ ...e, [k]: undefined })); };
+  const changes = changedValues(meta, values);
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      const d = await api.saveServerSettings(changes);
+      setData(d); setValues(initialValues(d.settings));
+      toast('Server settings saved.', 'success');
+    } catch (err) { setErrors(err.fields ?? {}); setError(err); } finally { setBusy(false); }
+  };
+  return (
+    <form className="server-settings" onSubmit={save}>
+      <p className="muted">Settings fixed by environment variables show a lock and can only be changed where the server is deployed.</p>
+      <ErrorBanner error={error} />
+      <section className="settings-card"><h2>General</h2>
+        <GeneralSection meta={meta} values={values} set={set} errors={errors} timeZones={data.timeZones} suggestedUrl={window.location.origin} /></section>
+      <section className="settings-card"><h2>Email</h2>
+        <EmailSection meta={meta} values={values} set={set} errors={errors} defaultTo={user.emailAddress} /></section>
+      <section className="settings-card"><h2>Whiteboards (co-bord)</h2>
+        <CobordSection meta={meta} values={values} set={set} errors={errors} /></section>
+      <div className="settings-save">
+        <button className="btn btn-primary" disabled={busy || !Object.keys(changes).length}>{busy ? 'Saving…' : 'Save changes'}</button>
+        {!!Object.keys(changes).length && <button type="button" className="btn btn-subtle" onClick={() => { setValues(initialValues(meta)); setErrors({}); }}>Discard</button>}
+      </div>
+    </form>
   );
 }
 

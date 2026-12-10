@@ -3,14 +3,17 @@ import { Router } from 'express';
 import { db, HttpError } from '../db.js';
 import { hashPassword, verifyPassword, createSession, pickColor, authenticate } from '../auth.js';
 import { serializeUser } from '../issues.js';
+import { getSetting } from '../settings.js';
+import { setupRequiredFor } from './setup.js';
 
 export const session = Router();
 
 const signupAllowed = () =>
-  process.env.ALLOW_SIGNUP !== 'false' || db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0;
+  getSetting('allowSignup') || db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0;
 
 session.get('/config', (_req, res) => {
-  res.json({ signupAllowed: signupAllowed(), hasUsers: db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0 });
+  const hasUsers = db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0;
+  res.json({ signupAllowed: signupAllowed(), hasUsers, needsSetup: !hasUsers, siteName: getSetting('siteName') });
 });
 
 session.post('/session', (req, res) => {
@@ -22,6 +25,8 @@ session.post('/session', (req, res) => {
 });
 
 session.post('/register', (req, res) => {
+  // The first account (the admin) is made in the setup screen, unless the request comes from this machine
+  if (setupRequiredFor(req)) throw new HttpError(403, 'Finish setting up this server first: open /setup.');
   if (!signupAllowed()) throw new HttpError(403, 'Sign-up is disabled. Ask an administrator to create your account.');
   const { email, displayName, password } = req.body ?? {};
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'A valid email is required.');
