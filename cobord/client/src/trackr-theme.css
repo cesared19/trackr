@@ -1,0 +1,38 @@
+/*
+ * co-bord inside Trackr: Trackr's palette on co-bord's look (tonal surfaces, radii, Google Sans Flex).
+ * The brand scale is Trackr's indigo (#4c3fd1 at 600) and the neutrals are tinted with it instead of crimson.
+ * Only applies under html.trackr (set in main.tsx when built with COBORD_BASE=/cobord/).
+ */
+html.trackr {
+	--color-brand-50: #f3f2fe;
+	--color-brand-100: #ecebfd;
+	--color-brand-200: #d6d3fb;
+	--color-brand-300: #b4aef6;
+	--color-brand-400: #8b82ec;
+	--color-brand-500: #6457e0;
+	--color-brand-600: #4c3fd1;
+	--color-brand-700: #3d31b8;
+	--color-brand-800: #332994;
+	--color-brand-900: #2b2475;
+
+	--color-gray-50: #f5f5fa;
+	--color-gray-100: #ececf4;
+	--color-gray-200: #dfe0ea;
+	--color-gray-300: #c9cad8;
+	--color-gray-400: #9496a8;
+	--color-gray-500: #6b6e82;
+	--color-gray-600: #50536a;
+	--color-gray-700: #3a3c50;
+	--color-gray-800: #262838;
+	--color-gray-900: #1a1b27;
+	--color-gray-950: #11121a;
+
+	--board-bg: #f6f6fb;
+	--board-dot: #d9dae6;
+	--board-fg: #1f2633;
+}
+html.trackr.dark {
+	--board-bg: #11121a;
+	--board-dot: #2c2e40;
+	--board-fg: #e6e7f0;
+}

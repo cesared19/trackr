@@ -10,6 +10,7 @@ import { dashboards } from './routes/dashboards.js';
 import { v3 } from './routes/v3.js';
 import { avatars } from './routes/avatars.js';
 import { insights } from './insights/router.js';
+import { cobordApi, mountCobord } from './cobord.js';
 import { authenticate } from './auth.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
@@ -18,6 +19,8 @@ export function createApp() {
   wireNotifications();
   const app = express();
   app.disable('x-powered-by');
+  // co-bord's API and real-time socket go straight through (before the body is parsed)
+  app.cobordProxy = mountCobord(app);
   // strict: false accepts bare JSON strings, which some Jira endpoints take (e.g. POST .../watchers)
   app.use(express.json({ limit: '2mb', strict: false }));
 
@@ -35,6 +38,7 @@ export function createApp() {
   app.use('/rest/api/latest', api);
   app.use('/rest/agile/1.0', agile);
   app.use('/rest/insights/1.0', insights); // ProDash, built in
+  app.use('/rest/cobord/1.0', cobordApi);   // co-bord sign-in
   app.use('/rest', (_req, res) => res.status(404).json({ errorMessages: ['Not found'] }));
 
   // Serve the built web client in production

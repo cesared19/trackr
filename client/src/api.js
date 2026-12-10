@@ -29,6 +29,9 @@ const G = '/rest/agile/1.0';
 const enc = encodeURIComponent;
 
 export const api = {
+  // co-bord (whiteboards)
+  cobordConfig: () => request('GET', '/rest/cobord/1.0/config'),
+  cobordSession: (next) => request('POST', '/rest/cobord/1.0/session', { next }),
   // web links other tools add (Jira's remote links, v3 API)
   remoteLinks: (key) => request('GET', `/rest/api/3/issue/${enc(key)}/remotelink`),
   deleteRemoteLink: (key, id) => request('DELETE', `/rest/api/3/issue/${enc(key)}/remotelink/${id}`),

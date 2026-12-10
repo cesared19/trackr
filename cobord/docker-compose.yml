@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cobord
+      POSTGRES_USER: cobord
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cobord -d cobord']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://cobord:${DB_PASSWORD}@db:5432/cobord
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SESSION_DAYS: ${SESSION_DAYS:-7}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      RULE_CHECK_SECONDS: ${RULE_CHECK_SECONDS:-120}
+      UNUSED_FILES_DAYS: ${UNUSED_FILES_DAYS:-30}
+    volumes:
+      - app-data:/data
+    ports:
+      - '${APP_PORT:-3200}:8080'
+    depends_on:
+      db:
+        condition: service_healthy
+    # healthy when co-bord and its database answer
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:8080/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    # time to save the open boards when stopping
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  app-data:

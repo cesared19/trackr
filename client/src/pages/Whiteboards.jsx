@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { api } from '../api.js';
+import { ErrorBanner, Spinner } from '../components/ui.jsx';
+
+/**
+ * co-bord, built in: its own client (served at /cobord/) in a frame inside Trackr's shell, signed in with the
+ * Trackr session through a one-minute ticket. /whiteboards/boards/<id> opens a board directly.
+ */
+export default function Whiteboards() {
+  const location = useLocation();
+  const [state, setState] = useState({ loading: true });
+  const frame = useRef(null);
+  const rest = location.pathname.replace(/^\/whiteboards/, '') || '/';
+  const next = `/cobord${rest}${location.search}`;
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { enabled } = await api.cobordConfig();
+        if (!enabled) return alive && setState({ disabled: true });
+        const { url } = await api.cobordSession(next);
+        if (alive) setState({ url });
+      } catch (e) {
+        if (alive) setState({ error: e });
+      }
+    })();
+    return () => { alive = false; };
+    // the frame keeps its own navigation; only a new deep link signs in again
+  }, [next]);
+
+  if (state.disabled) {
+    return (
+      <div className="page">
+        <h1>Whiteboards</h1>
+        <div className="empty-state">
+          <p>co-bord isn't set up on this server yet.</p>
+          <p className="muted">An administrator sets <code>COBORD_URL</code> and <code>COBORD_SSO_SECRET</code> for Trackr (see the README), and runs co-bord's server next to it.</p>
+        </div>
+      </div>
+    );
+  }
+  if (state.error) return <div className="page"><ErrorBanner error={state.error} /></div>;
+  return (
+    <div className="whiteboards">
+      {!state.url && <Spinner />}
+      {state.url && <iframe ref={frame} title="Whiteboards (co-bord)" src={state.url} allow="fullscreen; clipboard-read; clipboard-write; autoplay" />}
+    </div>
+  );
+}

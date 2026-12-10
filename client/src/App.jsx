@@ -19,6 +19,7 @@ import Dashboards from './pages/Dashboards.jsx';
 import Admin from './pages/Admin.jsx';
 import Profile from './pages/Profile.jsx';
 import Insights from './pages/Insights.jsx';
+import Whiteboards from './pages/Whiteboards.jsx';
 
 const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -57,7 +58,12 @@ export default function App() {
     user, setUser, ...meta, loadMeta, toast, version,
     refresh: () => setVersion((v) => v + 1),
     openCreate: (defaults = {}) => setCreateDefaults(defaults),
-    logout: async () => { try { await api.logout(); } catch { /* ignore */ } setToken(null); setUser(null); },
+    logout: async () => {
+      try { await api.logout(); } catch { /* ignore */ }
+      // also end the co-bord session (whiteboards share this origin)
+      fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      setToken(null); setUser(null);
+    },
   };
 
   if (booting) return <div className="boot">Loading…</div>;
@@ -82,6 +88,7 @@ export default function App() {
             <Route path="/projects/:projectKey/issues" element={<IssueNavigator scoped />} />
             <Route path="/projects/:projectKey/reports" element={<Reports />} />
             <Route path="/projects/:projectKey/reports/sprint" element={<SprintReport />} />
+            <Route path="/whiteboards/*" element={<Whiteboards />} />
             <Route path="/insights" element={<Insights />} />
             <Route path="/projects/:projectKey/insights" element={<Insights />} />
             <Route path="/dashboards" element={<Dashboards />} />
