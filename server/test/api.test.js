@@ -95,6 +95,20 @@ test('JQL search', async () => {
   assert.equal((await call('POST', '/rest/api/2/search', { jql: 'status = "unterminated' })).status, 400);
 });
 
+test('labels: the project\'s own first', async () => {
+  assert.equal((await call('POST', '/rest/api/2/project', { key: 'LBL', name: 'Labels' })).status, 201);
+  for (const labels of [['zeta', 'payments'], ['payments']]) {
+    assert.equal((await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'LBL' }, issuetype: { name: 'Task' }, summary: 'x', labels } })).status, 201);
+  }
+  const all = (await call('GET', '/rest/api/2/label')).body;
+  assert.ok(all.values.includes('ui') && all.values.includes('payments') && all.isLast);
+  const r = (await call('GET', '/rest/api/2/label?project=LBL')).body;
+  assert.deepEqual(r.values.slice(0, 2), ['payments', 'zeta'], 'most used first');
+  assert.equal(r.inProject, 2);
+  assert.ok(r.values.indexOf('ui') >= 2, 'other projects after');
+  assert.equal((await call('GET', '/rest/api/2/label?project=NOPE')).status, 404);
+});
+
 test('sprints: start, complete, carry over', async () => {
   const sprints = await call('GET', '/rest/agile/1.0/board/APP/sprint');
   const s1 = sprints.body.values[0];

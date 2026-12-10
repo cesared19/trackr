@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
+import LabelsInput, { forgetLabels } from './LabelsInput.jsx';
 import { ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PRIORITIES, UserSelect } from './ui.jsx';
 
 export default function CreateIssueModal({ defaults, onClose, onCreated }) {
@@ -9,7 +10,7 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
     project: defaults.project ?? projects[0]?.key ?? '',
     issuetype: defaults.issuetype ?? 'Story',
     summary: '', description: '', priority: 'Medium',
-    assignee: null, reporter: user.accountId, labels: '', storyPoints: '', duedate: '',
+    assignee: null, reporter: user.accountId, labels: [], storyPoints: '', duedate: '',
     parent: defaults.parent ?? '', sprint: defaults.sprint ?? '',
   });
   const [epics, setEpics] = useState([]);
@@ -32,11 +33,12 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
     try {
       const fields = {
         project: f.project, issuetype: f.issuetype, summary: f.summary, description: f.description,
-        priority: f.priority, assignee: f.assignee, labels: f.labels.split(/[\s,]+/).filter(Boolean),
+        priority: f.priority, assignee: f.assignee, labels: f.labels,
         storyPoints: f.storyPoints === '' ? null : Number(f.storyPoints), duedate: f.duedate || null,
         parent: f.parent || null, sprint: f.sprint || null,
       };
       const r = await api.createIssue(fields);
+      if (f.labels.length) forgetLabels();
       if (f.reporter && f.reporter !== user.accountId) await api.updateIssue(r.key, { reporter: f.reporter });
       if (another) {
         setF((s) => ({ ...s, summary: '', description: '' }));
@@ -60,12 +62,12 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         <ErrorBanner error={error} />
         <p className="muted small">Required fields are marked with an asterisk <span className="req">*</span></p>
         <div className="form-row-2">
-          <label>Project <span className="req">*</span>
+          <label><span>Project <span className="req">*</span></span>
             <select value={f.project} onChange={set('project')}>
               {projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
             </select>
           </label>
-          <label>Issue type <span className="req">*</span>
+          <label><span>Issue type <span className="req">*</span></span>
             <div className="with-icon"><IssueTypeIcon type={f.issuetype} />
               <select value={f.issuetype} onChange={(e) => setF((s) => ({ ...s, issuetype: e.target.value, parent: '' }))}>
                 {ISSUE_TYPES.filter((t) => t !== 'Subtask' || defaults.parent).map((t) => <option key={t} value={t}>{t === 'Subtask' ? 'Sub-task' : t}</option>)}
@@ -74,7 +76,7 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
           </label>
         </div>
         <hr />
-        <label>Summary <span className="req">*</span>
+        <label><span>Summary <span className="req">*</span></span>
           <input autoFocus value={f.summary} onChange={set('summary')} maxLength={255} />
         </label>
         <label>Description
@@ -91,7 +93,10 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
           <label>Priority
             <select value={f.priority} onChange={set('priority')}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
           </label>
-          <label>Labels <input value={f.labels} onChange={set('labels')} placeholder="frontend, backend" /></label>
+          <div className="form-field">
+            <label htmlFor="create-labels">Labels</label>
+            <LabelsInput id="create-labels" project={f.project} value={f.labels} onChange={set('labels')} />
+          </div>
         </div>
         {!isSub && f.issuetype !== 'Epic' && (
           <div className="form-row-2">

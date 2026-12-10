@@ -137,7 +137,7 @@ function WebhookForm({ hook, events, onClose, onSaved }) {
       <form id="wh" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <label>Name <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Deploy bot" /></label>
-        <label>URL <span className="req">*</span><input required value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://example.com/hooks/trackr" /></label>
+        <label><span>URL <span className="req">*</span></span><input required value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://example.com/hooks/trackr" /></label>
         <div>
           <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Events</div>
           <div className="event-grid">{events.map((e) => <label key={e} className="checkbox"><input type="checkbox" checked={f.events.includes(e)} onChange={() => toggle(e)} /> {e}</label>)}</div>

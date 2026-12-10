@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import Attachments from './Attachments.jsx';
+import LabelsInput, { forgetLabels } from './LabelsInput.jsx';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
@@ -171,9 +172,8 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
                 onSave={(v) => save({ storyPoints: v === '' ? null : Number(v) })} />
             </Field>
             <Field label="Labels">
-              <InlineText value={f.labels.join(' ')} placeholder="None" renderView={(v) => v ? v.split(' ').map((l) => (
-                <Link key={l} className="label-chip" to={`/issues?jql=${encodeURIComponent(`labels = "${l}"`)}`} onClick={(e) => e.stopPropagation()}>{l}</Link>
-              )) : null} onSave={(v) => save({ labels: v.split(/[\s,]+/).filter(Boolean) })} />
+              <LabelsField labels={f.labels} project={f.project.key}
+                onSave={async (labels) => { await save({ labels }); forgetLabels(); }} />
             </Field>
             <Field label="Due date">
               <input type="date" value={f.duedate ?? ''} onChange={(e) => save({ duedate: e.target.value || null })} />
@@ -239,6 +239,26 @@ export function InlineText({ value, onSave, className = '', placeholder = '', ty
     <input className={`inline-edit ${className}`} autoFocus type={type} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setV(value); setEditing(false); } }} />
   );
+}
+
+function LabelsField({ labels, project, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(labels);
+  if (!editing) {
+    return (
+      <div className="inline-view" tabIndex={0} onClick={() => { setDraft(labels); setEditing(true); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { setDraft(labels); setEditing(true); } }}>
+        {labels.length ? labels.map((l) => (
+          <Link key={l} className="label-chip" to={`/issues?jql=${encodeURIComponent(`labels = "${l}"`)}`} onClick={(e) => e.stopPropagation()}>{l}</Link>
+        )) : <span className="muted">None</span>}
+      </div>
+    );
+  }
+  const done = (final) => {
+    setEditing(false);
+    if (final.join(' ') !== labels.join(' ')) onSave(final);
+  };
+  return <LabelsInput autoFocus project={project} value={draft} onChange={setDraft} onDone={done} />;
 }
 
 function InlineTextarea({ value, onSave, placeholder }) {

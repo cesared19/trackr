@@ -63,10 +63,10 @@ function CreateProject({ user, onClose, onCreated }) {
             </button>
           ))}
         </div>
-        <label>Name <span className="req">*</span>
+        <label><span>Name <span className="req">*</span></span>
           <input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, key: keyTouched ? f.key : suggestKey(e.target.value) })} required />
         </label>
-        <label>Key <span className="req">*</span>
+        <label><span>Key <span className="req">*</span></span>
           <input value={f.key} onChange={(e) => { setKeyTouched(true); setF({ ...f, key: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) }); }} required />
           <span className="muted small">Prefix for issue keys, e.g. {f.key || 'KEY'}-1</span>
         </label>

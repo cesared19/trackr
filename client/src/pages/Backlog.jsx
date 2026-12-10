@@ -220,7 +220,7 @@ function SprintModal({ mode, sprint, onClose, onDone }) {
       <form id="sprint-form" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
         {mode === 'start' && <p className="muted small"><strong>{count}</strong> issue{count === 1 ? '' : 's'} will be included in this sprint.</p>}
-        <label>Sprint name <span className="req">*</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
+        <label><span>Sprint name <span className="req">*</span></span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
         <label>Duration
           <select value={f.duration} onChange={(e) => setDuration(e.target.value)}>
             <option value="1">1 week</option><option value="2">2 weeks</option><option value="3">3 weeks</option><option value="4">4 weeks</option><option value="custom">Custom</option>

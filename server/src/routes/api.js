@@ -62,9 +62,15 @@ api.put('/user/:id', (req, res) => {
 api.get('/status', (_req, res) => res.json(db.prepare('SELECT * FROM statuses ORDER BY position').all().map(serializeStatus)));
 api.get('/priority', (_req, res) => res.json(PRIORITIES.map((name, i) => ({ id: String(i + 1), name }))));
 api.get('/issuetype', (_req, res) => res.json(ISSUE_TYPES.map((name, i) => ({ id: String(i + 1), name, subtask: name === 'Subtask', hierarchyLevel: name === 'Epic' ? 1 : name === 'Subtask' ? -1 : 0 }))));
-api.get('/label', (_req, res) => {
-  const rows = db.prepare('SELECT DISTINCT j.value AS v FROM issues, json_each(issues.labels) j ORDER BY v').all();
-  res.json({ values: rows.map((r) => r.v) });
+// All labels in use. With ?project=KEY, that project's labels come first (most used first), then the rest.
+api.get('/label', (req, res) => {
+  const projectId = req.query.project ? getProject(String(req.query.project)).id : null;
+  const rows = db.prepare(`SELECT j.value AS v, SUM(issues.project_id = ?) AS here, COUNT(*) AS n
+    FROM issues, json_each(issues.labels) j GROUP BY j.value
+    ORDER BY here > 0 DESC, here DESC, v COLLATE NOCASE`).all(projectId ?? -1);
+  const values = rows.map((r) => r.v);
+  res.json({ maxResults: values.length, startAt: 0, total: values.length, isLast: true, values,
+    ...(projectId != null && { inProject: rows.filter((r) => r.here > 0).length }) });
 });
 
 api.post('/status', requireAdmin, (req, res) => {

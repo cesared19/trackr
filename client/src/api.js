@@ -65,7 +65,7 @@ export const api = {
   updateUser: (id, b) => request('PUT', `${A}/user/${id}`, b),
   // meta
   statuses: () => request('GET', `${A}/status`),
-  labels: () => request('GET', `${A}/label`),
+  labels: (project) => request('GET', `${A}/label${project ? `?project=${enc(project)}` : ''}`),
   // projects
   projects: () => request('GET', `${A}/project`),
   project: (key) => request('GET', `${A}/project/${enc(key)}`),
