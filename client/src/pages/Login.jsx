@@ -32,7 +32,7 @@ export default function Login() {
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
         <div className="login-logo">
-          <svg width="40" height="40" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#4c3fd1" /><path d="M9 10h14M16 10v13" stroke="white" strokeWidth="3.5" strokeLinecap="round" /></svg>
+          <svg width="40" height="40" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="var(--primary)" /><path d="M9 10h14M16 10v13" stroke="white" strokeWidth="3.5" strokeLinecap="round" /></svg>
           <span>Trackr</span>
         </div>
         <h1>{mode === 'login' ? 'Log in to continue' : cfg.hasUsers ? 'Sign up to continue' : 'Create the first admin account'}</h1>

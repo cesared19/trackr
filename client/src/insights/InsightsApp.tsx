@@ -5,6 +5,7 @@ import { Dashboard } from './components/Dashboard'
 import { LangContext, MESSAGES } from './i18n'
 import { useSettings } from './settings'
 import './insights.css'
+import './insights-theme.css'
 
 export default function InsightsApp({ projectKey }: { projectKey?: string }) {
 	const [settings, update] = useSettings()

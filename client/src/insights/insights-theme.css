@@ -1,0 +1,40 @@
+/*
+ * Insights (ProDash) on Trackr's co-bord look: same font, tonal borderless cards on the page background,
+ * Trackr's indigo as the accent. Loaded after insights.css; follows the .dark class like the rest of Trackr.
+ */
+.insights {
+	--bg: var(--gray-50);
+	--surface: #ffffff;
+	--surface-2: var(--gray-100);
+	--border: var(--gray-200);
+	--text: #1f2633;
+	--text-2: var(--gray-600);
+	--muted: var(--gray-500);
+	--accent: #4c3fd1;
+	--open: #4c3fd1;
+	--cat-4: #4c3fd1;
+	--grid: var(--gray-100);
+	--line: var(--gray-800);
+	font-family: var(--font-sans);
+	font-variation-settings: 'ROND' 100;
+	background: var(--bg);
+	min-height: 100%;
+}
+html.dark .insights {
+	--bg: var(--gray-950);
+	--surface: var(--gray-900);
+	--surface-2: var(--gray-800);
+	--border: var(--gray-800);
+	--text: #e6e7f0;
+	--text-2: var(--gray-300);
+	--muted: var(--gray-400);
+	--accent: #8b82ec;
+	--open: #5b4fe0;
+	--cat-4: #8b82ec;
+	--grid: var(--gray-800);
+	--line: var(--gray-200);
+}
+.insights .card {
+	border: 0;
+	border-radius: var(--radius-xl);
+}

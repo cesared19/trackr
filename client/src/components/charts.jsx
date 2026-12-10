@@ -145,7 +145,7 @@ export function LineChart({ data, series, height = 200 }) {
             <polyline key={s.key} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
               points={data.map((d, i) => `${x(i)},${y(d[s.key] || 0)}`).join(' ')} />
           ))}
-          {hover != null && series.map((s) => <circle key={s.key} cx={x(hover)} cy={y(data[hover][s.key] || 0)} r="4" fill={s.color} stroke="#fff" strokeWidth="2" />)}
+          {hover != null && series.map((s) => <circle key={s.key} cx={x(hover)} cy={y(data[hover][s.key] || 0)} r="4" fill={s.color} style={{ stroke: "var(--surface)" }} strokeWidth="2" />)}
         </svg>
         {hover != null && (
           <div className="tooltip" style={{ left: `${(x(hover) / W) * 100}%` }}>
@@ -190,7 +190,7 @@ export function DonutChart({ rows, total }) {
       <div className="donut-wrap">
         <svg viewBox="0 0 160 160" className="donut" role="img">
           {arcs.map((s, i) => (
-            <path key={s.key} d={s.d} fill={s.color} stroke="#fff" strokeWidth="2" fillRule="evenodd"
+            <path key={s.key} d={s.d} fill={s.color} style={{ stroke: "var(--surface)" }} strokeWidth="2" fillRule="evenodd"
               opacity={hover == null || hover === i ? 1 : 0.45} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
           ))}
           <text x={C} y={C - 4} textAnchor="middle" className="donut-total">{hover == null ? total : arcs[hover].count}</text>
@@ -251,7 +251,7 @@ export function BurndownChart({ burndown, metric = 'points', height = 240 }) {
         <line x1={x(t0)} y1={y(start)} x2={x(guideEnd)} y2={y(0)} className="guideline" />
         {tNow < t1 && <line x1={x(tNow)} x2={x(tNow)} y1={pad.t} y2={y(0)} className="today" />}
         <path d={d} fill="none" stroke={CATEGORICAL[7]} strokeWidth="2" strokeLinejoin="round" />
-        {pts.slice(1).map((p, i) => <circle key={i} cx={x(p.t)} cy={y(p.v)} r="3" fill={CATEGORICAL[7]} stroke="#fff" strokeWidth="1.5" />)}
+        {pts.slice(1).map((p, i) => <circle key={i} cx={x(p.t)} cy={y(p.v)} r="3" fill={CATEGORICAL[7]} style={{ stroke: "var(--surface)" }} strokeWidth="1.5" />)}
         {hover && <line x1={x(hover.t)} x2={x(hover.t)} y1={pad.t} y2={y(0)} className="crosshair" />}
       </svg>
       {hover && (

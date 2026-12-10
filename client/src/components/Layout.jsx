@@ -1,36 +1,92 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import {
+  BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
+  PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase,
+} from 'lucide-react';
 import { useApp } from '../App.jsx';
+import { useTheme } from '../lib/theme.js';
 import { Avatar, Dropdown } from './ui.jsx';
+
+export function Logo() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="var(--primary)" />
+      <path d="M9 10h14M16 10v13" stroke="white" strokeWidth="3.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const THEMES = [
+  { value: 'light', label: 'Light', Icon: Sun },
+  { value: 'dark', label: 'Dark', Icon: Moon },
+  { value: 'system', label: 'System', Icon: Monitor },
+];
+
+export function ThemeSwitch() {
+  const [choice, setChoice] = useTheme();
+  return (
+    <div role="radiogroup" aria-label="Theme" className="theme-switch">
+      {THEMES.map(({ value, label, Icon }) => (
+        <button key={value} type="button" role="radio" aria-checked={choice === value} title={label} onClick={() => setChoice(value)}>
+          <Icon size={15} />
+          <span className="sr-only">{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const FILTERS = [
+  ['My open issues', 'assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC'],
+  ['Reported by me', 'reporter = currentUser() ORDER BY created DESC'],
+  ['All issues', 'ORDER BY updated DESC'],
+  ['Updated recently', 'updated >= -1w ORDER BY updated DESC'],
+];
+const jqlLink = (jql) => `/issues?jql=${encodeURIComponent(jql)}`;
 
 export default function Layout() {
   const { user, projects, openCreate, logout } = useApp();
   const nav = useNavigate();
+  const location = useLocation();
   const projectMatch = useMatch('/projects/:projectKey/*');
   const projectKey = projectMatch?.params.projectKey;
   const project = projects.find((p) => p.key === projectKey);
   const [q, setQ] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const isAdmin = user.role === 'admin';
+
+  useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
 
   const onSearch = (e) => {
     e.preventDefault();
     const term = q.trim();
     if (!term) return;
     if (/^[A-Za-z][A-Za-z0-9]*-\d+$/.test(term)) nav(`/browse/${term.toUpperCase()}`);
-    else nav(`/issues?jql=${encodeURIComponent(`text ~ "${term.replace(/"/g, '\\"')}" ORDER BY updated DESC`)}`);
+    else nav(jqlLink(`text ~ "${term.replace(/"/g, '\\"')}" ORDER BY updated DESC`));
     setQ('');
   };
+  const create = () => openCreate(project ? { project: project.key } : {});
+  const searchForm = (
+    <form className="topnav-search" onSubmit={onSearch} role="search">
+      <Search size={15} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search issues or keys" aria-label="Search" />
+    </form>
+  );
 
   return (
     <div className="app">
       <header className="topnav">
-        <Link to="/your-work" className="logo" aria-label="Home">
-          <svg width="24" height="24" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#4c3fd1" /><path d="M9 10h14M16 10v13" stroke="white" strokeWidth="3.5" strokeLinecap="round" /></svg>
+        <Link to="/your-work" className="logo" aria-label="Trackr home">
+          <Logo />
           <span>Trackr</span>
         </Link>
-        <nav className="topnav-links">
+        <nav className="topnav-links" aria-label="Main">
           <NavLink to="/your-work">Your work</NavLink>
           <Dropdown trigger={({ toggle, open }) => (
-            <button className={`navbtn ${open || projectKey ? 'active' : ''}`} onClick={toggle}>Projects ▾</button>
+            <button className={`navbtn ${open || projectKey ? 'active' : ''}`} onClick={toggle} aria-haspopup="menu">
+              Projects <ChevronDown size={14} />
+            </button>
           )}>
             <div className="menu-heading">Recent projects</div>
             {projects.map((p) => (
@@ -41,42 +97,69 @@ export default function Layout() {
             <div className="menu-sep" />
             <Link data-close to="/projects" className="menu-item">View all projects</Link>
           </Dropdown>
-          <Dropdown trigger={({ toggle, open }) => <button className={`navbtn ${open ? 'active' : ''}`} onClick={toggle}>Filters ▾</button>}>
-            <Link data-close to="/issues?jql=assignee%20%3D%20currentUser()%20AND%20resolution%20%3D%20Unresolved%20ORDER%20BY%20updated%20DESC" className="menu-item">My open issues</Link>
-            <Link data-close to="/issues?jql=reporter%20%3D%20currentUser()%20ORDER%20BY%20created%20DESC" className="menu-item">Reported by me</Link>
-            <Link data-close to="/issues?jql=ORDER%20BY%20updated%20DESC" className="menu-item">All issues</Link>
-            <Link data-close to="/issues?jql=updated%20%3E%3D%20-1w%20ORDER%20BY%20updated%20DESC" className="menu-item">Updated recently</Link>
+          <Dropdown trigger={({ toggle, open }) => (
+            <button className={`navbtn ${open ? 'active' : ''}`} onClick={toggle} aria-haspopup="menu">
+              Filters <ChevronDown size={14} />
+            </button>
+          )}>
+            {FILTERS.map(([label, jql]) => <Link key={label} data-close to={jqlLink(jql)} className="menu-item">{label}</Link>)}
             <div className="menu-sep" />
             <Link data-close to="/issues" className="menu-item">Advanced issue search</Link>
             <Link data-close to="/filters" className="menu-item">View all filters</Link>
           </Dropdown>
           <NavLink to="/dashboards">Dashboards</NavLink>
+          <NavLink to="/whiteboards">Whiteboards</NavLink>
+          <NavLink to="/insights" end>Insights</NavLink>
           <NavLink to="/people">People</NavLink>
-          <button className="btn btn-primary" onClick={() => openCreate(project ? { project: project.key } : {})}>Create</button>
+          <button className="btn btn-primary" onClick={create}>Create</button>
         </nav>
-        <form className="topnav-search" onSubmit={onSearch}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (text or issue key)" aria-label="Search" />
-        </form>
-        {user.role === 'admin' && (
-          <Dropdown align="right" trigger={({ toggle }) => <button className="icon-btn gear" onClick={toggle} aria-label="Settings" title="Settings">⚙</button>}>
-            <div className="menu-heading">Settings</div>
-            <Link data-close to="/admin/webhooks" className="menu-item">Webhooks & integrations</Link>
-            <Link data-close to="/admin/email" className="menu-item">Email notifications</Link>
-            <Link data-close to="/admin/delivery" className="menu-item">Delivery log</Link>
-            <Link data-close to="/people" className="menu-item">User management</Link>
+        <div className="topnav-right">
+          {searchForm}
+          <ThemeSwitch />
+          {isAdmin && (
+            <Dropdown className="gear-menu" align="right" trigger={({ toggle }) => (
+              <button className="icon-btn" onClick={toggle} aria-label="Settings" title="Settings"><Settings size={18} /></button>
+            )}>
+              <div className="menu-heading">Settings</div>
+              <Link data-close to="/admin/webhooks" className="menu-item">Webhooks & integrations</Link>
+              <Link data-close to="/admin/email" className="menu-item">Email notifications</Link>
+              <Link data-close to="/admin/delivery" className="menu-item">Delivery log</Link>
+              <Link data-close to="/people" className="menu-item">User management</Link>
+            </Dropdown>
+          )}
+          <Dropdown align="right" trigger={({ toggle }) => (
+            <button className="avatar-btn" onClick={toggle} aria-label="Account"><Avatar user={user} size={30} /></button>
+          )}>
+            <div className="menu-heading">{user.displayName}<div className="muted small">{user.emailAddress}</div></div>
+            <Link data-close to="/profile" className="menu-item"><UserRound size={16} /> Profile, notifications & API tokens</Link>
+            <button data-close className="menu-item" onClick={logout}><LogOut size={16} /> Sign out</button>
           </Dropdown>
+          <button type="button" className="icon-btn menu-toggle" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-label="Menu">
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
+        {menuOpen && (
+          <div className="mobile-menu">
+            {searchForm}
+            <NavLink to="/your-work"><Briefcase size={17} /> Your work</NavLink>
+            <NavLink to="/projects" end><Columns3 size={17} /> Projects</NavLink>
+            <NavLink to="/issues"><Search size={17} /> Issues & filters</NavLink>
+            <NavLink to="/dashboards"><LayoutDashboard size={17} /> Dashboards</NavLink>
+            <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>
+            <NavLink to="/insights" end><Gauge size={17} /> Insights</NavLink>
+            <NavLink to="/people"><Users size={17} /> People</NavLink>
+            {isAdmin && <NavLink to="/admin/webhooks"><Settings size={17} /> Settings</NavLink>}
+            <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>
+            <div className="mobile-foot">
+              <ThemeSwitch />
+              <button className="btn btn-subtle" onClick={logout}><LogOut size={16} /> Sign out</button>
+            </div>
+          </div>
         )}
-        <Dropdown align="right" trigger={({ toggle }) => (
-          <button className="avatar-btn" onClick={toggle} aria-label="Account"><Avatar user={user} size={30} /></button>
-        )}>
-          <div className="menu-heading">{user.displayName}<div className="muted small">{user.emailAddress}</div></div>
-          <Link data-close to="/profile" className="menu-item">Profile, notifications & API tokens</Link>
-          <button data-close className="menu-item" onClick={logout}>Log out</button>
-        </Dropdown>
       </header>
       <div className="body">
         {project && (
-          <aside className="sidebar">
+          <aside className="sidebar" aria-label="Project">
             <div className="sidebar-project">
               <ProjectAvatar project={project} size={32} />
               <div>
@@ -85,12 +168,13 @@ export default function Layout() {
               </div>
             </div>
             <div className="sidebar-heading">Planning</div>
-            {project.projectTypeKey === 'scrum' && <SideLink to={`/projects/${project.key}/backlog`} icon="☰">Backlog</SideLink>}
-            <SideLink to={`/projects/${project.key}/board`} icon="▦">{project.projectTypeKey === 'scrum' ? 'Active sprint' : 'Kanban board'}</SideLink>
-            <SideLink to={`/projects/${project.key}/reports`} icon="📈">Reports</SideLink>
-            <SideLink to={`/projects/${project.key}/issues`} icon="≡">Issues</SideLink>
+            {project.projectTypeKey === 'scrum' && <SideLink to={`/projects/${project.key}/backlog`} Icon={ListTodo}>Backlog</SideLink>}
+            <SideLink to={`/projects/${project.key}/board`} Icon={Kanban}>{project.projectTypeKey === 'scrum' ? 'Active sprint' : 'Kanban board'}</SideLink>
+            <SideLink to={`/projects/${project.key}/reports`} Icon={BarChart3}>Reports</SideLink>
+            <SideLink to={`/projects/${project.key}/insights`} Icon={Gauge}>Insights</SideLink>
+            <SideLink to={`/projects/${project.key}/issues`} Icon={Rows3}>Issues</SideLink>
             <div className="sidebar-heading">Settings</div>
-            <SideLink to={`/projects/${project.key}/settings`} icon="⚙">Project settings</SideLink>
+            <SideLink to={`/projects/${project.key}/settings`} Icon={Settings}>Project settings</SideLink>
           </aside>
         )}
         <main className="main"><Outlet /></main>
@@ -99,8 +183,8 @@ export default function Layout() {
   );
 }
 
-function SideLink({ to, icon, children }) {
-  return <NavLink to={to} className="side-link"><span className="side-icon">{icon}</span>{children}</NavLink>;
+function SideLink({ to, Icon, children }) {
+  return <NavLink to={to} className="side-link"><span className="side-icon"><Icon size={17} /></span>{children}</NavLink>;
 }
 
 export function ProjectAvatar({ project, size = 20 }) {
