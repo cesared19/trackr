@@ -2,6 +2,8 @@
 
 A self-hosted issue and project tracker for software teams. It works the way Jira does, so anyone who has used Jira can find their way around: same concepts, same screens, same URLs, same query language, same REST API layout. **There is no seat limit.**
 
+co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written for Jira Cloud, such as SparkyTC, co-bord's Jira features and ProDash, connect to Trackr the same way they connect to Jira. The interface follows co-bord's look and feel on Trackr's indigo palette, with light, dark and system themes. Trackr runs in the browser as an installable web app, and as Android, iOS, macOS and Windows apps.
+
 ## What's included
 
 | Jira concept | In Trackr |
@@ -23,16 +25,31 @@ A self-hosted issue and project tracker for software teams. It works the way Jir
 | Dashboards | Multiple dashboards per user, 5 layouts, share or copy. Gadgets: Filter results, Assigned to me, Watched issues, Activity stream, Pie chart, Issue statistics, Two-dimensional filter statistics, Created vs. resolved, Recently created, Average age, Resolution time, Sprint burndown, Sprint health, Days remaining, Text |
 | Reports | Sprint report, velocity (committed vs completed), sprint progress, team workload |
 | Integrations | Outgoing webhooks (signed with HMAC-SHA256, event and JQL filters, retries with backoff, delivery log) and personal API tokens for scripts |
+| Whiteboards (co-bord) | co-bord's real-time boards inside Trackr at `/whiteboards`: one sign-in (Trackr signs people into co-bord), same theme, and co-bord's Jira features (Kanban block, cards that create issues, dailies) pointed at this Trackr with one click (**Use this Trackr**) |
+| Insights (ProDash) | ProDash's dashboard at `/insights` and in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
+| Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
 | REST API | `/rest/api/2/...` and `/rest/agile/1.0/...` with Jira-shaped JSON (`{ key, fields: {...} }`) and `{ errorMessages: [] }` errors |
 
 ## Quick start (Docker)
 
 ```bash
-docker compose up -d
+cp .env.example .env    # set SSO_SECRET, DB_PASSWORD and ENCRYPTION_KEY (openssl rand -hex 32), and APP_URL
 ```
 
-Open http://localhost:8080. The first account you create becomes the administrator. Data lives in the `trackr-data` volume (a single SQLite file). Back it up by copying `/data/trackr.db` and the `/data/attachments` folder.
+```bash
+docker compose up -d --build
+```
+
+Open http://localhost:8080 (or your `APP_URL`). The first account you create becomes the administrator.
+
+The compose file runs three containers:
+
+- `trackr`: the API, the web app and co-bord's web client at `/cobord`.
+- `cobord`: co-bord's server. Trackr proxies `/api` and the `/collab` WebSocket to it.
+- `db`: Postgres for co-bord.
+
+Back up the `trackr-data` volume (`trackr.db`, `attachments/`, Insights `views.json`), the `cobord-data` volume (board files) and the `db-data` volume (or `pg_dump`).
 
 ## Local development
 
@@ -65,6 +82,14 @@ npm run build && npm start   # serves UI + API on :8080
 | `APP_URL` | `http://localhost:PORT` | Public URL, used for links in emails |
 | `MAX_ATTACHMENT_MB` | `25` | Upload size limit per file |
 | `TRACKR_ATTACHMENTS_DIR` | `<db folder>/attachments` | Where uploaded files are stored. Back this up along with the database. |
+| `TRACKR_DATA_DIR` | the database's folder | Where Insights keeps its saved views (`views.json`) |
+| `COBORD_URL` | none | Where Trackr's server reaches co-bord's server, e.g. `http://cobord:8080`. Without it, Whiteboards says it isn't set up. |
+| `COBORD_SSO_SECRET` | none | Signs the sign-in tickets for co-bord. Must equal co-bord's `TRACKR_SSO_SECRET`. |
+| `TIMEZONE` | `America/Mexico_City` | Time zone of the Insights bug report |
+
+co-bord itself needs `DATABASE_URL`, `TRACKR_SSO_SECRET` (the same secret), and `PUBLIC_URL` set to Trackr's address, which it uses for links. See `cobord/README.md` for its other settings.
+
+To run Whiteboards without Docker, start co-bord's server (`cobord/server`, see its README). Build its client for Trackr with `cd cobord/client && npm ci && COBORD_BASE=/cobord/ npm run build`. Then set `COBORD_URL` and `COBORD_SSO_SECRET` for Trackr.
 
 Put it behind HTTPS (nginx, Caddy, or a cloud load balancer) before exposing it outside your network.
 
@@ -82,14 +107,91 @@ trackr/
 │   ├── src/routes/attachments.js, dashboards.js (+ gadget data), integrations.js (webhooks, tokens)
 │   ├── src/routes/api.js   /rest/api/2: issues, projects, users, search, filters, comments
 │   ├── src/routes/agile.js /rest/agile/1.0: boards, sprints, backlog, ranking, velocity
-│   └── test/               node:test suite
-└── client/                 React 18 + React Router + Vite
-    └── src/
-        ├── pages/          Your work, Projects, Board, Backlog, Issues/Search, Reports, People, Filters
-        └── components/     Layout (top nav + project sidebar), IssueDetail, CreateIssueModal, UI kit
+│   ├── src/routes/v3.js    /rest/api/3 (Jira Cloud shape), with adf.js and jira3.js
+│   ├── src/insights/       ProDash's metrics, forecast, stuck and bug report, on an in-process Jira client
+│   ├── src/cobord.js       Whiteboards: sign-in tickets, /cobord client, proxy for /api and /collab
+│   └── test/               node:test suite (Trackr, Jira v3 clients, ProDash)
+├── client/                 React 18 + React Router + Vite, co-bord look (Google Sans Flex, lucide icons)
+│   └── src/
+│       ├── pages/          Your work, Projects, Board, Backlog, Issues/Search, Reports, Dashboards,
+│       │                   Whiteboards, Insights, People, Filters
+│       ├── insights/       ProDash's dashboard UI
+│       └── components/     Layout (header + project sidebar), IssueDetail, CreateIssueModal, UI kit
+├── cobord/                 co-bord (server: Fastify + Postgres + Yjs; client built for /cobord/)
+└── apps/
+    ├── shared/connect.html "Connect to your team's Trackr" page used by every app
+    ├── mobile/             Capacitor: android/ and ios/ projects
+    └── desktop/            Electron: macOS and Windows
 ```
 
+## Apps: web, Android, iOS, macOS, Windows
+
+All apps open your team's Trackr server, so they always have the current version, with Whiteboards and Insights included. On first launch they ask for the server address (or use the one built in with `TRACKR_URL`). **Change server** is in the account menu.
+
+- **Web app:** any browser. It is installable (manifest and icons), which works best over HTTPS. Chrome, Edge and Android offer **Install**; on iOS use Safari → Share → **Add to Home Screen**.
+- **Android APK and iOS app:** Capacitor 8 project in `apps/mobile`. It allows plain `http://` servers too.
+
+  ```bash
+  cd apps/mobile && npm install
+  ```
+
+  For Android you need the Android SDK (Android Studio) and JDK 21. Then build the APK; `TRACKR_URL` is optional:
+
+  ```bash
+  TRACKR_URL=https://trackr.example.com npm run android:debug
+  ```
+
+  The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. For a signed release, add `android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), then run `npm run android:apk`.
+
+  For iOS you need a Mac with Xcode. Run the following, then choose your team under Signing and run or Archive:
+
+  ```bash
+  npm run ios:open
+  ```
+
+  Icons and splash screens come from `apps/mobile/assets`. To regenerate them:
+
+  ```bash
+  npm run icons
+  ```
+
+- **macOS and Windows:** Electron project in `apps/desktop`. It has a Go menu (⌘/Ctrl 1–6), remembers the window size, and opens links to other sites in your browser.
+
+  ```bash
+  cd apps/desktop && npm install
+  ```
+
+  Try it:
+
+  ```bash
+  npm start
+  ```
+
+  On a Mac, this builds a universal `.dmg` and `.zip` in `release/`:
+
+  ```bash
+  npm run dist:mac
+  ```
+
+  On Windows (or Linux with Wine), this builds an installer and a portable `.exe`:
+
+  ```bash
+  npm run dist:win
+  ```
+
+  The builds are unsigned. macOS asks people to right-click → **Open** the first time, and Windows SmartScreen asks them to confirm. Add your certificates to electron-builder to sign them.
+
 ## Connecting other tools
+
+**SparkyTC, co-bord, ProDash and other Jira Cloud clients:** use Trackr exactly as if it were Jira Cloud:
+
+- **Jira URL:** Trackr's address, e.g. `https://trackr.example.com`, with no `/rest` suffix.
+- **Email:** your Trackr email.
+- **API token:** create one under avatar → Profile → API tokens. Tokens start with `trk_`.
+
+Trackr serves the Jira Cloud endpoints those tools call. For SparkyTC: `issue` (ADF description, reporter), `user/search`, `user/assignable/search`, `mypermissions`, transitions, assignee, comments, `remotelink`, `project/search`, `createmeta` and `search/jql`. co-bord also uses the Agile boards, sprints and board configuration endpoints, and ProDash uses `search/jql` with changelogs, labels and components. Issue links in those tools point to `/browse/KEY` as they would in Jira.
+
+Inside Whiteboards, co-bord's project settings offer **Use this Trackr**, which connects co-bord's Jira features to this server in one click.
 
 **Webhooks** (Settings ⚙ → Webhooks): choose events (`issue_created`, `issue_updated`, `issue_deleted`, `comment_*`, `attachment_*`, `sprint_created/started/closed`) and optionally a JQL filter. Trackr POSTs JSON in a Jira-like shape (`webhookEvent`, `user`, `issue`, `changelog`, `comment`, `sprint`). Each request is signed, so the receiver can verify it came from Trackr:
 

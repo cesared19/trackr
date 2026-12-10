@@ -1,0 +1,138 @@
+// Trackr desktop (macOS, Windows, Linux): a window on the team's Trackr server.
+// First launch shows connect.html to choose the server; the address is kept in the user's app data folder.
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const configFile = () => path.join(app.getPath('userData'), 'config.json')
+function readConfig() {
+	try { return JSON.parse(fs.readFileSync(configFile(), 'utf8')) } catch { return {} }
+}
+function writeConfig(patch) {
+	const next = { ...readConfig(), ...patch }
+	fs.mkdirSync(path.dirname(configFile()), { recursive: true })
+	fs.writeFileSync(configFile(), JSON.stringify(next, null, 2))
+	return next
+}
+const serverOrigin = () => {
+	try { return new URL(readConfig().server).origin } catch { return null }
+}
+// Whether a URL belongs to the app: the connect page or the team's server (Whiteboards and Insights included)
+function isInside(url) {
+	if (url.startsWith('file:')) return true
+	try { return new URL(url).origin === serverOrigin() } catch { return false }
+}
+
+let win = null
+const showConnect = (change) => win.loadFile(path.join(__dirname, 'connect.html'), change ? { search: 'change=1' } : undefined)
+
+function createWindow() {
+	const { bounds } = readConfig()
+	win = new BrowserWindow({
+		width: bounds?.width || 1360,
+		height: bounds?.height || 900,
+		x: bounds?.x,
+		y: bounds?.y,
+		minWidth: 380,
+		minHeight: 500,
+		title: 'Trackr',
+		backgroundColor: '#ffffff',
+		icon: path.join(__dirname, 'build/icon.png'),
+		autoHideMenuBar: process.platform !== 'darwin',
+		webPreferences: {
+			preload: path.join(__dirname, 'preload.cjs'),
+			contextIsolation: true,
+			sandbox: true,
+			nodeIntegration: false,
+			spellcheck: true,
+		},
+	})
+	win.on('close', () => writeConfig({ bounds: win.getBounds() }))
+
+	// Links to other sites (Jira, GitHub, SparkyTC…) open in the default browser
+	win.webContents.setWindowOpenHandler(({ url }) => {
+		if (isInside(url)) return { action: 'allow' }
+		if (/^https?:|^mailto:/.test(url)) shell.openExternal(url)
+		return { action: 'deny' }
+	})
+	win.webContents.on('will-navigate', (event, url) => {
+		if (isInside(url)) return
+		event.preventDefault()
+		if (/^https?:|^mailto:/.test(url)) shell.openExternal(url)
+	})
+	win.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
+		if (!isMainFrame || code === -3 /* aborted */ || url.startsWith('file:')) return
+		dialog
+			.showMessageBox(win, {
+				type: 'warning',
+				message: "Can't reach Trackr",
+				detail: `${url}\n${description}`,
+				buttons: ['Try again', 'Change server'],
+			})
+			.then(({ response }) => (response === 0 ? win.loadURL(url) : showConnect(true)))
+	})
+
+	const { server } = readConfig()
+	if (server) win.loadURL(server + '/your-work')
+	else showConnect(false)
+}
+
+ipcMain.handle('trackr:get-server', () => readConfig().server || '')
+ipcMain.handle('trackr:set-server', (_e, url) => {
+	const u = new URL(url)
+	if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('Only http(s) addresses')
+	writeConfig({ server: u.origin + u.pathname.replace(/\/+$/, '') })
+})
+ipcMain.on('trackr:open', (_e, url) => win?.loadURL(url + '/your-work'))
+ipcMain.on('trackr:change-server', () => showConnect(true))
+
+function buildMenu() {
+	const isMac = process.platform === 'darwin'
+	const go = (p) => () => { const s = readConfig().server; if (s) win?.loadURL(s + p) }
+	Menu.setApplicationMenu(
+		Menu.buildFromTemplate([
+			...(isMac ? [{ role: 'appMenu' }] : []),
+			{
+				label: 'File',
+				submenu: [
+					{ label: 'Change server…', click: () => showConnect(true) },
+					{ type: 'separator' },
+					isMac ? { role: 'close' } : { role: 'quit' },
+				],
+			},
+			{ role: 'editMenu' },
+			{
+				label: 'Go',
+				submenu: [
+					{ label: 'Your work', accelerator: 'CmdOrCtrl+1', click: go('/your-work') },
+					{ label: 'Projects', accelerator: 'CmdOrCtrl+2', click: go('/projects') },
+					{ label: 'Issues', accelerator: 'CmdOrCtrl+3', click: go('/issues') },
+					{ label: 'Dashboards', accelerator: 'CmdOrCtrl+4', click: go('/dashboards') },
+					{ label: 'Whiteboards', accelerator: 'CmdOrCtrl+5', click: go('/whiteboards') },
+					{ label: 'Insights', accelerator: 'CmdOrCtrl+6', click: go('/insights') },
+					{ type: 'separator' },
+					{ label: 'Back', accelerator: isMac ? 'Cmd+[' : 'Alt+Left', click: () => win?.webContents.navigationHistory.goBack() },
+					{ label: 'Forward', accelerator: isMac ? 'Cmd+]' : 'Alt+Right', click: () => win?.webContents.navigationHistory.goForward() },
+				],
+			},
+			{ role: 'viewMenu' },
+			{ role: 'windowMenu' },
+		]),
+	)
+}
+
+// One window: a second launch focuses the first
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+	app.on('second-instance', () => {
+		if (!win) return
+		if (win.isMinimized()) win.restore()
+		win.focus()
+	})
+	app.whenReady().then(() => {
+		buildMenu()
+		createWindow()
+		app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow())
+	})
+	app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit())
+}

@@ -1,0 +1,27 @@
+{
+  "name": "trackr-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Trackr for Android and iOS (Capacitor): opens your team's Trackr server.",
+  "type": "module",
+  "scripts": {
+    "www": "node scripts/prepare-www.mjs",
+    "sync": "npm run www && cap sync",
+    "icons": "capacitor-assets generate --iconBackgroundColor '#4c3fd1' --iconBackgroundColorDark '#4c3fd1' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#11121a'",
+    "android:apk": "npm run sync && cd android && ./gradlew assembleRelease",
+    "android:debug": "npm run sync && cd android && ./gradlew assembleDebug",
+    "ios:open": "npm run sync && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/splash-screen": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "typescript": "^5.6.0"
+  }
+}

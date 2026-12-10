@@ -1,5 +1,7 @@
-node_modules
-client/dist
-data
-*.db*
+**/node_modules
+**/dist
 .git
+data
+apps
+cobord/documentation
+*.db

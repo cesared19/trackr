@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>Trackr</title>
+<style>
+  :root { --primary: #4c3fd1; --primary-hover: #3d31b8; --bg: #fff; --card: #f5f5fa; --text: #1f2633; --muted: #6b6e82; --border: #c9cad8; --danger: #ae2e24; color-scheme: light;
+    font: 14px/1.45 'Google Sans Flex', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --primary: #6f64f0; --primary-hover: #8b82ec; --bg: #11121a; --card: #1a1b27; --text: #e6e7f0; --muted: #9496a8; --border: #3a3c50; --danger: #fd9891; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--bg); color: var(--text); padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); -webkit-font-smoothing: antialiased; }
+  main { width: 100%; max-width: 380px; background: var(--card); border-radius: 20px; padding: 32px; display: flex; flex-direction: column; gap: 14px; }
+  .logo { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 600; letter-spacing: -.025em; }
+  h1 { font-size: 18px; text-align: center; margin: 4px 0 0; font-weight: 600; }
+  p { margin: 0; color: var(--muted); text-align: center; }
+  label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
+  input { font: inherit; color: inherit; border: 1px solid var(--border); border-radius: .75rem; padding: 10px 12px; background: var(--bg); width: 100%; }
+  input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  button { font: inherit; font-weight: 500; border: 0; border-radius: .75rem; padding: 10px 14px; cursor: pointer; background: var(--primary); color: #fff; }
+  button:hover { background: var(--primary-hover); }
+  button:disabled { opacity: .6; cursor: default; }
+  button.subtle { background: transparent; color: var(--primary); }
+  .error { color: var(--danger); text-align: center; min-height: 1.4em; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">
+    <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#4c3fd1"/><path d="M9 10h14M16 10v13" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg>
+    Trackr
+  </div>
+  <section id="auto" hidden>
+    <h1>Opening Trackr…</h1>
+    <p id="auto-url"></p>
+    <button class="subtle" id="change" type="button" style="width:100%;margin-top:12px">Use a different server</button>
+  </section>
+  <form id="form" hidden>
+    <h1>Connect to your team's Trackr</h1>
+    <p style="margin:6px 0 14px">Enter the address your team uses for Trackr in the browser.</p>
+    <label>Server address
+      <input id="url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://trackr.example.com" required />
+    </label>
+    <div class="error" id="error" role="alert"></div>
+    <button id="go" type="submit" style="width:100%">Connect</button>
+  </form>
+</main>
+<script>
+  // Shared by the iOS/Android (Capacitor) and desktop (Electron) apps: they open the team's Trackr server.
+  // Desktop passes the saved address through window.trackrNative; mobile keeps it in localStorage.
+  const native = window.trackrNative;
+  const params = new URLSearchParams(location.search);
+  const KEY = 'trackr.server';
+  const $ = (id) => document.getElementById(id);
+
+  function normalize(value) {
+    let v = value.trim();
+    if (!v) return null;
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    try {
+      const u = new URL(v);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      return u.origin + u.pathname.replace(/\/+$/, '');
+    } catch { return null; }
+  }
+  async function getSaved() {
+    if (native) return native.getServer();
+    return localStorage.getItem(KEY) || window.TRACKR_DEFAULT_URL || '';
+  }
+  async function save(url) {
+    if (native) return native.setServer(url);
+    localStorage.setItem(KEY, url);
+  }
+  // Any answer (even 401) means a server is there; only network failures count as unreachable.
+  async function reachable(url) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 8000);
+    try { await fetch(url + '/manifest.webmanifest', { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); return true; }
+    catch { return false; }
+    finally { clearTimeout(t); }
+  }
+  function open(url) { if (native) native.open(url); else location.replace(url + '/your-work'); }
+  function showForm(prefill) {
+    $('auto').hidden = true; $('form').hidden = false;
+    $('url').value = prefill || '';
+    $('url').focus();
+  }
+
+  $('change').onclick = async () => { clearTimeout(window.autoTimer); showForm(await getSaved()); };
+  $('form').onsubmit = async (e) => {
+    e.preventDefault();
+    const url = normalize($('url').value);
+    $('error').textContent = '';
+    if (!url) { $('error').textContent = 'Enter an address like https://trackr.example.com'; return; }
+    $('go').disabled = true; $('go').textContent = 'Connecting…';
+    const ok = await reachable(url);
+    $('go').disabled = false; $('go').textContent = 'Connect';
+    // A failed check can be a false alarm (some networks block the probe): a second tap connects anyway
+    if (!ok && window.lastFailed !== url) {
+      window.lastFailed = url;
+      $('error').textContent = `Can't reach ${url}. Check the address and your network (VPN?), or tap Connect again to try anyway.`;
+      return;
+    }
+    await save(url);
+    open(url);
+  };
+
+  (async () => {
+    const saved = await getSaved();
+    if (!saved || params.has('change')) return showForm(saved);
+    $('auto').hidden = false;
+    $('auto-url').textContent = saved;
+    window.autoTimer = setTimeout(() => open(saved), 600);
+  })();
+</script>
+</body>
+</html>

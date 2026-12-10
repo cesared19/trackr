@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
-  PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase,
+  PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
 } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import { useTheme } from '../lib/theme.js';
@@ -45,6 +45,17 @@ const FILTERS = [
 ];
 const jqlLink = (jql) => `/issues?jql=${encodeURIComponent(jql)}`;
 
+// Inside the desktop app (Electron preload) or the iOS/Android app (Capacitor): offer to switch servers.
+function nativeChangeServer() {
+  if (window.trackrNative?.changeServer) return () => window.trackrNative.changeServer();
+  const cap = window.Capacitor;
+  if (cap?.isNativePlatform?.()) {
+    const local = cap.getPlatform() === 'ios' ? 'capacitor://localhost' : 'https://localhost';
+    return () => { window.location.href = `${local}/?change=1`; };
+  }
+  return null;
+}
+
 export default function Layout() {
   const { user, projects, openCreate, logout } = useApp();
   const nav = useNavigate();
@@ -55,6 +66,7 @@ export default function Layout() {
   const [q, setQ] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const isAdmin = user.role === 'admin';
+  const changeServer = nativeChangeServer();
 
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
 
@@ -132,6 +144,7 @@ export default function Layout() {
           )}>
             <div className="menu-heading">{user.displayName}<div className="muted small">{user.emailAddress}</div></div>
             <Link data-close to="/profile" className="menu-item"><UserRound size={16} /> Profile, notifications & API tokens</Link>
+            {changeServer && <button data-close className="menu-item" onClick={changeServer}><Server size={16} /> Change server</button>}
             <button data-close className="menu-item" onClick={logout}><LogOut size={16} /> Sign out</button>
           </Dropdown>
           <button type="button" className="icon-btn menu-toggle" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-label="Menu">
@@ -152,6 +165,7 @@ export default function Layout() {
             <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>
             <div className="mobile-foot">
               <ThemeSwitch />
+              {changeServer && <button className="btn btn-subtle" onClick={changeServer}><Server size={16} /> Server</button>}
               <button className="btn btn-subtle" onClick={logout}><LogOut size={16} /> Sign out</button>
             </div>
           </div>

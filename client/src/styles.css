@@ -604,3 +604,8 @@ pre.secret { background: var(--bg-sunken); padding: 10px 12px; border-radius: va
   .toasts { left: 12px; right: 12px; bottom: 12px; }
   .topnav .logo span { display: none; }
 }
+
+/* Notches and home indicators (installed web app, iOS and Android apps) */
+.topnav { padding-top: env(safe-area-inset-top); height: calc(var(--topbar-h) + env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.main { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 900px) { .mobile-menu { top: calc(var(--topbar-h) + env(safe-area-inset-top)); } }
