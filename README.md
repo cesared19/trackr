@@ -52,7 +52,24 @@ The `mac` folder also has:
 - **Stop Trackr**: stops it. Your data is kept.
 - **Back Up Trackr**: saves all data (issues, attachments, whiteboards) to a folder on your Desktop. Trackr pauses for a few seconds while it copies.
 
-After updating the code (`git pull` or a new ZIP), double-click **Start Trackr** again to rebuild.
+- **Update Trackr**: downloads the latest version from GitHub and restarts Trackr with it. Your data is kept.
+
+### Updating
+
+Double-click **mac/Update Trackr**, or in Terminal, in the Trackr folder:
+
+```bash
+./mac/Update\ Trackr.command
+```
+
+This works on a folder that came from a ZIP download too: the first run links the folder to GitHub, without touching `.env` or your data. Keep the folder's name and place: Docker names Trackr's data after the folder, so a renamed or second copy starts empty. Don't download a new ZIP to update.
+
+The repository is private, so the first update asks for GitHub sign-in in Terminal:
+
+- **Username**: your GitHub user name.
+- **Password**: a token, not your GitHub password. Make one at github.com → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token: under Repository access choose **Only select repositories** → `trackr`, under Permissions → Repository permissions set **Contents** to **Read-only**, and copy the token. Nothing shows while you paste it; press Return.
+
+The Mac's Keychain remembers it, so later updates don't ask again.
 
 ## Moving from Jira
 
