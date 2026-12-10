@@ -6,6 +6,7 @@ import { useApp } from '../App.jsx';
 import { BarChart, BurndownChart, CATEGORICAL, DonutChart, LineChart, fmtDay } from './charts.jsx';
 import { RichText } from './IssueDetail.jsx';
 import { Avatar, IssueTypeIcon, PriorityIcon, Spinner, StatusLozenge, timeAgo, catKey } from './ui.jsx';
+import Select from './Select.jsx';
 
 /** field kinds used by the config form: source (filter/JQL), stat, xstat, ystat, days, period, cumulative, max, project, text, limit */
 export const GADGETS = {
@@ -280,7 +281,7 @@ export function GadgetConfigForm({ gadget, onChange }) {
   const set = (patch) => onChange({ ...gadget, config: { ...c, ...patch } });
   const statSelect = (key, label) => (
     <label key={key}>{label}
-      <select value={c[key] ?? ''} onChange={(e) => set({ [key]: e.target.value })}>{statTypes.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select>
+      <Select value={c[key] ?? ''} onChange={(e) => set({ [key]: e.target.value })}>{statTypes.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</Select>
     </label>
   );
   return (
@@ -291,10 +292,10 @@ export function GadgetConfigForm({ gadget, onChange }) {
           case 'source': return (
             <div key={f} className="form">
               <label>Saved filter
-                <select value={filters.find((x) => x.jql === c.jql)?.id ?? ''} onChange={(e) => { const fl = filters.find((x) => x.id === e.target.value); if (fl) set({ jql: fl.jql }); }}>
+                <Select value={filters.find((x) => x.jql === c.jql)?.id ?? ''} onChange={(e) => { const fl = filters.find((x) => x.id === e.target.value); if (fl) set({ jql: fl.jql }); }}>
                   <option value="">Custom JQL (below)</option>
                   {filters.map((fl) => <option key={fl.id} value={fl.id}>{fl.name}</option>)}
-                </select>
+                </Select>
               </label>
               <label>JQL <textarea className="jql-input" rows={2} value={c.jql ?? ''} placeholder="Leave empty for all issues" onChange={(e) => set({ jql: e.target.value })} /></label>
             </div>
@@ -304,17 +305,17 @@ export function GadgetConfigForm({ gadget, onChange }) {
           case 'ystat': return statSelect('yStatType', 'Y axis (rows)');
           case 'days': return <label key={f}>Days previously <input type="number" min="1" max="365" value={c.days ?? 30} onChange={(e) => set({ days: Number(e.target.value) })} /></label>;
           case 'period': return (
-            <label key={f}>Period <select value={c.period ?? 'daily'} onChange={(e) => set({ period: e.target.value })}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+            <label key={f}>Period <Select value={c.period ?? 'daily'} onChange={(e) => set({ period: e.target.value })}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></Select></label>
           );
           case 'cumulative': return <label key={f} className="checkbox"><input type="checkbox" checked={!!c.cumulative} onChange={(e) => set({ cumulative: e.target.checked })} /> Cumulative totals</label>;
           case 'max': return <label key={f}>Number of results <input type="number" min="1" max="50" value={c.maxResults ?? 10} onChange={(e) => set({ maxResults: Number(e.target.value) })} /></label>;
           case 'limit': return <label key={f}>Number of entries <input type="number" min="1" max="100" value={c.limit ?? 15} onChange={(e) => set({ limit: Number(e.target.value) })} /></label>;
           case 'project': return (
             <label key={f}>Project (board)
-              <select value={c.projectKey ?? ''} onChange={(e) => set({ projectKey: e.target.value })}>
+              <Select value={c.projectKey ?? ''} onChange={(e) => set({ projectKey: e.target.value })}>
                 <option value="">Choose…</option>
                 {projects.filter((p) => p.projectTypeKey === 'scrum').map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
-              </select>
+              </Select>
             </label>
           );
           case 'text': return <label key={f}>Text <textarea rows={6} value={c.text ?? ''} onChange={(e) => set({ text: e.target.value })} /></label>;

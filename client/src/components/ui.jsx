@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App.jsx';
+import Select from './Select.jsx';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 export const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
@@ -107,15 +108,15 @@ export function Dropdown({ trigger, children, align = 'left', className = '' }) 
 }
 
 /** `current` is the selected user's object, so a deactivated person (e.g. imported from Jira) still shows by name. */
-export function UserSelect({ value, onChange, allowEmpty = true, emptyLabel = 'Unassigned', id, current }) {
+export function UserSelect({ value, onChange, allowEmpty = true, emptyLabel = 'Unassigned', id, current, 'aria-label': ariaLabel }) {
   const { users } = useApp();
   const missing = value && !users.some((u) => u.accountId === value);
   return (
-    <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
-      {allowEmpty && <option value="">{emptyLabel}</option>}
-      {missing && <option value={value}>{current?.displayName ?? 'Someone'}</option>}
-      {users.map((u) => <option key={u.accountId} value={u.accountId}>{u.displayName}</option>)}
-    </select>
+    <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} searchable={users.length > 6} aria-label={ariaLabel}>
+      {allowEmpty && <option value="" icon={<Avatar user={null} size={20} />}>{emptyLabel}</option>}
+      {missing && <option value={value} icon={<Avatar user={current} size={20} />}>{current?.displayName ?? 'Someone'}</option>}
+      {users.map((u) => <option key={u.accountId} value={u.accountId} icon={<Avatar user={u} size={20} />} hint={u.active === false ? 'deactivated' : undefined}>{u.displayName}</option>)}
+    </Select>
   );
 }
 

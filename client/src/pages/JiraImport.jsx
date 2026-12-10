@@ -5,6 +5,7 @@ import { CheckCircle2, FileSpreadsheet, TriangleAlert, Upload } from 'lucide-rea
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Spinner } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 const CATEGORY = { todo: ['To Do', 'lozenge-todo'], inprogress: ['In Progress', 'lozenge-inprogress'], done: ['Done', 'lozenge-done'] };
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -102,9 +103,9 @@ export default function JiraImport() {
                     {p.exists && <div className="muted small">Adds to the existing project{p.conflicts ? <span className={updateExisting ? '' : 'text-danger'}> · {plural(p.conflicts, 'key')} already there{updateExisting ? ', fields filled in' : ', skipped'}</span> : ''}</div>}</td>
                   <td>{p.exists ? p.name : <input aria-label={`Name for ${p.key}`} value={projects[p.key].name} onChange={(e) => setProjects({ ...projects, [p.key]: { ...projects[p.key], name: e.target.value } })} />}</td>
                   <td>{p.exists ? (p.type === 'kanban' ? 'Kanban' : 'Scrum') : (
-                    <select aria-label={`Board for ${p.key}`} value={projects[p.key].type} onChange={(e) => setProjects({ ...projects, [p.key]: { ...projects[p.key], type: e.target.value } })}>
+                    <Select aria-label={`Board for ${p.key}`} value={projects[p.key].type} onChange={(e) => setProjects({ ...projects, [p.key]: { ...projects[p.key], type: e.target.value } })}>
                       <option value="scrum">Scrum</option><option value="kanban">Kanban</option>
-                    </select>)}</td>
+                    </Select>)}</td>
                   <td className="num">{p.issues}</td>
                 </tr>
               ))}</tbody>
@@ -121,14 +122,14 @@ export default function JiraImport() {
                   <td>{p.name}</td>
                   <td className="num">{p.mentions}</td>
                   <td>
-                    <select aria-label={`Trackr user for ${p.name}`} value={people[p.name]} onChange={(e) => setPeople({ ...people, [p.name]: e.target.value })}>
+                    <Select aria-label={`Trackr user for ${p.name}`} value={people[p.name]} onChange={(e) => setPeople({ ...people, [p.name]: e.target.value })}>
                       <option value="create">Add as a deactivated user</option>
                       <option value="none">Leave empty (unassigned)</option>
                       <optgroup label="Trackr users">
                         {users.map((u) => <option key={u.accountId} value={u.accountId}>{u.displayName} ({u.emailAddress})</option>)}
                         {p.match && !users.some((u) => u.accountId === p.match.id) && <option value={p.match.id}>{p.match.displayName} ({p.match.email})</option>}
                       </optgroup>
-                    </select>
+                    </Select>
                   </td>
                 </tr>
               ))}</tbody>

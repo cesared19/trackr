@@ -4,6 +4,7 @@
 import { Children, cloneElement, isValidElement, useId, useState } from 'react';
 import { Check, CheckCircle2, CircleAlert, Lock, RefreshCw } from 'lucide-react';
 import { api } from '../api.js';
+import Select from './Select.jsx';
 
 export function newSecret() {
   const bytes = new Uint8Array(32);
@@ -69,10 +70,10 @@ export function GeneralSection({ meta, values, set, errors, timeZones, suggested
       </Field>
       <Field label="Time zone" hint="Used for dates in Insights reports." error={errors.timezone} locked={tz.locked && tz.env}>
         {tz.locked ? <input value={tz.value ?? ''} readOnly disabled /> : (
-          <select value={values.timezone ?? ''} onChange={(e) => set('timezone', e.target.value)}>
+          <Select value={values.timezone ?? ''} onChange={(e) => set('timezone', e.target.value)}>
             {!timeZones?.includes(values.timezone) && values.timezone && <option value={values.timezone}>{values.timezone}</option>}
             {(timeZones ?? []).map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
-          </select>
+          </Select>
         )}
       </Field>
       <label className="sf-toggle">

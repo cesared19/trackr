@@ -6,6 +6,7 @@ import { ErrorBanner, Modal, Spinner, timeAgo } from '../components/ui.jsx';
 import JiraImport from './JiraImport.jsx';
 import CobordImport from './CobordImport.jsx';
 import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
+import Select from '../components/Select.jsx';
 
 export default function Admin() {
   const { section = 'server' } = useParams();
@@ -186,7 +187,7 @@ function DeliveryLog() {
   return (
     <>
       <div className="toolbar">
-        <select value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: 'auto' }}><option value="">All</option><option value="email">Emails</option><option value="webhook">Webhooks</option></select>
+        <Select value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: 'auto' }}><option value="">All</option><option value="email">Emails</option><option value="webhook">Webhooks</option></Select>
         <span className="muted small">Last 200 deliveries · refreshes every 10s</span>
       </div>
       <table className="table">

@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 const PAGE = 50;
 const quote = (v) => (/^[\w.@-]+$/.test(v) ? v : `"${v.replace(/"/g, '\\"')}"`);
@@ -109,19 +110,19 @@ export default function IssueNavigator({ scoped }) {
         </form>
       ) : (
         <form className="basic-bar" onSubmit={(e) => { e.preventDefault(); runBasic(); }}>
-          <select value={basic.project} onChange={(e) => setBasic({ ...basic, project: e.target.value })}>
+          <Select value={basic.project} onChange={(e) => setBasic({ ...basic, project: e.target.value })}>
             <option value="">Project: All</option>{projects.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
-          </select>
-          <select value={basic.type} onChange={(e) => setBasic({ ...basic, type: e.target.value })}>
-            <option value="">Type: All</option>{ISSUE_TYPES.map((t) => <option key={t}>{t}</option>)}
-          </select>
-          <select value={basic.status} onChange={(e) => setBasic({ ...basic, status: e.target.value })}>
+          </Select>
+          <Select value={basic.type} onChange={(e) => setBasic({ ...basic, type: e.target.value })}>
+            <option value="">Type: All</option>{ISSUE_TYPES.map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{t === 'Subtask' ? 'Sub-task' : t}</option>)}
+          </Select>
+          <Select value={basic.status} onChange={(e) => setBasic({ ...basic, status: e.target.value })}>
             <option value="">Status: All</option>{statuses.map((s) => <option key={s.id}>{s.name}</option>)}
-          </select>
-          <select value={basic.assignee} onChange={(e) => setBasic({ ...basic, assignee: e.target.value })}>
+          </Select>
+          <Select value={basic.assignee} onChange={(e) => setBasic({ ...basic, assignee: e.target.value })}>
             <option value="">Assignee: All</option><option value="me">Current user</option><option value="EMPTY">Unassigned</option>
-            {users.map((u) => <option key={u.accountId} value={u.emailAddress}>{u.displayName}</option>)}
-          </select>
+            {users.map((u) => <option key={u.accountId} value={u.emailAddress} icon={<Avatar user={u} size={20} />}>{u.displayName}</option>)}
+          </Select>
           <input placeholder="Contains text" value={basic.text} onChange={(e) => setBasic({ ...basic, text: e.target.value })} />
           <button className="btn btn-primary">Search</button>
           <button type="button" className="link-btn" onClick={() => setMode('advanced')}>Switch to JQL</button>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Modal, Spinner } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 export default function People() {
   const { user, setUser, toast, loadMeta } = useApp();
@@ -38,7 +39,7 @@ export default function People() {
               <td><span className="cell-user"><Avatar user={p} size={28} /> {p.displayName}{p.accountId === user.accountId && <span className="muted"> (you)</span>}</span></td>
               <td>{imported(p) ? <span className="muted">Imported from Jira, no email yet</span> : p.emailAddress}</td>
               <td>{isAdmin && p.accountId !== user.accountId ? (
-                <select value={p.role} onChange={(e) => update(p, { role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></select>
+                <Select value={p.role} onChange={(e) => update(p, { role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></Select>
               ) : (p.role === 'admin' ? 'Admin' : 'Member')}</td>
               <td>{p.active ? <span className="lozenge lozenge-done">Active</span> : <span className="lozenge lozenge-todo">Deactivated</span>}</td>
               {isAdmin && <td className="nowrap">{p.accountId !== user.accountId && (<>
@@ -69,7 +70,7 @@ function AddUser({ onClose, onDone }) {
         <label>Full name <input autoFocus value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required /></label>
         <label>Email <input type="email" value={f.emailAddress} onChange={(e) => setF({ ...f, emailAddress: e.target.value })} required /></label>
         <label>Temporary password <input type="text" minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></label>
-        <label>Role <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></select></label>
+        <label>Role <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></Select></label>
       </form>
     </Modal>
   );

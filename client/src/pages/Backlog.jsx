@@ -7,6 +7,7 @@ import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import {
   Avatar, Dropdown, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate, catKey } from '../components/ui.jsx';
 import { CompleteSprintModal } from './Board.jsx';
+import Select from '../components/Select.jsx';
 
 export default function Backlog() {
   const { projectKey } = useParams();
@@ -185,9 +186,9 @@ function InlineCreate({ projectKey, sprintId, epicKey, type: fixedType, label = 
   return (
     <form className="inline-create" onSubmit={submit}>
       {!fixedType && (
-        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Issue type">
-          {['Story', 'Task', 'Bug'].map((t) => <option key={t}>{t}</option>)}
-        </select>
+        <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Issue type">
+          {['Story', 'Task', 'Bug'].map((t) => <option key={t} icon={<IssueTypeIcon type={t} />}>{t}</option>)}
+        </Select>
       )}
       <input autoFocus placeholder="What needs to be done?" value={summary} onChange={(e) => setSummary(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)} onBlur={() => !summary && setOpen(false)} />
@@ -224,9 +225,9 @@ function SprintModal({ mode, sprint, onClose, onDone }) {
         {mode === 'start' && <p className="muted small"><strong>{count}</strong> issue{count === 1 ? '' : 's'} will be included in this sprint.</p>}
         <label><span>Sprint name <span className="req">*</span></span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
         <label>Duration
-          <select value={f.duration} onChange={(e) => setDuration(e.target.value)}>
+          <Select value={f.duration} onChange={(e) => setDuration(e.target.value)}>
             <option value="1">1 week</option><option value="2">2 weeks</option><option value="3">3 weeks</option><option value="4">4 weeks</option><option value="custom">Custom</option>
-          </select>
+          </Select>
         </label>
         <div className="form-row-2">
           <label>Start date<input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>

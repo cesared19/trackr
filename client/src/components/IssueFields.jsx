@@ -1,5 +1,6 @@
 // Editors for the fields a project can turn on: severity, components, versions, time tracking, links, its own fields.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Clock, Link2, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
@@ -7,6 +8,7 @@ import { useApp } from '../App.jsx';
 import ChipPicker from './ChipPicker.jsx';
 import { Avatar, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, StatusLozenge, UserSelect, catKey, formatDate, timeAgo } from './ui.jsx';
 import { validDuration } from '../fieldsMeta.js';
+import Select from './Select.jsx';
 
 export const LINK_CHOICES = [
   { label: 'blocks', type: 'Blocks', out: true },
@@ -20,20 +22,26 @@ export const LINK_CHOICES = [
 
 const SEVERITY_TONE = ['sev-1', 'sev-2', 'sev-3', 'sev-4', 'sev-5'];
 /** A severity shown as a coloured dot: the first option is the most severe. */
+const toneOf = (value, options) => {
+  const i = Math.max(0, options.indexOf(value));
+  return SEVERITY_TONE[Math.min(Math.round((i / Math.max(1, options.length - 1)) * 4), 4)];
+};
 export function SeverityBadge({ value, options }) {
   if (!value) return null;
-  const i = Math.max(0, options.indexOf(value));
-  const tone = SEVERITY_TONE[Math.min(Math.round((i / Math.max(1, options.length - 1)) * 4), 4)];
-  return <span className={`severity ${tone}`}><span className="dot" aria-hidden />{value}</span>;
+  return <span className={`severity ${toneOf(value, options)}`}><span className="dot" aria-hidden />{value}</span>;
+}
+/** Just the dot, for lists. */
+export function SevDot({ value, options }) {
+  return <span className={`severity ${toneOf(value, options)}`} aria-hidden><span className="dot" /></span>;
 }
 
 export function SeveritySelect({ value, options, onChange, id, ...rest }) {
   return (
-    <select id={id} {...rest} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+    <Select id={id} {...rest} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">None</option>
-      {value && !options.includes(value) && <option value={value}>{value}</option>}
-      {options.map((o) => <option key={o}>{o}</option>)}
-    </select>
+      {value && !options.includes(value) && <option value={value} icon={<SevDot value={value} options={options} />}>{value}</option>}
+      {options.map((o) => <option key={o} icon={<SevDot value={o} options={options} />}>{o}</option>)}
+    </Select>
   );
 }
 
@@ -249,9 +257,9 @@ function AddLink({ issue, onDone }) {
     <form className="add-link" onSubmit={submit}>
       <ErrorBanner error={error} />
       <div className="add-link-row">
-        <select aria-label="Link type" value={choice} onChange={(e) => setChoice(Number(e.target.value))}>
+        <Select aria-label="Link type" value={choice} onChange={(e) => setChoice(Number(e.target.value))}>
           {LINK_CHOICES.map((c, i) => <option key={c.label} value={i}>{c.label}</option>)}
-        </select>
+        </Select>
         <IssueSearch exclude={issue.key} value={target} onChange={setTarget} />
       </div>
       <div className="btn-row">
@@ -263,20 +271,43 @@ function AddLink({ issue, onDone }) {
 }
 
 /** Find an issue by key or summary. */
-export function IssueSearch({ value, onChange, exclude }) {
+export function IssueSearch({ value, onChange, exclude, autoFocus = true, placeholder = 'Search by key or summary' }) {
   const [text, setText] = useState('');
   const [results, setResults] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [pos, setPos] = useState(null);
   const timer = useRef(null);
+  const input = useRef(null);
+  const skip = [].concat(exclude ?? []);
   useEffect(() => {
     clearTimeout(timer.current);
     if (!text.trim()) { setResults([]); return undefined; }
     timer.current = setTimeout(() => {
-      api.issuePicker(text.trim()).then((r) => setResults((r.sections?.[0]?.issues ?? []).filter((i) => i.key !== exclude).slice(0, 8))).catch(() => setResults([]));
+      api.issuePicker(text.trim()).then((r) => setResults((r.sections?.[0]?.issues ?? []).filter((i) => !skip.includes(i.key)).slice(0, 8))).catch(() => setResults([]));
     }, 150);
     return () => clearTimeout(timer.current);
-  }, [text, exclude]);
+  }, [text, skip.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = open && results.length > 0;
+  // Floats over the page like the other menus, so a modal or panel doesn't cut it off
+  useLayoutEffect(() => {
+    if (!shown) return undefined;
+    const place = () => {
+      const r = input.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom;
+      const width = Math.max(r.width, 320);
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+      setPos(below < 220 && r.top > below
+        ? { left, width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(320, r.top - 12) }
+        : { left, width, top: r.bottom + 4, maxHeight: Math.min(320, below - 12) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+  }, [shown]);
+  const pick = (r) => { onChange(r); setText(''); setResults([]); };
   if (value) {
     return (
       <div className="picked-issue">
@@ -287,22 +318,24 @@ export function IssueSearch({ value, onChange, exclude }) {
   }
   return (
     <div className="issue-search">
-      <input autoFocus value={text} placeholder="Search by key or summary" aria-label="Issue to link" role="combobox" aria-expanded={open && results.length > 0}
+      <input ref={input} autoFocus={autoFocus} value={text} placeholder={placeholder} aria-label="Issue to link" role="combobox" aria-expanded={shown} autoComplete="off"
         onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
           if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-          if (e.key === 'Enter' && results[active]) { e.preventDefault(); onChange(results[active]); }
+          if (e.key === 'Enter' && (results[active] || text)) { e.preventDefault(); if (results[active]) pick(results[active]); }
+          if (e.key === 'Escape' && shown) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
         }} />
-      {open && results.length > 0 && (
-        <div className="dropdown-menu issue-search-menu" role="listbox">
+      {shown && pos && createPortal(
+        <div className="labels-menu issue-search-menu" role="listbox" style={{ position: 'fixed', ...pos }}>
           {results.map((r, i) => (
             <button key={r.key} type="button" role="option" aria-selected={i === active} className={`menu-item${i === active ? ' active' : ''}`}
-              onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(r)}>
+              onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => pick(r)}>
               <strong>{r.key}</strong> <span className="ellipsis">{r.summary}</span>
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -328,11 +361,11 @@ export function CustomFieldEditor({ field, value, onSave }) {
   const start = () => { setDraft(field.type === 'multiselect' ? (value ?? []) : field.type === 'user' ? value?.accountId ?? null : value ?? ''); setEditing(true); };
   if (field.type === 'select') {
     return (
-      <select value={value ?? ''} aria-label={field.name} onChange={(e) => onSave(e.target.value || null)}>
+      <Select value={value ?? ''} aria-label={field.name} onChange={(e) => onSave(e.target.value || null)}>
         <option value="">None</option>
         {value && !field.options.includes(value) && <option>{value}</option>}
         {field.options.map((o) => <option key={o}>{o}</option>)}
-      </select>
+      </Select>
     );
   }
   if (field.type === 'user') return <UserSelect value={value?.accountId} current={value} emptyLabel="None" onChange={(v) => onSave(v)} />;
@@ -364,10 +397,10 @@ export function CustomFieldInput({ field, value, onChange, id }) {
     case 'date': return <input id={id} type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'url': return <input id={id} type="url" placeholder="https://" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'select': return (
-      <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+      <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">None</option>
         {field.options.map((o) => <option key={o}>{o}</option>)}
-      </select>
+      </Select>
     );
     case 'multiselect': return <ChipPicker id={id} options={field.options.map((o) => ({ value: o, label: o }))} value={value ?? []} onChange={onChange} />;
     case 'user': return <UserSelect id={id} value={value} emptyLabel="None" onChange={onChange} />;

@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { BurndownChart } from '../components/charts.jsx';
 import { Avatar, ErrorBanner, IssueTypeIcon, PriorityIcon, Spinner, StatusLozenge, formatDate } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 export default function SprintReport() {
   const { projectKey } = useParams();
@@ -41,9 +42,9 @@ export default function SprintReport() {
       <div className="page-head">
         <h1>Sprint report</h1>
         <div className="head-actions">
-          <select value={sprintId ?? ''} onChange={(e) => setParams({ sprint: e.target.value })} aria-label="Sprint">
+          <Select value={sprintId ?? ''} onChange={(e) => setParams({ sprint: e.target.value })} aria-label="Sprint">
             {sprints.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}{sp.state === 'active' ? ' (active)' : ''}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       {!sprints.length && <p className="muted">No sprints have been started in this project yet.</p>}

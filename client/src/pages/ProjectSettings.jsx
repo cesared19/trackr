@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, UserSelect, formatDate, IssueTypeIcon } from '../components/ui.jsx';
 import { fieldMetaChanged } from '../fieldsMeta.js';
+import Select from '../components/Select.jsx';
 
 const TABS = [['details', 'Details'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -82,9 +83,9 @@ function Details({ p, setP, canEdit }) {
           <label>Name <input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} required /></label>
           <label>Key <input value={p.key} disabled /><span className="muted small">Project keys can't be changed after creation.</span></label>
           <label>Board type
-            <select value={p.projectTypeKey} onChange={(e) => setP({ ...p, projectTypeKey: e.target.value })}>
+            <Select value={p.projectTypeKey} onChange={(e) => setP({ ...p, projectTypeKey: e.target.value })}>
               <option value="scrum">Scrum (backlog + sprints)</option><option value="kanban">Kanban (continuous flow)</option>
-            </select>
+            </Select>
           </label>
           <label>Project lead <UserSelect value={p.lead?.accountId} current={p.lead} emptyLabel="No lead" onChange={(v) => setP({ ...p, lead: v ? { accountId: v } : null })} /></label>
           <label>Description <textarea rows={4} value={p.description} onChange={(e) => setP({ ...p, description: e.target.value })} /></label>
@@ -284,9 +285,9 @@ function CustomFieldForm({ projectKey, field, onClose, onSaved }) {
         <ErrorBanner error={error} />
         <label>Name <input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Steps to reproduce" maxLength={80} /></label>
         <label>Type
-          <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+          <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
             {Object.entries(CUSTOM_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          </Select>
           {field && field.type !== f.type && <span className="muted small">Values already saved that don't fit the new type stay as they are until someone edits them.</span>}
         </label>
         {hasOptions && (

@@ -5,6 +5,7 @@ import { Flag } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, catKey } from '../components/ui.jsx';
+import Select from '../components/Select.jsx';
 
 export default function Board() {
   const { projectKey } = useParams();
@@ -112,9 +113,9 @@ export default function Board() {
             <button className={`chip ${recent ? 'on' : ''}`} onClick={() => setRecent(!recent)}>Recently updated</button>
             <span className="spacer" />
             <label className="small">Group by{' '}
-              <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
+              <Select value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
                 <option value="none">None</option><option value="assignee">Assignee</option><option value="epic">Epic</option>
-              </select>
+              </Select>
             </label>
           </div>
 
@@ -201,10 +202,10 @@ export function CompleteSprintModal({ projectKey, sprint, issues, onClose, onDon
       </ul>
       {open > 0 && (
         <label className="form">Move open issues to
-          <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+          <Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
             <option value="">Backlog</option>
             {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
+          </Select>
         </label>
       )}
     </Modal>

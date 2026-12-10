@@ -14,6 +14,7 @@ import { Flag, Link2, Paperclip, Plus } from 'lucide-react';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
+import Select from './Select.jsx';
 
 /** Full issue view; used both on /browse/KEY and inside the board/backlog modal. */
 export default function IssueDetail({ issueKey, onClose, onChanged }) {
@@ -169,47 +170,36 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           {f.resolution && !(on('resolution') && isDone) && <span className="resolved">✓ {f.resolution.name}</span>}
           {on('resolution') && isDone && meta && (
             <label className="resolution-pick">Resolution
-              <select value={f.resolution?.name ?? 'Done'} onChange={(e) => save({ resolution: e.target.value })}>
+              <Select value={f.resolution?.name ?? 'Done'} onChange={(e) => save({ resolution: e.target.value })}>
                 {meta.resolutions.map((r) => <option key={r}>{r}</option>)}
-              </select>
+              </Select>
             </label>
           )}
 
           <div className="details">
             <h4>Details</h4>
             <Field label="Assignee">
-              <div className="field-inline"><Avatar user={f.assignee} />
-                <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} />
-              </div>
+              <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} aria-label="Assignee" />
               {f.assignee?.accountId !== user.accountId && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>Assign to me</button>}
             </Field>
             <Field label="Reporter">
-              <div className="field-inline"><Avatar user={f.reporter} />
-                <UserSelect value={f.reporter?.accountId} current={f.reporter} onChange={(v) => save({ reporter: v })} allowEmpty={false} />
-              </div>
+              <UserSelect value={f.reporter?.accountId} current={f.reporter} onChange={(v) => save({ reporter: v })} allowEmpty={false} aria-label="Reporter" />
             </Field>
             <Field label="Type">
-              <div className="field-inline"><IssueTypeIcon type={f.issuetype.name} />
-                <select value={f.issuetype.name} onChange={(e) => save({ issuetype: e.target.value })}>
-                  {ISSUE_TYPES.filter((t) => (t === 'Subtask') === (f.issuetype.name === 'Subtask')).map((t) => <option key={t}>{t}</option>)}
-                </select>
-              </div>
+              <Select value={f.issuetype.name} onChange={(e) => save({ issuetype: e.target.value })} aria-label="Type">
+                {ISSUE_TYPES.filter((t) => (t === 'Subtask') === (f.issuetype.name === 'Subtask')).map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{t === 'Subtask' ? 'Sub-task' : t}</option>)}
+              </Select>
             </Field>
             {on('priority') && (
               <Field label="Priority">
-                <div className="field-inline"><PriorityIcon priority={f.priority.name} />
-                  <select value={f.priority.name} onChange={(e) => save({ priority: e.target.value })}>
-                    {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
-                  </select>
-                </div>
+                <Select value={f.priority.name} onChange={(e) => save({ priority: e.target.value })} aria-label="Priority">
+                  {PRIORITIES.map((p) => <option key={p} icon={<PriorityIcon priority={p} />}>{p}</option>)}
+                </Select>
               </Field>
             )}
             {on('severity') && (
               <Field label="Severity">
-                <div className="sev-pick">
-                  {f.severity ? <SeverityBadge value={f.severity} options={sevOptions} /> : <span className="muted">None</span>}
-                  <SeveritySelect value={f.severity} options={sevOptions} onChange={(v) => save({ severity: v })} aria-label="Severity" />
-                </div>
+                <SeveritySelect value={f.severity} options={sevOptions} onChange={(v) => save({ severity: v })} aria-label="Severity" />
               </Field>
             )}
             {on('components') && (
@@ -235,20 +225,20 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             )}
             {f.issuetype.name !== 'Epic' && f.issuetype.name !== 'Subtask' && (
               <Field label="Parent">
-                <select value={f.parent?.key ?? ''} onChange={(e) => save({ parent: e.target.value || null })}>
+                <Select value={f.parent?.key ?? ''} onChange={(e) => save({ parent: e.target.value || null })} aria-label="Parent" menuWidth={340}>
                   <option value="">None</option>
-                  {epics.map((e) => <option key={e.key} value={e.key}>{e.key} {e.fields.summary}</option>)}
-                </select>
+                  {epics.map((e) => <option key={e.key} value={e.key} icon={<IssueTypeIcon type="Epic" />} hint={e.key}>{e.fields.summary}</option>)}
+                </Select>
               </Field>
             )}
             {f.issuetype.name !== 'Epic' && (
               <Field label="Sprint">
                 {f.issuetype.name === 'Subtask' ? <span>{f.sprint?.name ?? 'None'}</span> : (
-                  <select value={f.sprint?.id ?? ''} onChange={(e) => save({ sprint: e.target.value || null })}>
+                  <Select value={f.sprint?.id ?? ''} onChange={(e) => save({ sprint: e.target.value || null })} aria-label="Sprint">
                     <option value="">None (backlog)</option>
-                    {f.sprint?.state === 'closed' && <option value={f.sprint.id} disabled>{f.sprint.name} (closed)</option>}
-                    {sprints.map((s) => <option key={s.id} value={s.id}>{s.name}{s.state === 'active' ? ' (active)' : ''}</option>)}
-                  </select>
+                    {f.sprint?.state === 'closed' && <option value={f.sprint.id} disabled hint="closed">{f.sprint.name}</option>}
+                    {sprints.map((s) => <option key={s.id} value={s.id} hint={s.state === 'active' ? 'active' : undefined}>{s.name}</option>)}
+                  </Select>
                 )}
               </Field>
             )}

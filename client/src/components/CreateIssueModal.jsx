@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Paperclip } from 'lucide-react';
+import { Paperclip, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import LabelsInput, { forgetLabels } from './LabelsInput.jsx';
 import ChipPicker from './ChipPicker.jsx';
 import { PendingFiles, filesFromEvent } from './CommentAttachments.jsx';
-import { CustomFieldInput, SeveritySelect, componentOptions, versionOptions } from './IssueFields.jsx';
+import { CustomFieldInput, IssueSearch, LINK_CHOICES, SeveritySelect, componentOptions, versionOptions } from './IssueFields.jsx';
 import { useFieldMeta, uses, isRequired, customFieldsFor, severityOptions, validDuration } from '../fieldsMeta.js';
-import { ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PRIORITIES, UserSelect } from './ui.jsx';
+import { ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PRIORITIES, PriorityIcon, UserSelect } from './ui.jsx';
+import Select from './Select.jsx';
 
 export default function CreateIssueModal({ defaults, onClose, onCreated }) {
   const { projects, user, toast, refresh } = useApp();
@@ -20,6 +21,8 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
     severity: null, components: [], fixVersions: [], versions: [], environment: '', startDate: '', originalEstimate: '', custom: {},
   });
   const [files, setFiles] = useState([]);
+  const [links, setLinks] = useState([]); // [{ choice, issue }] made once the issue exists
+  const [linkChoice, setLinkChoice] = useState(0);
   const [over, setOver] = useState(false);
   const picker = useRef(null);
   const meta = useFieldMeta(f.project);
@@ -78,11 +81,23 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
       if (files.length) {
         try { await api.uploadAttachments(r.key, files); } catch (err) { toast(`${r.key} was created, but the files weren't attached: ${err.message}`, 'error'); }
       }
+      if (on('issuelinks') && links.length) {
+        const failed = [];
+        for (const l of links) {
+          const c = LINK_CHOICES[l.choice];
+          // Jira: inwardIssue <outward> outwardIssue, e.g. inward blocks outward
+          try {
+            if (c.out) await api.addIssueLink(c.type, r.key, l.issue.key); else await api.addIssueLink(c.type, l.issue.key, r.key);
+          } catch { failed.push(l.issue.key); }
+        }
+        if (failed.length) toast(`${r.key} was created, but it couldn't be linked to ${failed.join(', ')}.`, 'error');
+      }
       if (f.labels.length) forgetLabels();
       if (f.reporter && f.reporter !== user.accountId) await api.updateIssue(r.key, { reporter: f.reporter });
       if (another) {
         setF((s) => ({ ...s, summary: '', description: '' }));
         setFiles([]);
+        setLinks([]);
         toast(`Issue ${r.key} has been created.`, 'success');
         refresh();
       } else onCreated(r.key);
@@ -107,16 +122,14 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         <p className="muted small">Required fields are marked with an asterisk <span className="req">*</span></p>
         <div className="form-row-2">
           <label><span>Project <span className="req">*</span></span>
-            <select value={f.project} onChange={set('project')}>
-              {projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
-            </select>
+            <Select value={f.project} onChange={set('project')} aria-label="Project">
+              {projects.map((p) => <option key={p.key} value={p.key} hint={p.name.includes(p.key) ? undefined : p.key}>{p.name}</option>)}
+            </Select>
           </label>
           <label><span>Issue type <span className="req">*</span></span>
-            <div className="with-icon"><IssueTypeIcon type={f.issuetype} />
-              <select value={f.issuetype} onChange={(e) => setF((s) => ({ ...s, issuetype: e.target.value, parent: '' }))}>
-                {ISSUE_TYPES.filter((t) => t !== 'Subtask' || defaults.parent).map((t) => <option key={t} value={t}>{t === 'Subtask' ? 'Sub-task' : t}</option>)}
-              </select>
-            </div>
+            <Select value={f.issuetype} onChange={(e) => setF((s) => ({ ...s, issuetype: e.target.value, parent: '' }))} aria-label="Issue type">
+              {ISSUE_TYPES.filter((t) => t !== 'Subtask' || defaults.parent).map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{t === 'Subtask' ? 'Sub-task' : t}</option>)}
+            </Select>
           </label>
         </div>
         <hr />
@@ -156,7 +169,7 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         <div className="form-grid">
           {on('priority') && (
             <label><span>Priority{req('priority')}</span>
-              <select value={f.priority} onChange={set('priority')}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
+              <Select value={f.priority} onChange={set('priority')} aria-label="Priority">{PRIORITIES.map((p) => <option key={p} icon={<PriorityIcon priority={p} />}>{p}</option>)}</Select>
             </label>
           )}
           {on('severity') && (
@@ -196,16 +209,16 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         {!isSub && f.issuetype !== 'Epic' && (
           <div className="form-row-2">
             <label>Parent (epic)
-              <select value={f.parent} onChange={set('parent')}>
+              <Select value={f.parent} onChange={set('parent')} aria-label="Parent (epic)" menuWidth={380}>
                 <option value="">None</option>
-                {epics.map((e) => <option key={e.key} value={e.key}>{e.key} {e.fields.summary}</option>)}
-              </select>
+                {epics.map((e) => <option key={e.key} value={e.key} icon={<IssueTypeIcon type="Epic" />} hint={e.key}>{e.fields.summary}</option>)}
+              </Select>
             </label>
             <label>Sprint
-              <select value={f.sprint} onChange={set('sprint')}>
+              <Select value={f.sprint} onChange={set('sprint')} aria-label="Sprint">
                 <option value="">Backlog</option>
-                {sprints.map((s) => <option key={s.id} value={s.id}>{s.name}{s.state === 'active' ? ' (active)' : ''}</option>)}
-              </select>
+                {sprints.map((s) => <option key={s.id} value={s.id} hint={s.state === 'active' ? 'active' : undefined}>{s.name}</option>)}
+              </Select>
             </label>
           </div>
         )}
@@ -226,6 +239,28 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
             </div>
           ))}
         </div>
+        {on('issuelinks') && (
+          <div className="form-field">
+            <span className="form-label">Linked issues</span>
+            {links.length > 0 && (
+              <ul className="pending-links">
+                {links.map((l, i) => (
+                  <li key={`${l.choice}-${l.issue.key}`}>
+                    <span className="muted">{LINK_CHOICES[l.choice].label}</span> <strong>{l.issue.key}</strong> <span className="ellipsis grow">{l.issue.summary}</span>
+                    <button type="button" className="icon-btn" aria-label={`Don't link ${l.issue.key}`} onClick={() => setLinks(links.filter((_, k) => k !== i))}><X size={15} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="add-link-row">
+              <Select aria-label="Link type" value={linkChoice} onChange={(e) => setLinkChoice(Number(e.target.value))}>
+                {LINK_CHOICES.map((c, i) => <option key={c.label} value={i}>{c.label}</option>)}
+              </Select>
+              <IssueSearch autoFocus={false} placeholder="Search for an issue to link" value={null} exclude={links.filter((l) => l.choice === linkChoice).map((l) => l.issue.key)}
+                onChange={(issue) => issue && setLinks((x) => [...x, { choice: linkChoice, issue }])} />
+            </div>
+          </div>
+        )}
       </form>
     </Modal>
   );
