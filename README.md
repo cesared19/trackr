@@ -173,7 +173,7 @@ All apps open your team's Trackr server, so they always have the current version
   npm run dist:mac
   ```
 
-  On Windows (or Linux with Wine), this builds an installer and a portable `.exe`:
+  On Windows, this builds an installer (NSIS), a portable `.exe` and a `.zip`. On Linux without Wine, use `npx electron-builder --win portable zip` instead; it skips the installer and the `.exe` icon.
 
   ```bash
   npm run dist:win
