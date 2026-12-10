@@ -44,6 +44,11 @@ api.put('/user/:id', (req, res) => {
   if (b.password) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.password), id);
   if (isSelf && b.emailNotifications !== undefined) db.prepare('UPDATE users SET email_notifications = ? WHERE id = ?').run(b.emailNotifications ? 1 : 0, id);
   if (req.user.role === 'admin' && !isSelf) {
+    if (b.emailAddress && b.emailAddress !== u.email) {
+      if (!/^[^\s@]+@[^\s@]+$/.test(b.emailAddress)) throw new HttpError(400, 'Enter a valid email address.');
+      if (db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(b.emailAddress, id)) throw new HttpError(400, 'A user with that email already exists.');
+      db.prepare('UPDATE users SET email = ? WHERE id = ?').run(b.emailAddress, id);
+    }
     if (b.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role === 'admin' ? 'admin' : 'member', id);
     if (b.active !== undefined) {
       db.prepare('UPDATE users SET active = ? WHERE id = ?').run(b.active ? 1 : 0, id);

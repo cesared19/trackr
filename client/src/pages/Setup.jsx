@@ -55,7 +55,13 @@ export default function Setup() {
         if (local && s.timeZones.includes(local)) v.timezone = local;
       }
       setValues(v);
-      if (!s.codeRequired) setStep(1);
+      if (!s.codeRequired) { setStep(1); return; }
+      // The Mac launcher opens /setup?code=… so the person at the server doesn't have to dig through logs
+      const given = new URLSearchParams(window.location.search).get('code');
+      if (!given) return;
+      window.history.replaceState(null, '', window.location.pathname);
+      setCode(given);
+      api.setupVerify(given).then(() => setStep(1)).catch(() => {});
     }).catch((e) => setMessage(e.message));
   }, [nav]);
 

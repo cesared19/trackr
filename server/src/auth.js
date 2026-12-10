@@ -8,7 +8,8 @@ export function hashPassword(pw) {
 }
 
 export function verifyPassword(pw, stored) {
-  const [salt, hash] = stored.split(':');
+  const [salt, hash] = String(stored ?? '').split(':');
+  if (!salt || !hash) return false; // e.g. people imported from Jira who haven't been given a password yet
   const test = crypto.scryptSync(pw, salt, 64);
   return crypto.timingSafeEqual(test, Buffer.from(hash, 'hex'));
 }

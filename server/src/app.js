@@ -10,6 +10,7 @@ import { dashboards } from './routes/dashboards.js';
 import { v3 } from './routes/v3.js';
 import { avatars } from './routes/avatars.js';
 import { setup } from './routes/setup.js';
+import { importer } from './routes/importer.js';
 import { insights } from './insights/router.js';
 import { cobordApi, mountCobord } from './cobord.js';
 import { authenticate } from './auth.js';
@@ -22,6 +23,7 @@ export function createApp() {
   app.disable('x-powered-by');
   // co-bord's API and real-time socket go straight through (before the body is parsed)
   app.cobordProxy = mountCobord(app);
+  app.use('/rest/import/1.0', importer); // Jira CSV import (its own, larger body limit)
   // strict: false accepts bare JSON strings, which some Jira endpoints take (e.g. POST .../watchers)
   app.use(express.json({ limit: '2mb', strict: false }));
 

@@ -1,0 +1,11 @@
+﻿Summary,Issue key,Issue id,Issue Type,Status,Project key,Project name,Project type,Priority,Resolution,Assignee,Assignee Id,Reporter,Reporter Id,Creator,Created,Updated,Resolved,Due date,Labels,Labels,Description,Sprint,Sprint,Watchers,Watchers Id,Watchers,Watchers Id,Attachment,Custom field (Story point estimate),Parent,Parent summary,Status Category,Comment,Comment
+Checkout redesign,SHOP-1,10001,Epic,In Progress,SHOP,Shop,software,High,,Maria Lopez,acc-maria,Ana Ruiz,acc-ana,Ana Ruiz,01/Oct/26 9:00 AM,05/Dec/26 4:30 PM,,,ux,,"Rebuild the *checkout* flow.
+h2. Goals
+* faster
+* simpler",,,Maria Lopez,acc-maria,,,,,,,In Progress,,
+Card form validation,SHOP-2,10002,Story,Done,SHOP,Shop,software,Major,Done,Maria Lopez,acc-maria,Ana Ruiz,acc-ana,Ana Ruiz,02/Oct/26 10:15 AM,20/Oct/26 6:00 PM,20/Oct/26 6:00 PM,,payments,frontend,"Validate with [Luhn|https://en.wikipedia.org/wiki/Luhn_algorithm], see {{validate()}}",SHOP Sprint 1,,Ana Ruiz,acc-ana,,,15/Oct/26 2:00 PM;acc-ana;mock.png;https://acme.atlassian.net/rest/api/3/attachment/content/20001,5,10001,Checkout redesign,Done,10/Oct/26 11:00 AM;acc-ana;Looks good; ship it,11/Oct/26 9:00 AM;acc-maria;Thanks!
+Pay button misaligned on Safari,SHOP-3,10003,Bug,Code Review,SHOP,Shop,software,Blocker,,Ben Ortiz,acc-ben,Maria Lopez,acc-maria,Maria Lopez,10/Nov/26 3:04 PM,08/Dec/26 1:00 PM,,2026-12-20,,,,SHOP Sprint 1,SHOP Sprint 2,,,,,,3,10001,Checkout redesign,In Progress,,
+Write test for Safari,SHOP-4,10004,Sub-task,To Do,SHOP,Shop,software,Minor,,,,Ben Ortiz,acc-ben,Ben Ortiz,11/Nov/26 9:00 AM,11/Nov/26 9:00 AM,,,,,,SHOP Sprint 2,,,,,,,,10003,Pay button misaligned on Safari,To Do,,
+Spike: Apple Pay,SHOP-7,10007,Spike,Backlog,SHOP,Shop,software,Trivial,,,,Ana Ruiz,acc-ana,Ana Ruiz,01/Dec/26 9:00 AM,01/Dec/26 9:00 AM,,,,,,,,,,,,,,,,To Do,,
+Onboarding email,MKT-12,20012,Task,Done,MKT,Marketing,business,Medium,Won't Do,ada@x.io,,Ana Ruiz,acc-ana,Ana Ruiz,2026-09-01 08:00,2026-09-03 08:00,2026-09-03 08:00,,,,,,,,,,,,,,,Done,,
+,SHOP-9,10009,Task,To Do,SHOP,Shop,software,Medium,,,,,,,01/Dec/26 9:00 AM,,,,,,,,,,,,,,,,,,,

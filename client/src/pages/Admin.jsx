@@ -3,6 +3,7 @@ import { NavLink, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, timeAgo } from '../components/ui.jsx';
+import JiraImport from './JiraImport.jsx';
 import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
 
 export default function Admin() {
@@ -14,11 +15,13 @@ export default function Admin() {
       <h1>System settings</h1>
       <div className="tabs">
         <NavLink to="/admin/server" className={({ isActive }) => (isActive ? 'active' : '')}>Server</NavLink>
+        <NavLink to="/admin/import" className={({ isActive }) => (isActive ? 'active' : '')}>Import from Jira</NavLink>
         <NavLink to="/admin/webhooks" className={({ isActive }) => (isActive ? 'active' : '')}>Webhooks</NavLink>
         <NavLink to="/admin/email" className={({ isActive }) => (isActive ? 'active' : '')}>Email notifications</NavLink>
         <NavLink to="/admin/delivery" className={({ isActive }) => (isActive ? 'active' : '')}>Delivery log</NavLink>
       </div>
       {section === 'server' && <ServerSettings />}
+      {section === 'import' && <JiraImport />}
       {section === 'webhooks' && <Webhooks />}
       {section === 'email' && <Email />}
       {section === 'delivery' && <DeliveryLog />}

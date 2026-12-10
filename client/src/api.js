@@ -41,6 +41,9 @@ export const api = {
   setupCheckCobord: (b) => request('POST', '/rest/setup/1.0/check-cobord', b),
   serverSettings: () => request('GET', '/rest/setup/1.0/settings'),
   saveServerSettings: (b) => request('PUT', '/rest/setup/1.0/settings', b),
+  // moving from Jira
+  jiraImportPreview: (csv) => request('POST', '/rest/import/1.0/jira/preview', { csv }),
+  jiraImport: (b) => request('POST', '/rest/import/1.0/jira', b),
   // co-bord (whiteboards)
   cobordConfig: () => request('GET', '/rest/cobord/1.0/config'),
   cobordSession: (next) => request('POST', '/rest/cobord/1.0/session', { next }),

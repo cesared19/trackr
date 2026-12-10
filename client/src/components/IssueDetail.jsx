@@ -124,13 +124,13 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             <h4>Details</h4>
             <Field label="Assignee">
               <div className="field-inline"><Avatar user={f.assignee} />
-                <UserSelect value={f.assignee?.accountId} onChange={(v) => save({ assignee: v })} />
+                <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} />
               </div>
               {f.assignee?.accountId !== user.accountId && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>Assign to me</button>}
             </Field>
             <Field label="Reporter">
               <div className="field-inline"><Avatar user={f.reporter} />
-                <UserSelect value={f.reporter?.accountId} onChange={(v) => save({ reporter: v })} allowEmpty={false} />
+                <UserSelect value={f.reporter?.accountId} current={f.reporter} onChange={(v) => save({ reporter: v })} allowEmpty={false} />
               </div>
             </Field>
             <Field label="Type">
@@ -353,10 +353,13 @@ function History({ issueKey, updated }) {
         <div key={`${h.id}-${i}`} className="history-row">
           <Avatar user={h.author} size={24} />
           <div>
+            {it.field === 'import' ? (
+              <><strong>{h.author?.displayName ?? 'Someone'}</strong> {it.toString.replace(/^Imported/, 'imported this issue')} <span className="muted small">{timeAgo(h.created)}</span></>
+            ) : (<>
             <strong>{h.author?.displayName ?? 'Someone'}</strong> changed the <strong>{it.field}</strong> <span className="muted small">{timeAgo(h.created)}</span>
             <div className="history-change">
               <span className="from">{it.fromString || 'None'}</span> → <span className="to">{it.toString || 'None'}</span>
-            </div>
+            </div></>)}
           </div>
         </div>
       )))}

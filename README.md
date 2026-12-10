@@ -29,7 +29,55 @@ co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written
 | Insights (ProDash) | ProDash's dashboard at `/insights` and in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
+| Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates |
 | REST API | `/rest/api/2/...` and `/rest/agile/1.0/...` with Jira-shaped JSON (`{ key, fields: {...} }`) and `{ errorMessages: [] }` errors |
+
+## Run it on a Mac (Mac mini) with no terminal
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Apple Silicon or Intel, to match the Mac) and open it once.
+2. Get this repository onto the Mac: GitHub Desktop, or `git clone`, or **Code → Download ZIP** on GitHub.
+3. In Finder, open the `mac` folder and double-click **Start Trackr**.
+   If macOS says it's from an unidentified developer (it does this for downloaded ZIPs), right-click it, choose **Open**, then **Open** again.
+
+The first time, it creates this server's secrets in `.env`, builds and starts everything (a few minutes), and opens the setup screen in your browser with the setup code already filled in. Teammates on the same network use `http://<this-mac's-name>.local:8080`. The Terminal window shows the exact address.
+
+To keep it running:
+
+- In Docker Desktop's Settings → General, turn on **Start Docker Desktop when you sign in**. Trackr starts with it.
+- In macOS System Settings → Energy, turn on **Prevent automatic sleeping when the display is off**.
+
+The `mac` folder also has:
+
+- **Stop Trackr**: stops it. Your data is kept.
+- **Back Up Trackr**: saves all data (issues, attachments, whiteboards) to a folder on your Desktop.
+
+After updating the code (`git pull` or a new ZIP), double-click **Start Trackr** again to rebuild.
+
+## Moving from Jira
+
+1. In Jira, search for the issues you want to move, for example `project in (ABC, XYZ) ORDER BY key`, then choose **Export → Export CSV (all fields)**. Jira Cloud exports up to 1,000 issues per file, so split bigger projects by key range (`key >= ABC-1000`) and import each file.
+2. In Trackr: ⚙ → **System settings → Import from Jira**, choose the file and check the preview:
+   - projects: new ones are created, and you can rename them or choose Scrum or Kanban;
+   - people: match each Jira name to a Trackr user, or add them as deactivated users;
+   - statuses and issue types.
+3. Click **Import**.
+
+What comes over:
+
+- Issue keys and numbers (`ABC-123` stays `ABC-123`; new issues continue from the highest number).
+- Type, status, priority, resolution, assignee, reporter, labels, story points, due date, and created, updated and resolved dates.
+- Epics and their issues, parents and sub-tasks, watchers.
+- Comments, with author and date.
+- Sprints: a sprint that work moved on from, or whose work is all done, is closed. The first sprint with open work becomes the active one.
+- Descriptions, converted from Jira's markup to plain text.
+
+Jira statuses that Trackr doesn't have (for example *Code Review*) are created in the matching column. Types Trackr doesn't have (*Spike*, *Improvement*) become Tasks. Priorities map Blocker → Highest, Critical → High, Major → Medium, Minor → Low, Trivial → Lowest.
+
+People who aren't matched are added as deactivated users, so their names stay on their issues. Give them an email and password in **People → Invite** when they're ready to sign in.
+
+Attachments stay in Jira. Each issue gets a link to its files, so download anything you need before switching Jira off.
+
+Issues already in Trackr are skipped, so re-importing a file is safe. Nobody is emailed about imported issues. Jira's change history isn't in its CSV export, so Insights cycle times and sprint burndowns for imported work start at the import.
 
 ## Quick start (Docker)
 

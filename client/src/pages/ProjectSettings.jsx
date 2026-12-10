@@ -40,7 +40,7 @@ export default function ProjectSettings() {
               <option value="scrum">Scrum (backlog + sprints)</option><option value="kanban">Kanban (continuous flow)</option>
             </select>
           </label>
-          <label>Project lead <UserSelect value={p.lead?.accountId} emptyLabel="No lead" onChange={(v) => setP({ ...p, lead: v ? { accountId: v } : null })} /></label>
+          <label>Project lead <UserSelect value={p.lead?.accountId} current={p.lead} emptyLabel="No lead" onChange={(v) => setP({ ...p, lead: v ? { accountId: v } : null })} /></label>
           <label>Description <textarea rows={4} value={p.description} onChange={(e) => setP({ ...p, description: e.target.value })} /></label>
           <button className="btn btn-primary">Save</button>
         </fieldset>

@@ -106,11 +106,14 @@ export function Dropdown({ trigger, children, align = 'left', className = '' }) 
   );
 }
 
-export function UserSelect({ value, onChange, allowEmpty = true, emptyLabel = 'Unassigned', id }) {
+/** `current` is the selected user's object, so a deactivated person (e.g. imported from Jira) still shows by name. */
+export function UserSelect({ value, onChange, allowEmpty = true, emptyLabel = 'Unassigned', id, current }) {
   const { users } = useApp();
+  const missing = value && !users.some((u) => u.accountId === value);
   return (
     <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
       {allowEmpty && <option value="">{emptyLabel}</option>}
+      {missing && <option value={value}>{current?.displayName ?? 'Someone'}</option>}
       {users.map((u) => <option key={u.accountId} value={u.accountId}>{u.displayName}</option>)}
     </select>
   );

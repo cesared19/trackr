@@ -9,6 +9,7 @@ export default function People() {
   const [people, setPeople] = useState(null);
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState(false);
+  const [editing, setEditing] = useState(null);
   const isAdmin = user.role === 'admin';
   const load = () => api.allUsers().then(setPeople);
   useEffect(() => { load(); }, []);
@@ -35,19 +36,23 @@ export default function People() {
           {people.map((p) => (
             <tr key={p.accountId} className={p.active ? '' : 'inactive'}>
               <td><span className="cell-user"><Avatar user={p} size={28} /> {p.displayName}{p.accountId === user.accountId && <span className="muted"> (you)</span>}</span></td>
-              <td>{p.emailAddress}</td>
+              <td>{imported(p) ? <span className="muted">Imported from Jira, no email yet</span> : p.emailAddress}</td>
               <td>{isAdmin && p.accountId !== user.accountId ? (
                 <select value={p.role} onChange={(e) => update(p, { role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></select>
               ) : (p.role === 'admin' ? 'Admin' : 'Member')}</td>
               <td>{p.active ? <span className="lozenge lozenge-done">Active</span> : <span className="lozenge lozenge-todo">Deactivated</span>}</td>
-              {isAdmin && <td>{p.accountId !== user.accountId && (
-                <button className="link-btn" onClick={() => update(p, { active: !p.active })}>{p.active ? 'Deactivate' : 'Reactivate'}</button>
-              )}</td>}
+              {isAdmin && <td className="nowrap">{p.accountId !== user.accountId && (<>
+                <button className="link-btn" onClick={() => setEditing(p)}>Edit</button>{' · '}
+                {imported(p) && !p.active
+                  ? <button className="link-btn" onClick={() => setEditing(p)}>Invite</button>
+                  : <button className="link-btn" onClick={() => update(p, { active: !p.active })}>{p.active ? 'Deactivate' : 'Reactivate'}</button>}
+              </>)}</td>}
             </tr>
           ))}
         </tbody>
       </table>
       {adding && <AddUser onClose={() => setAdding(false)} onDone={(u) => { setAdding(false); toast(`${u.displayName} added.`, 'success'); load(); loadMeta(); }} />}
+      {editing && <EditPerson person={editing} onClose={() => setEditing(null)} onDone={(u) => { setEditing(null); toast(`${u.displayName} updated.`, 'success'); load(); loadMeta(); }} />}
       {profile && <Profile user={user} onClose={() => setProfile(false)} onDone={(u) => { setUser({ ...user, ...u }); setProfile(false); toast('Profile updated', 'success'); load(); loadMeta(); }} />}
     </div>
   );
@@ -65,6 +70,35 @@ function AddUser({ onClose, onDone }) {
         <label>Email <input type="email" value={f.emailAddress} onChange={(e) => setF({ ...f, emailAddress: e.target.value })} required /></label>
         <label>Temporary password <input type="text" minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></label>
         <label>Role <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></select></label>
+      </form>
+    </Modal>
+  );
+}
+
+const imported = (p) => /@imported\.invalid$/i.test(p.emailAddress ?? '');
+
+/** Admin: change someone's name, email or password. People imported from Jira get an email and password here to sign in. */
+function EditPerson({ person, onClose, onDone }) {
+  const wasImported = imported(person);
+  const [f, setF] = useState({ displayName: person.displayName, emailAddress: wasImported ? '' : person.emailAddress, password: '', active: wasImported || person.active });
+  const [error, setError] = useState(null);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (f.password && f.password.length < 8) return setError(new Error('Password must be at least 8 characters.'));
+    if (wasImported && f.active && !f.password) return setError(new Error('Give them a temporary password so they can sign in.'));
+    try {
+      onDone(await api.updateUser(person.accountId, { displayName: f.displayName, ...(f.emailAddress ? { emailAddress: f.emailAddress } : {}), ...(f.password ? { password: f.password } : {}), active: f.active }));
+    } catch (err) { setError(err); }
+  };
+  return (
+    <Modal title={wasImported ? `Invite ${person.displayName}` : `Edit ${person.displayName}`} onClose={onClose} width={460} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="ep">Save</button></>}>
+      <form id="ep" className="form" onSubmit={submit}>
+        <ErrorBanner error={error} />
+        {wasImported && <p className="muted small">{person.displayName} came over from Jira. Add their email and a temporary password, then share them so they can sign in. Their Jira issues and comments are already theirs.</p>}
+        <label>Full name <input value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required /></label>
+        <label>Email <input type="email" value={f.emailAddress} onChange={(e) => setF({ ...f, emailAddress: e.target.value })} required={wasImported && f.active} /></label>
+        <label>{wasImported ? 'Temporary password' : 'New password'} <input type="text" autoComplete="new-password" placeholder={wasImported ? 'At least 8 characters' : 'Leave blank to keep current'} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
+        <label className="checkbox"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Can sign in (active)</label>
       </form>
     </Modal>
   );
