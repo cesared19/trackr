@@ -1,19 +1,22 @@
-// co-bord (whiteboards) inside Trackr. co-bord keeps its own server (Fastify, PostgreSQL, real-time Yjs);
-// Trackr serves its client at /cobord/, forwards /api/* and the /collab WebSocket to it, and signs people in
-// with a short-lived ticket signed with the secret both share:
-//   co-bord's address   (COBORD_URL or System settings → Server), e.g. http://cobord:8080
-//   sign-in secret      (COBORD_SSO_SECRET or the same screen), the same value as co-bord's TRACKR_SSO_SECRET
+// co-bord (whiteboards) inside Trackr. Normally co-bord runs in this same process (builtinCobord.js) on a
+// private local port. Trackr serves its client at /cobord/, forwards /api/* and the /collab WebSocket to it,
+// and signs people in with a short-lived ticket signed with a secret both share.
+// A separate co-bord server can be used instead (COBORD_URL, or System settings → Server when not built in):
+//   co-bord's address   e.g. http://cobord:8080
+//   sign-in secret      (COBORD_SSO_SECRET), the same value as co-bord's TRACKR_SSO_SECRET
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import express, { Router } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
-import { authenticate } from './auth.js';
-import { HttpError } from './db.js';
+import { authenticate, requireAdmin } from './auth.js';
+import { db, DATA_DIR, HttpError } from './db.js';
 import { getSetting } from './settings.js';
+import { builtinCobord } from './builtinCobord.js';
 
-export const cobordUrl = () => (getSetting('cobordUrl') || '').replace(/\/$/, '');
-export const cobordEnabled = () => Boolean(cobordUrl() && getSetting('cobordSsoSecret'));
+export const cobordUrl = () => builtinCobord()?.url ?? (getSetting('cobordUrl') || '').replace(/\/$/, '');
+const ssoSecret = () => builtinCobord()?.secret ?? getSetting('cobordSsoSecret');
+export const cobordEnabled = () => Boolean(cobordUrl() && ssoSecret());
 
 /** The same format co-bord's routes/trackr.ts reads: base64url(JSON).base64url(HMAC-SHA256). */
 export function makeTicket(secret, user, ttlMs = 60_000) {
@@ -32,8 +35,62 @@ cobordApi.get('/config', authenticate, (_req, res) => res.json({ enabled: cobord
 // The web app opens the returned address (in the Whiteboards frame) to sign in to co-bord
 cobordApi.post('/session', authenticate, (req, res) => {
   if (!cobordEnabled()) throw new HttpError(404, 'Whiteboards (co-bord) is not set up on this server: an admin can connect it in System settings → Server.');
-  const ticket = makeTicket(getSetting('cobordSsoSecret'), req.user);
+  const ticket = makeTicket(ssoSecret(), req.user);
   res.json({ url: `/api/auth/trackr?ticket=${encodeURIComponent(ticket)}&next=${encodeURIComponent(safeNext(req.body?.next))}` });
+});
+
+// ---- Copying boards from another co-bord into the built-in one (System settings → Import from co-bord) ----
+// The co-bord that ran beside Trackr before Whiteboards were built in (kept by docker-compose.yml's
+// "previous-whiteboards" profile until its boards are copied): reached with the sign-in secret it shared.
+const previous = () => (process.env.PREVIOUS_COBORD_URL && process.env.PREVIOUS_COBORD_SSO_SECRET
+  ? { url: process.env.PREVIOUS_COBORD_URL.replace(/\/+$/, ''), ticketSecret: process.env.PREVIOUS_COBORD_SSO_SECRET } : null);
+const previousDone = () => path.join(DATA_DIR, 'cobord', 'previous-imported');
+let job = null; // { state: running|done|failed, source, progress, error, startedAt, finishedAt }
+const person = (u) => ({ sub: String(u.id), email: u.email, name: u.display_name, admin: u.role === 'admin' });
+
+cobordApi.get('/import', authenticate, requireAdmin, async (_req, res) => {
+  const p = previous();
+  let previousReachable = false;
+  if (p && builtinCobord()) {
+    previousReachable = await fetch(`${p.url}/api/health`, { signal: AbortSignal.timeout(2500) }).then((r) => r.ok, () => false);
+  }
+  res.json({
+    builtin: !!builtinCobord(),
+    previous: p ? { reachable: previousReachable, imported: fs.existsSync(previousDone()) } : null,
+    job,
+  });
+});
+
+cobordApi.post('/import', authenticate, requireAdmin, (req, res) => {
+  const cobord = builtinCobord();
+  if (!cobord) throw new HttpError(400, "Whiteboards aren't built in on this server, so there's nothing to copy boards into.");
+  if (job?.state === 'running') throw new HttpError(409, 'Boards are being copied already.');
+  const b = req.body ?? {};
+  let source;
+  if (b.source === 'previous') {
+    source = previous();
+    if (!source) throw new HttpError(400, 'There are no boards from a previous version on this server.');
+  } else {
+    const errors = {};
+    if (!/^https?:\/\/[^\s/?#]+\/?$/i.test(String(b.url ?? '').trim())) errors.url = 'Use the address you open co-bord at, like https://boards.example.com.';
+    if (!b.username) errors.username = 'Enter the username of an admin on that co-bord.';
+    if (!b.password) errors.password = 'Enter the password.';
+    if (Object.keys(errors).length) throw new HttpError(400, '', errors);
+    source = { url: String(b.url).trim(), username: String(b.username), password: String(b.password) };
+  }
+  const people = db.prepare('SELECT * FROM users').all().map(person);
+  job = { state: 'running', source: b.source === 'previous' ? 'previous' : source.url, progress: null, error: null, startedAt: new Date().toISOString() };
+  const current = job;
+  cobord.importBoards(source, { actor: person(req.user), people, onProgress: (p) => { current.progress = p; } })
+    .then((p) => {
+      Object.assign(current, { state: 'done', progress: p, finishedAt: new Date().toISOString() });
+      if (b.source === 'previous') fs.writeFileSync(previousDone(), new Date().toISOString());
+    })
+    .catch((e) => {
+      if (!(e?.constructor?.name === 'SourceError')) console.error('Copying boards failed:', e);
+      Object.assign(current, { state: 'failed', error: e?.constructor?.name === 'SourceError' ? e.message : `Copying stopped: ${e.message}`, finishedAt: new Date().toISOString() });
+    });
+  res.status(202).json({ job });
 });
 
 /** Mounts the proxy (before body parsing, so request bodies stream through) and co-bord's client. */

@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { createSession, hashPassword, pickColor } from '../auth.js'
 import { type Ctx, setSessionCookie } from '../context.js'
+import type { Db } from '../db.js'
 import { HttpError, notFound } from '../errors.js'
 
 /**
@@ -46,9 +47,41 @@ export function readTicket(secret: string, ticket: string): TrackrTicket | null 
 
 /** A username co-bord accepts (3 to 40 letters, digits, dots, dashes, underscores), from the email. */
 export function usernameFor(email: string, accountId: string): string {
-	let base = email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 30)
+	let base = email
+		.split('@')[0]
+		.replace(/[^a-zA-Z0-9._-]/g, '')
+		.slice(0, 30)
 	if (base.length < 3) base = `user-${accountId}`
 	return base
+}
+
+/** The co-bord account of a Trackr person: found by Trackr's account id, or made (name and admin kept up to date). */
+export async function trackrUser(db: Db, person: Pick<TrackrTicket, 'sub' | 'email' | 'name' | 'admin'>): Promise<number> {
+	const name = person.name.trim().slice(0, 80) || person.email
+	const existing = await db.query<{ id: number }>('SELECT id FROM users WHERE trackr_account_id = $1', [person.sub])
+	if (existing.rows[0]) {
+		await db.query('UPDATE users SET display_name = $2, is_admin = $3 WHERE id = $1', [existing.rows[0].id, name, person.admin])
+		return existing.rows[0].id
+	}
+	// a co-bord account with the same username belongs to someone else: never take it over
+	let username = usernameFor(person.email, person.sub)
+	const taken = await db.query('SELECT 1 FROM users WHERE lower(username) = lower($1)', [username])
+	if (taken.rows.length) username = `${username.slice(0, 28)}-t${person.sub}`.slice(0, 40)
+	const count = await db.query<{ count: string }>('SELECT count(*) FROM users')
+	const inserted = await db.query<{ id: number }>(
+		`INSERT INTO users (username, display_name, password_hash, is_admin, color, trackr_account_id)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		// no password: these accounts only sign in through Trackr
+		[
+			username,
+			name,
+			await hashPassword(randomBytes(32).toString('base64url')),
+			person.admin,
+			pickColor(Number(count.rows[0].count)),
+			person.sub,
+		],
+	)
+	return inserted.rows[0].id
 }
 
 /** Only paths inside this site: never another host. */
@@ -67,25 +100,7 @@ export function trackrRoutes(app: FastifyInstance, ctx: Ctx) {
 		if (!ticket || used.has(ticket.nonce)) throw new HttpError(401, 'This sign-in link has expired. Open co-bord from Trackr again.')
 		used.set(ticket.nonce, ticket.exp)
 
-		const name = ticket.name.trim().slice(0, 80) || ticket.email
-		const existing = await db.query<{ id: number }>('SELECT id FROM users WHERE trackr_account_id = $1', [ticket.sub])
-		let userId = existing.rows[0]?.id
-		if (userId) {
-			await db.query('UPDATE users SET display_name = $2, is_admin = $3 WHERE id = $1', [userId, name, ticket.admin])
-		} else {
-			// a co-bord account with the same username belongs to someone else: never take it over
-			let username = usernameFor(ticket.email, ticket.sub)
-			const taken = await db.query('SELECT 1 FROM users WHERE lower(username) = lower($1)', [username])
-			if (taken.rows.length) username = `${username.slice(0, 28)}-t${ticket.sub}`.slice(0, 40)
-			const count = await db.query<{ count: string }>('SELECT count(*) FROM users')
-			const inserted = await db.query<{ id: number }>(
-				`INSERT INTO users (username, display_name, password_hash, is_admin, color, trackr_account_id)
-				VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-				// no password: these accounts only sign in through Trackr
-				[username, name, await hashPassword(randomBytes(32).toString('base64url')), ticket.admin, pickColor(Number(count.rows[0].count)), ticket.sub],
-			)
-			userId = inserted.rows[0].id
-		}
+		const userId = await trackrUser(db, ticket)
 		const session = await createSession(db, userId, config.sessionDays)
 		setSessionCookie(ctx, reply, session.token, session.expiresAt)
 		return reply.redirect(safeNext(req.query.next), 302)

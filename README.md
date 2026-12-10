@@ -25,7 +25,7 @@ co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written
 | Dashboards | Multiple dashboards per user, 5 layouts, share or copy. Gadgets: Filter results, Assigned to me, Watched issues, Activity stream, Pie chart, Issue statistics, Two-dimensional filter statistics, Created vs. resolved, Recently created, Average age, Resolution time, Sprint burndown, Sprint health, Days remaining, Text |
 | Reports | Sprint report, velocity (committed vs completed), sprint progress, team workload |
 | Integrations | Outgoing webhooks (signed with HMAC-SHA256, event and JQL filters, retries with backoff, delivery log) and personal API tokens for scripts |
-| Whiteboards (co-bord) | co-bord's real-time boards inside Trackr at `/whiteboards`: one sign-in (Trackr signs people into co-bord), same theme, and co-bord's Jira features (Kanban block, cards that create issues, dailies) pointed at this Trackr with one click (**Use this Trackr**) |
+| Whiteboards (co-bord) | co-bord's real-time boards inside Trackr at `/whiteboards`, running in Trackr's own server (nothing extra to install or run): one sign-in, same theme, boards copied over from another co-bord server in one step, and co-bord's Jira features (Kanban block, cards that create issues, dailies) pointed at this Trackr with one click (**Use this Trackr**) |
 | Insights (ProDash) | ProDash's dashboard at `/insights` and in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
@@ -49,7 +49,7 @@ To keep it running:
 The `mac` folder also has:
 
 - **Stop Trackr**: stops it. Your data is kept.
-- **Back Up Trackr**: saves all data (issues, attachments, whiteboards) to a folder on your Desktop.
+- **Back Up Trackr**: saves all data (issues, attachments, whiteboards) to a folder on your Desktop. Trackr pauses for a few seconds while it copies.
 
 After updating the code (`git pull` or a new ZIP), double-click **Start Trackr** again to rebuild.
 
@@ -82,7 +82,7 @@ Issues already in Trackr are skipped, so re-importing a file is safe. Nobody is 
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env    # set SSO_SECRET, DB_PASSWORD and ENCRYPTION_KEY (openssl rand -hex 32), and APP_URL
+cp .env.example .env    # optional: the port, APP_URL, and settings you want to lock
 ```
 
 ```bash
@@ -94,7 +94,6 @@ Open http://localhost:8080 (or your `APP_URL`). The **setup screen** walks you t
 - the admin account
 - the site name, public address, time zone and whether people can sign up
 - email (with a test email)
-- Whiteboards (with a connection check)
 - a first project
 
 Everything except the admin account can be changed later in ⚙ → **Server settings**.
@@ -107,13 +106,19 @@ docker compose logs trackr | grep "Setup code"
 
 A browser on the server itself doesn't need it. `TRACKR_SETUP_CODE` sets your own code instead.
 
-The compose file runs three containers:
+It's one container with one volume, `trackr-data` (`/data`): `trackr.db`, `attachments/`, Insights' `views.json`, and `cobord/` for Whiteboards (its database and board files). Back up that volume, ideally with Trackr stopped for a moment (`mac/Back Up Trackr` does this).
 
-- `trackr`: the API, the web app and co-bord's web client at `/cobord`.
-- `cobord`: co-bord's server. Trackr proxies `/api` and the `/collab` WebSocket to it.
-- `db`: Postgres for co-bord.
+## Moving boards from co-bord
 
-Back up the `trackr-data` volume (`trackr.db`, `attachments/`, Insights `views.json`), the `cobord-data` volume (board files) and the `db-data` volume (or `pg_dump`).
+Whiteboards are co-bord, running inside Trackr's own server with its database embedded (PGlite, Postgres compiled to WebAssembly). To bring boards over from a co-bord you already run, go to ⚙ → **System settings → Import from co-bord**, enter its address and an admin's username and password, and click **Copy boards**. The copy includes:
+
+- every project, and every board with everything on it (boards keep their ids, so old links still work);
+- the files boards use, and comments;
+- members who have a Trackr account, matched by username or name, with their role. You own every copy.
+
+Nothing changes on the other server (a saved version is made to read each board, then removed). Copying again later only adds boards that are new. Project templates, dailies, rules and version history stay behind.
+
+**Servers set up before Whiteboards were built in** ran co-bord as two extra containers (`cobord` and `db`). Their data is kept. `mac/Start Trackr` starts them again until their boards are copied, and the import page then shows **Copy them now** (one click, everyone keeps their access). Without the Mac launcher, run `docker compose --profile previous-whiteboards up -d`, copy the boards, then `docker compose --profile previous-whiteboards stop`. Once you're happy with the copies, `docker compose --profile previous-whiteboards down` and `docker volume rm trackr_db-data trackr_cobord-data` free the space.
 
 ## Local development
 
@@ -128,6 +133,13 @@ npm test          # API + JQL tests
 
 Demo login after seeding: `admin@example.com` / `password123` (every `*@example.com` user has the same password).
 
+Whiteboards need co-bord's server and client built once:
+
+```bash
+(cd cobord/server && npm ci && npm run build)
+(cd cobord/client && npm ci && COBORD_BASE=/cobord/ npm run build)
+```
+
 Production without Docker:
 
 ```bash
@@ -136,7 +148,7 @@ npm run build && npm start   # serves UI + API on :8080
 
 ### Configuration
 
-The site name, public address, sign-up, email, time zone and Whiteboards connection are set in the web UI (setup screen, then ⚙ → Server settings). The variables below override them; a setting fixed by a variable shows a lock in the UI.
+The site name, public address, sign-up, email and time zone are set in the web UI (setup screen, then ⚙ → Server settings). The variables below override them; a setting fixed by a variable shows a lock in the UI.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -149,13 +161,13 @@ The site name, public address, sign-up, email, time zone and Whiteboards connect
 | `MAX_ATTACHMENT_MB` | `25` | Upload size limit per file |
 | `TRACKR_ATTACHMENTS_DIR` | `<db folder>/attachments` | Where uploaded files are stored. Back this up along with the database. |
 | `TRACKR_DATA_DIR` | the database's folder | Where Insights keeps its saved views (`views.json`) |
-| `COBORD_URL` | none | Where Trackr's server reaches co-bord's server, e.g. `http://cobord:8080`. Without it, Whiteboards says it isn't set up. |
-| `COBORD_SSO_SECRET` | none | Signs the sign-in tickets for co-bord. Must equal co-bord's `TRACKR_SSO_SECRET`. |
+| `ENCRYPTION_KEY` | made in `/data/cobord` | Whiteboards: encrypts the Jira, Confluence and SparkyTC tokens saved on boards |
+| `ANTHROPIC_API_KEY` | none | Whiteboards: Claude-written retrospective summaries |
+| `MAX_UPLOAD_MB` | `500` | Whiteboards: upload size limit per file |
+| `TRACKR_COBORD` | on | `off` turns Whiteboards off |
+| `COBORD_URL`, `COBORD_SSO_SECRET` | none | Use a separate co-bord server instead of the built-in one (its `TRACKR_SSO_SECRET` must equal `COBORD_SSO_SECRET`) |
 | `TIMEZONE` | `America/Mexico_City` | Time zone of the Insights bug report |
 
-co-bord itself needs `DATABASE_URL`, `TRACKR_SSO_SECRET` (the same secret), and `PUBLIC_URL` set to Trackr's address, which it uses for links. See `cobord/README.md` for its other settings.
-
-To run Whiteboards without Docker, start co-bord's server (`cobord/server`, see its README). Build its client for Trackr with `cd cobord/client && npm ci && COBORD_BASE=/cobord/ npm run build`. Then set `COBORD_URL` and `COBORD_SSO_SECRET` for Trackr.
 
 Put it behind HTTPS (nginx, Caddy, or a cloud load balancer) before exposing it outside your network.
 
@@ -175,7 +187,8 @@ trackr/
 │   ├── src/routes/agile.js /rest/agile/1.0: boards, sprints, backlog, ranking, velocity
 │   ├── src/routes/v3.js    /rest/api/3 (Jira Cloud shape), with adf.js and jira3.js
 │   ├── src/insights/       ProDash's metrics, forecast, stuck and bug report, on an in-process Jira client
-│   ├── src/cobord.js       Whiteboards: sign-in tickets, /cobord client, proxy for /api and /collab
+│   ├── src/builtinCobord.js Whiteboards: starts co-bord in this process (embedded database in /data/cobord)
+│   ├── src/cobord.js       Whiteboards: sign-in tickets, /cobord client, proxy for /api and /collab, board import
 │   └── test/               node:test suite (Trackr, Jira v3 clients, ProDash)
 ├── client/                 React 18 + React Router + Vite, co-bord look (Google Sans Flex, lucide icons)
 │   └── src/
@@ -183,7 +196,7 @@ trackr/
 │       │                   Whiteboards, Insights, People, Filters
 │       ├── insights/       ProDash's dashboard UI
 │       └── components/     Layout (header + project sidebar), IssueDetail, CreateIssueModal, UI kit
-├── cobord/                 co-bord (server: Fastify + Postgres + Yjs; client built for /cobord/)
+├── cobord/                 co-bord (server: Fastify + Yjs on Postgres or embedded PGlite; client built for /cobord/)
 └── apps/
     ├── shared/connect.html "Connect to your team's Trackr" page used by every app
     ├── mobile/             Capacitor: android/ and ios/ projects

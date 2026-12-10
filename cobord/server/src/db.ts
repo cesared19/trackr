@@ -11,6 +11,17 @@ export function createDb(databaseUrl: string): Db {
 }
 
 /**
+ * A database from DATABASE_URL: a Postgres server (postgres://…), or Postgres inside this process with
+ * `pglite:<folder>` (kept in that folder) or `pglite:memory` (tests). Trackr runs co-bord with the embedded one.
+ */
+export async function openDb(databaseUrl: string): Promise<Db> {
+	if (!databaseUrl.startsWith('pglite:')) return createDb(databaseUrl)
+	const { createEmbeddedDb } = await import('./embeddedDb.js')
+	const where = databaseUrl.slice('pglite:'.length).replace(/^\/\//, '')
+	return createEmbeddedDb(where === 'memory' ? null : where)
+}
+
+/**
  * Schema migrations, applied in order. Never edit a migration that was released:
  * add a new one at the end.
  */
@@ -350,6 +361,20 @@ const migrations: { version: string; sql: string }[] = [
 		sql: `
 			ALTER TABLE users ADD COLUMN trackr_account_id TEXT;
 			CREATE UNIQUE INDEX users_trackr_account_key ON users (trackr_account_id) WHERE trackr_account_id IS NOT NULL;
+		`,
+	},
+	{
+		// boards copied from another co-bord server: what came from where, so copying again only adds what's new
+		version: 'trackr.2',
+		sql: `
+			CREATE TABLE imported_items (
+				source TEXT NOT NULL,
+				kind TEXT NOT NULL CHECK (kind IN ('project', 'board', 'asset')),
+				source_id TEXT NOT NULL,
+				target_id TEXT NOT NULL,
+				imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+				PRIMARY KEY (source, kind, source_id)
+			);
 		`,
 	},
 ]

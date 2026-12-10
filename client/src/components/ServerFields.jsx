@@ -2,7 +2,7 @@
 // `meta` is the server's description of each setting ({ value, isSet, locked, env, secret, default });
 // `values` holds what the person typed; `set(key, value)` changes it; `errors` maps keys to messages.
 import { Children, cloneElement, isValidElement, useId, useState } from 'react';
-import { CheckCircle2, CircleAlert, Lock, RefreshCw } from 'lucide-react';
+import { Check, CheckCircle2, CircleAlert, Lock, RefreshCw } from 'lucide-react';
 import { api } from '../api.js';
 
 export function newSecret() {
@@ -116,7 +116,7 @@ export function EmailSection({ meta, values, set, errors, setupCode, defaultTo }
   );
 }
 
-export function CobordSection({ meta, values, set, errors, setupCode }) {
+export function CobordSection({ meta, values, set, errors, setupCode, builtin }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const urlLocked = meta.cobordUrl?.locked;
@@ -128,6 +128,13 @@ export function CobordSection({ meta, values, set, errors, setupCode }) {
       setResult(r.ok ? { ok: true, message: 'Trackr reaches co-bord.' } : { ok: false, message: r.error });
     } catch (e) { setResult({ ok: false, message: e.message }); } finally { setBusy(false); }
   };
+  if (builtin) {
+    return (
+      <div className="sf-section">
+        <div className="sf-note"><Check size={15} /> Whiteboards are built in: co-bord runs inside this Trackr server, with its data kept next to Trackr's. Nothing to set up.</div>
+      </div>
+    );
+  }
   if (urlLocked && secretLocked) {
     return (
       <div className="sf-section">

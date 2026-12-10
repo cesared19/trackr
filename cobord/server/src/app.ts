@@ -33,7 +33,7 @@ import { templateRoutes } from './routes/templates.js'
 import { shareRoutes } from './routes/shares.js'
 import { trackrRoutes } from './routes/trackr.js'
 
-export async function buildApp(config: Config, db: Db, opts: { logger?: boolean; retroWriter?: RetroWriter } = {}) {
+export async function buildApp(config: Config, db: Db, opts: { logger?: boolean | { level: string }; retroWriter?: RetroWriter } = {}) {
 	const app = Fastify({ logger: opts.logger ?? false, disableRequestLogging: true, bodyLimit: 1024 * 1024 })
 	const storage = new FileStorage(config.dataDir)
 	await storage.init()

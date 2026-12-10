@@ -12,6 +12,7 @@ import { authenticate, requireAdmin, hashPassword, createSession, pickColor } fr
 import { serializeUser } from '../issues.js';
 import { describeSettings, getSetting, saveSettings, randomSecret, lockedByEnv } from '../settings.js';
 import { cobordUrl } from '../cobord.js';
+import { builtinCobord } from '../builtinCobord.js';
 
 export const setup = Router();
 
@@ -61,6 +62,7 @@ setup.get('/status', (req, res) => {
     siteName: getSetting('siteName'),
     // the address the browser used: a good default for the public address
     suggestedUrl: `${req.protocol}://${req.get('host')}`,
+    cobordBuiltin: !!builtinCobord(),
     ...(needsSetup ? { settings: describeSettings(), timeZones: Intl.supportedValuesOf?.('timeZone') ?? [] } : {}),
   });
 });
@@ -140,8 +142,8 @@ setup.post('/', (req, res) => {
 });
 
 // ---------------- System settings → Server (admins) ----------------
-setup.get('/settings', authenticate, requireAdmin, (_req, res) => res.json({ settings: describeSettings(), timeZones: Intl.supportedValuesOf?.('timeZone') ?? [] }));
+setup.get('/settings', authenticate, requireAdmin, (_req, res) => res.json({ settings: describeSettings(), cobordBuiltin: !!builtinCobord(), timeZones: Intl.supportedValuesOf?.('timeZone') ?? [] }));
 setup.put('/settings', authenticate, requireAdmin, (req, res) => {
   saveSettings(req.body ?? {});
-  res.json({ settings: describeSettings() });
+  res.json({ settings: describeSettings(), cobordBuiltin: !!builtinCobord() });
 });

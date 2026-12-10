@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, timeAgo } from '../components/ui.jsx';
 import JiraImport from './JiraImport.jsx';
+import CobordImport from './CobordImport.jsx';
 import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
 
 export default function Admin() {
@@ -16,12 +17,14 @@ export default function Admin() {
       <div className="tabs">
         <NavLink to="/admin/server" className={({ isActive }) => (isActive ? 'active' : '')}>Server</NavLink>
         <NavLink to="/admin/import" className={({ isActive }) => (isActive ? 'active' : '')}>Import from Jira</NavLink>
+        <NavLink to="/admin/import-boards" className={({ isActive }) => (isActive ? 'active' : '')}>Import from co-bord</NavLink>
         <NavLink to="/admin/webhooks" className={({ isActive }) => (isActive ? 'active' : '')}>Webhooks</NavLink>
         <NavLink to="/admin/email" className={({ isActive }) => (isActive ? 'active' : '')}>Email notifications</NavLink>
         <NavLink to="/admin/delivery" className={({ isActive }) => (isActive ? 'active' : '')}>Delivery log</NavLink>
       </div>
       {section === 'server' && <ServerSettings />}
       {section === 'import' && <JiraImport />}
+      {section === 'import-boards' && <CobordImport />}
       {section === 'webhooks' && <Webhooks />}
       {section === 'email' && <Email />}
       {section === 'delivery' && <DeliveryLog />}
@@ -60,7 +63,7 @@ function ServerSettings() {
       <section className="settings-card"><h2>Email</h2>
         <EmailSection meta={meta} values={values} set={set} errors={errors} defaultTo={user.emailAddress} /></section>
       <section className="settings-card"><h2>Whiteboards (co-bord)</h2>
-        <CobordSection meta={meta} values={values} set={set} errors={errors} /></section>
+        <CobordSection meta={meta} values={values} set={set} errors={errors} builtin={data.cobordBuiltin} /></section>
       <div className="settings-save">
         <button className="btn btn-primary" disabled={busy || !Object.keys(changes).length}>{busy ? 'Saving…' : 'Save changes'}</button>
         {!!Object.keys(changes).length && <button type="button" className="btn btn-subtle" onClick={() => { setValues(initialValues(meta)); setErrors({}); }}>Discard</button>}

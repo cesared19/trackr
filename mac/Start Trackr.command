@@ -38,19 +38,17 @@ fi
 # 2. Settings for this Mac (made once, kept in .env next to docker-compose.yml)
 HOST="$(scutil --get LocalHostName 2>/dev/null || hostname -s).local"
 if [ ! -f .env ]; then
-  notify "Creating this server's secrets…"
-  rand() { openssl rand -hex "$1"; }
+  notify "Creating this server's settings…"
   CODE="$(openssl rand -hex 5 | tr 'a-f' 'A-F' | sed 's/\(.....\)\(.....\)/\1-\2/')"
   umask 077
   cat > .env <<ENV
-# Made by "Start Trackr.command" on $(date). Keep this file private: it holds this server's secrets.
-SSO_SECRET=$(rand 32)
-DB_PASSWORD=$(rand 16)
-ENCRYPTION_KEY=$(rand 32)
+# Made by "Start Trackr.command" on $(date). Keep this file private.
 TRACKR_PORT=$PORT
 # The address teammates on your network use (this Mac's name)
 APP_URL=http://$HOST:$PORT
 TRACKR_SETUP_CODE=$CODE
+# Encrypts the Jira, Confluence and SparkyTC tokens saved on whiteboards
+ENCRYPTION_KEY=$(openssl rand -hex 32)
 COOKIE_SECURE=false
 ENV
 fi
@@ -61,6 +59,19 @@ PORT="${TRACKR_PORT:-8080}"
 notify "Starting Trackr. The first time takes a few minutes…"
 if ! docker compose up -d --build; then
   fail "Trackr didn't start. The Terminal window shows what went wrong."
+fi
+
+# Set up before Whiteboards were built in? Its old co-bord server runs until its boards are copied in
+# (System settings → Import from co-bord), then it's stopped. The old data stays until you delete it.
+PROJECT="$(basename "$ROOT" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
+if [ -n "${SSO_SECRET:-}" ] && docker volume inspect "${PROJECT}_db-data" >/dev/null 2>&1; then
+  sleep 3
+  if docker compose exec -T trackr test -f /data/cobord/previous-imported 2>/dev/null; then
+    docker compose --profile previous-whiteboards stop cobord db >/dev/null 2>&1
+  else
+    notify "Starting your previous whiteboards so they can be copied in…"
+    docker compose --profile previous-whiteboards up -d cobord db && PREVIOUS=1
+  fi
 fi
 
 # 4. Wait until it answers, then open it
@@ -85,3 +96,8 @@ cat <<MSG
   It starts again by itself whenever Docker Desktop starts. To stop it, double-click "Stop Trackr".
   You can close this window.
 MSG
+if [ -n "${PREVIOUS:-}" ]; then
+  echo "  Your boards from the previous version are waiting to be copied in:"
+  echo "  open System settings → Import from co-bord and click \"Copy them now\"."
+  echo
+fi

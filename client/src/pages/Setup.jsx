@@ -65,7 +65,10 @@ export default function Setup() {
     }).catch((e) => setMessage(e.message));
   }, [nav]);
 
-  const steps = useMemo(() => STEPS.filter((s) => s.id !== 'code' || status?.codeRequired), [status]);
+  // the setup code only when asked for; no Whiteboards step when co-bord is built in (nothing to set up)
+  const steps = useMemo(() => STEPS.filter((s) => (s.id !== 'code' || status?.codeRequired) && (s.id !== 'cobord' || !status?.cobordBuiltin)), [status]);
+  const shown = (i) => steps.includes(STEPS[i]);
+  const move = (from, dir) => { let i = from + dir; while (i > 0 && i < STEPS.length - 1 && !shown(i)) i += dir; return i; };
   const current = STEPS[step];
   const meta = status?.settings ?? {};
   const set = (k, v) => { setValues((x) => ({ ...x, [k]: v })); setErrors((e) => ({ ...e, [k]: undefined })); };
@@ -93,15 +96,15 @@ export default function Setup() {
       if (!/^[A-Z][A-Z0-9]{1,9}$/.test(project.key)) e.projectKey = '2–10 letters or digits, starting with a letter.';
     }
     if (Object.keys(e).length) { setErrors(e); return; }
-    setStep(step + 1);
+    setStep(move(step, 1));
   };
-  const back = () => setStep(Math.max(status?.codeRequired ? 0 : 1, step - 1));
+  const back = () => setStep(Math.max(status?.codeRequired ? 0 : 1, move(step, -1)));
   const skip = () => {
     if (current.id === 'email') { set('smtpUrl', ''); set('mailFrom', ''); }
     if (current.id === 'cobord') { if (!meta.cobordUrl?.locked) set('cobordUrl', ''); if (!meta.cobordSsoSecret?.locked) set('cobordSsoSecret', ''); }
     if (current.id === 'project') setProject({ ...project, enabled: false });
     setErrors({});
-    setStep(step + 1);
+    setStep(move(step, 1));
   };
 
   const finish = async () => {
@@ -236,7 +239,7 @@ export default function Setup() {
                 <Row label="Time zone" onEdit={() => go('server')}>{meta.timezone?.locked ? meta.timezone.value : values.timezone}</Row>
                 <Row label="Sign-up" onEdit={() => go('server')}>{(meta.allowSignup?.locked ? meta.allowSignup.value : values.allowSignup) ? 'Anyone can create an account' : 'Admins add people'}</Row>
                 <Row label="Email" onEdit={() => go('email')}>{meta.smtpUrl?.locked || values.smtpUrl ? 'Mail server set' : 'Not set (emails go to the log)'}</Row>
-                <Row label="Whiteboards" onEdit={() => go('cobord')}>{meta.cobordUrl?.locked ? `Connected by the environment (${meta.cobordUrl.value})` : values.cobordUrl ? values.cobordUrl : 'Off'}</Row>
+                <Row label="Whiteboards" onEdit={status.cobordBuiltin ? undefined : () => go('cobord')}>{status.cobordBuiltin ? 'Built in' : meta.cobordUrl?.locked ? `Connected by the environment (${meta.cobordUrl.value})` : values.cobordUrl ? values.cobordUrl : 'Off'}</Row>
                 <Row label="Project" onEdit={() => go('project')}>{project.enabled ? `${project.name} (${project.key}) · ${project.type === 'kanban' ? 'Kanban' : 'Scrum'}` : 'None yet'}</Row>
               </dl>
             </>
@@ -261,7 +264,7 @@ function Row({ label, onEdit, children }) {
     <div className="setup-review-row">
       <dt>{label}</dt>
       <dd>{children}</dd>
-      <button type="button" className="link-btn" onClick={onEdit}>Edit</button>
+      {onEdit ? <button type="button" className="link-btn" onClick={onEdit}>Edit</button> : <span />}
     </div>
   );
 }

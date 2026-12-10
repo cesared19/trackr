@@ -1,6 +1,6 @@
-# Trackr with Whiteboards (co-bord) and Insights (built in).
-#   cp .env.example .env   # then fill in the secrets
+# Trackr, with Whiteboards (co-bord) and Insights built in: one container, one volume.
 #   docker compose up -d --build
+# On a Mac, double-click mac/Start Trackr instead.
 services:
   trackr:
     build: .
@@ -11,50 +11,54 @@ services:
       # you open Trackr (and later in System settings → Server). Setting them here locks them in the UI.
       APP_URL: ${APP_URL:-}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-}
-      # Optional: a fixed setup code instead of the one printed in the log
-      TRACKR_SETUP_CODE: ${TRACKR_SETUP_CODE:-}
-      # Whiteboards: Trackr signs people into co-bord with this shared secret and proxies /api and /collab to it
-      COBORD_URL: http://cobord:8080
-      COBORD_SSO_SECRET: ${SSO_SECRET:?Set SSO_SECRET in .env}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       TIMEZONE: ${TIMEZONE:-}
-    depends_on:
-      cobord:
-        condition: service_started
-    restart: unless-stopped
-
-  cobord:
-    build: ./cobord
-    environment:
-      DATABASE_URL: postgres://cobord:${DB_PASSWORD}@db:5432/cobord
-      TRACKR_SSO_SECRET: ${SSO_SECRET}
-      # links in co-bord notifications point at Trackr (it redirects /boards/* to Whiteboards)
-      PUBLIC_URL: ${APP_URL:-http://localhost:8080}
+      # Optional: a fixed setup code instead of the one printed in the log
+      TRACKR_SETUP_CODE: ${TRACKR_SETUP_CODE:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Whiteboards: encrypts the Jira/Confluence/SparkyTC tokens saved on boards (made in /data when empty)
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
+      # Boards from before Whiteboards were built in (the "previous-whiteboards" services below)
+      PREVIOUS_COBORD_URL: http://cobord:8080
+      PREVIOUS_COBORD_SSO_SECRET: ${SSO_SECRET:-}
+    stop_grace_period: 30s # boards being edited are saved before it stops
+    restart: unless-stopped
+
+  # ---- Only for servers set up before Whiteboards were built in ----
+  # co-bord used to run here as its own server with Postgres. Start them with
+  #   docker compose --profile previous-whiteboards up -d
+  # then copy their boards in System settings → Import from co-bord (mac/Start Trackr does both for you).
+  cobord:
+    profiles: [previous-whiteboards]
+    build: ./cobord
+    environment:
+      DATABASE_URL: postgres://cobord:${DB_PASSWORD:-}@db:5432/cobord
+      TRACKR_SSO_SECRET: ${SSO_SECRET:-}
+      PUBLIC_URL: ${APP_URL:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
     volumes: ['cobord-data:/data']
     depends_on:
       db:
         condition: service_healthy
     stop_grace_period: 30s
-    restart: unless-stopped
 
   db:
+    profiles: [previous-whiteboards]
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: cobord
       POSTGRES_USER: cobord
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
     volumes: ['db-data:/var/lib/postgresql/data']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U cobord -d cobord']
       interval: 5s
       timeout: 3s
       retries: 10
-    restart: unless-stopped
 
 volumes:
   trackr-data:

@@ -7,7 +7,7 @@ import type { RetroWriter } from '../src/ai.js'
 import { buildApp } from '../src/app.js'
 import type { Config } from '../src/config.js'
 import type { Ctx } from '../src/context.js'
-import { createDb, type Db, migrate } from '../src/db.js'
+import { type Db, migrate, openDb } from '../src/db.js'
 
 export interface TestEnv {
 	app: FastifyInstance
@@ -21,8 +21,9 @@ let container: StartedPostgreSqlContainer | null = null
 
 export async function startEnv(opts: { retroWriter?: RetroWriter; config?: Partial<Config> } = {}): Promise<TestEnv> {
 	// TEST_DATABASE_URL uses a Postgres that's already running instead of a Testcontainers one
-	const uri = process.env.TEST_DATABASE_URL ?? (container ??= await new PostgreSqlContainer('postgres:16-alpine').start()).getConnectionUri()
-	const db = createDb(uri)
+	const uri =
+		process.env.TEST_DATABASE_URL ?? (container ??= await new PostgreSqlContainer('postgres:16-alpine').start()).getConnectionUri()
+	const db = await openDb(uri)
 	await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
 	await migrate(db)
 	const { app, ctx } = await buildApp(

@@ -45,6 +45,8 @@ export const api = {
   jiraImportPreview: (csv) => request('POST', '/rest/import/1.0/jira/preview', { csv }),
   jiraImport: (b) => request('POST', '/rest/import/1.0/jira', b),
   // co-bord (whiteboards)
+  cobordImportStatus: () => request('GET', '/rest/cobord/1.0/import'),
+  cobordImport: (b) => request('POST', '/rest/cobord/1.0/import', b),
   cobordConfig: () => request('GET', '/rest/cobord/1.0/config'),
   cobordSession: (next) => request('POST', '/rest/cobord/1.0/session', { next }),
   // web links other tools add (Jira's remote links, v3 API)

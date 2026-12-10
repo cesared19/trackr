@@ -44,9 +44,9 @@ export default function Login() {
         </div>
         <h1>{mode === 'login' ? 'Log in to continue' : cfg.hasUsers ? 'Sign up to continue' : 'Create the first admin account'}</h1>
         <ErrorBanner error={error} />
-        {mode === 'register' && <input placeholder="Full name" value={f.displayName} onChange={set('displayName')} required autoFocus />}
-        <input type="email" placeholder="Enter your email" value={f.email} onChange={set('email')} required autoFocus={mode === 'login'} autoComplete="username" />
-        <input type="password" placeholder={mode === 'login' ? 'Enter password' : 'Password (min. 8 characters)'} value={f.password} onChange={set('password')} required
+        {mode === 'register' && <input aria-label="Full name" placeholder="Full name" value={f.displayName} onChange={set('displayName')} required autoFocus />}
+        <input type="email" aria-label="Email" placeholder="Enter your email" value={f.email} onChange={set('email')} required autoFocus={mode === 'login'} autoComplete="username" />
+        <input type="password" aria-label="Password" placeholder={mode === 'login' ? 'Enter password' : 'Password (min. 8 characters)'} value={f.password} onChange={set('password')} required
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
         <button className="btn btn-primary btn-block" disabled={busy}>{mode === 'login' ? 'Log in' : 'Sign up'}</button>
         {cfg.signupAllowed && cfg.hasUsers && (
