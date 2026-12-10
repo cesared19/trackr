@@ -121,7 +121,6 @@ export default function Layout() {
           </Dropdown>
           <NavLink to="/dashboards">Dashboards</NavLink>
           <NavLink to="/whiteboards">Whiteboards</NavLink>
-          <NavLink to="/insights" end>Insights</NavLink>
           <NavLink to="/people">People</NavLink>
           <button className="btn btn-primary" onClick={create}>Create</button>
         </nav>
@@ -160,7 +159,6 @@ export default function Layout() {
             <NavLink to="/issues"><Search size={17} /> Issues & filters</NavLink>
             <NavLink to="/dashboards"><LayoutDashboard size={17} /> Dashboards</NavLink>
             <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>
-            <NavLink to="/insights" end><Gauge size={17} /> Insights</NavLink>
             <NavLink to="/people"><Users size={17} /> People</NavLink>
             {isAdmin && <NavLink to="/admin/server"><Settings size={17} /> Settings</NavLink>}
             <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>

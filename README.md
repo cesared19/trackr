@@ -26,7 +26,7 @@ co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written
 | Reports | Sprint report, velocity (committed vs completed), sprint progress, team workload |
 | Integrations | Outgoing webhooks (signed with HMAC-SHA256, event and JQL filters, retries with backoff, delivery log) and personal API tokens for scripts |
 | Whiteboards (co-bord) | co-bord's real-time boards inside Trackr at `/whiteboards`, running in Trackr's own server (nothing extra to install or run): one sign-in, same theme, boards copied over from another co-bord server in one step, and co-bord's Jira features (Kanban block, cards that create issues, dailies) pointed at this Trackr with one click (**Use this Trackr**) |
-| Insights (ProDash) | ProDash's dashboard at `/insights` and in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
+| Insights (ProDash) | ProDash's dashboard in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
 | Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates |

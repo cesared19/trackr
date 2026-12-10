@@ -92,7 +92,7 @@ export default function App() {
             <Route path="/projects/:projectKey/reports" element={<Reports />} />
             <Route path="/projects/:projectKey/reports/sprint" element={<SprintReport />} />
             <Route path="/whiteboards/*" element={<Whiteboards />} />
-            <Route path="/insights" element={<Insights />} />
+            <Route path="/insights" element={<Navigate to="/projects" replace />} />
             <Route path="/projects/:projectKey/insights" element={<Insights />} />
             <Route path="/dashboards" element={<Dashboards />} />
             <Route path="/dashboards/:dashboardId" element={<Dashboards />} />
