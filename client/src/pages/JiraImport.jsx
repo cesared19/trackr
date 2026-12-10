@@ -19,6 +19,7 @@ export default function JiraImport() {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
+  const [updateExisting, setUpdateExisting] = useState(true);
 
   useEffect(() => { api.users('').then(setUsers).catch(() => {}); }, []);
 
@@ -39,9 +40,10 @@ export default function JiraImport() {
   const run = async () => {
     setError(null); setBusy('Importing…');
     try {
-      const r = await api.jiraImport({ csv: file.csv, people, projects });
+      const conflicts = preview.projects.some((p) => p.conflicts);
+      const r = await api.jiraImport({ csv: file.csv, people, projects, updateExisting: conflicts && updateExisting });
       setResult(r);
-      toast(`Imported ${plural(r.issues, 'issue')}.`, 'success');
+      toast(r.updated && !r.issues ? `Filled in fields on ${plural(r.updated, 'issue')}.` : `Imported ${plural(r.issues, 'issue')}.`, 'success');
     } catch (err) { setError(err); } finally { setBusy(null); }
   };
   const reset = () => { setFile(null); setPreview(null); setResult(null); setError(null); };
@@ -62,6 +64,18 @@ export default function JiraImport() {
               {' · '}{plural(preview.comments, 'comment')}{' · '}{plural(preview.sprints, 'sprint')}
               {preview.attachments > 0 && <> · {plural(preview.attachments, 'attachment')}</>}
             </p>
+            {preview.fields && Object.values(preview.fields).some(Boolean) && (
+              <p className="muted small">Also: {[
+                preview.fields.components && plural(preview.fields.components, 'component'),
+                preview.fields.versions && plural(preview.fields.versions, 'version'),
+                preview.fields.links && plural(preview.fields.links, 'issue link'),
+                preview.fields.severity && `severity on ${plural(preview.fields.severity, 'issue')}`,
+                preview.fields.environment && `environment on ${plural(preview.fields.environment, 'issue')}`,
+                preview.fields.estimates && `time tracking on ${plural(preview.fields.estimates, 'issue')}`,
+                preview.fields.worklogs && plural(preview.fields.worklogs, 'work log entry', 'work log entries'),
+                preview.fields.flagged && `${preview.fields.flagged} flagged`,
+              ].filter(Boolean).join(' · ')}. Components and versions that don't exist yet are added to the project.</p>
+            )}
             {preview.problemCount > 0 && (
               <details className="import-problems">
                 <summary><TriangleAlert size={15} /> {plural(preview.problemCount, 'row')} can't be imported</summary>
@@ -73,12 +87,19 @@ export default function JiraImport() {
           <section className="settings-card">
             <h2>Projects</h2>
             <p className="muted small">Issues keep their Jira keys. New issues continue numbering after the highest imported one.</p>
+            {preview.projects.some((p) => p.conflicts) && (
+              <label className="sf-toggle">
+                <input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />
+                <span><strong>Fill in fields on issues already in Trackr</strong>
+                  <span className="muted small">For issues imported before: adds components, versions, severity, environment, start date, estimates, flags and links from this file. Fields already set in Trackr are left as they are; nothing else changes.</span></span>
+              </label>
+            )}
             <div className="table-wrap"><table className="table">
               <thead><tr><th>Key</th><th>Name in Trackr</th><th>Board</th><th className="num">Issues</th></tr></thead>
               <tbody>{preview.projects.map((p) => (
                 <tr key={p.key}>
                   <td><strong>{p.key}</strong> {!p.exists && <span className="lozenge lozenge-inprogress">New</span>}
-                    {p.exists && <div className="muted small">Adds to the existing project{p.conflicts ? <span className="text-danger"> · {plural(p.conflicts, 'key')} already there, skipped</span> : ''}</div>}</td>
+                    {p.exists && <div className="muted small">Adds to the existing project{p.conflicts ? <span className={updateExisting ? '' : 'text-danger'}> · {plural(p.conflicts, 'key')} already there{updateExisting ? ', fields filled in' : ', skipped'}</span> : ''}</div>}</td>
                   <td>{p.exists ? p.name : <input aria-label={`Name for ${p.key}`} value={projects[p.key].name} onChange={(e) => setProjects({ ...projects, [p.key]: { ...projects[p.key], name: e.target.value } })} />}</td>
                   <td>{p.exists ? (p.type === 'kanban' ? 'Kanban' : 'Scrum') : (
                     <select aria-label={`Board for ${p.key}`} value={projects[p.key].type} onChange={(e) => setProjects({ ...projects, [p.key]: { ...projects[p.key], type: e.target.value } })}>
@@ -193,9 +214,12 @@ function Done({ result, preview, onAgain }) {
     <div className="import">
       <section className="settings-card import-done">
         <CheckCircle2 size={36} className="text-success" />
-        <h2>Imported {plural(result.issues, 'issue')}</h2>
+        <h2>{result.issues || !result.updated ? `Imported ${plural(result.issues, 'issue')}` : `Updated ${plural(result.updated, 'issue')}`}</h2>
         <p className="muted">
           {plural(result.comments, 'comment')} · {plural(result.sprints, 'new sprint')}
+          {result.updated > 0 && <> · fields filled in on {plural(result.updated, 'existing issue')}</>}
+          {result.issueLinks > 0 && <> · {plural(result.issueLinks, 'issue link')}</>}
+          {result.worklogs > 0 && <> · {plural(result.worklogs, 'work log entry', 'work log entries')}</>}
           {result.projectsCreated.length > 0 && <> · new projects {result.projectsCreated.join(', ')}</>}
           {result.statusesCreated.length > 0 && <> · new statuses {result.statusesCreated.join(', ')}</>}
         </p>

@@ -11,7 +11,8 @@ co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written
 | Projects with keys | `WEB`, `OPS`… issues are numbered `WEB-1`, `WEB-2`… |
 | Issue types | Epic → Story / Task / Bug → Sub-task (same hierarchy rules) |
 | Workflow | To Do → In Progress → In Review → Done (status categories To Do / In Progress / Done; resolution set automatically) |
-| Fields | Summary, description, assignee, reporter, priority (Highest…Lowest), labels, story points, sprint, parent/epic, due date, watchers |
+| Fields | Summary, description, assignee, reporter, priority (Highest…Lowest), severity, labels, components, fix and affects versions, environment, story points, sprint, parent/epic, start and due dates, time tracking (estimates and work log), resolution, flag, issue links (blocks, relates, duplicates, clones), watchers, plus each project's own custom fields (text, paragraph, number, date, select, multi-select, user, URL) |
+| Field settings | **Project settings → Fields**: turn each field on or off, choose which issue types show it, make it required, edit the severity options. **Components** and **Versions** tabs (release, archive, issue counts) |
 | Scrum board | **Backlog** (drag issues between sprints, rank, inline create, epic panel) and **Active sprint** board (drag across columns, quick filters, avatar filters, swimlanes by assignee/epic) |
 | Sprints | Create, start (duration/goal), complete (open issues move to backlog or next sprint) |
 | Kanban board | Continuous-flow board for non-sprint projects |
@@ -19,7 +20,7 @@ co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written
 | JQL | Advanced search with `AND/OR/NOT`, `=, !=, ~, IN, IS EMPTY, >, <`, `ORDER BY`, `currentUser()`, `openSprints()`, `startOfWeek()`, relative dates (`-7d`)… plus a Basic mode |
 | Filters | Saved filters (private or shared), CSV export |
 | Your work | Assigned to me / Worked on / Watching |
-| Attachments | Drag-and-drop files onto any issue, image thumbnails and preview, download, delete (25 MB default limit) |
+| Attachments | **Attach** under the issue title, drag-and-drop or paste onto any issue, on Create issue and on comments, image thumbnails and preview, download, delete (25 MB default limit) |
 | Email notifications | Assignee, reporter and watchers are emailed on create, edit, transition, assign, comment and attachment. @mention by email (`@sam@example.com`) notifies and adds a watcher. Users can opt out. |
 | Sprint report | Same sections as Jira: burndown with guideline (story points or issue count), completed, not completed, completed outside the sprint, removed, `*` for issues added after start, estimate changes shown as `3 → 5`, full event log |
 | Dashboards | Multiple dashboards per user, 5 layouts, share or copy. Gadgets: Filter results, Assigned to me, Watched issues, Activity stream, Pie chart, Issue statistics, Two-dimensional filter statistics, Created vs. resolved, Recently created, Average age, Resolution time, Sprint burndown, Sprint health, Days remaining, Text |
@@ -29,7 +30,7 @@ co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written
 | Insights (ProDash) | ProDash's dashboard in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
-| Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates |
+| Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates, and components, versions, severity, environment, flag, estimates, work log and issue links. Re-import with **Fill in fields on issues already in Trackr** to add these to issues imported earlier |
 | REST API | `/rest/api/2/...` and `/rest/agile/1.0/...` with Jira-shaped JSON (`{ key, fields: {...} }`) and `{ errorMessages: [] }` errors |
 
 ## Run it on a Mac (Mac mini) with no terminal
@@ -312,4 +313,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), custom fields, per-project permission schemes, issue links (blocks/relates), and inbound email (creating issues by email). The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), per-project permission schemes, field configurations per screen (Trackr has one per project), and inbound email (creating issues by email). The schema and service layer are set up so each of these can be added without restructuring.

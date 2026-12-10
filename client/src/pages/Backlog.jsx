@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Flag } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
@@ -136,6 +137,7 @@ export default function Backlog() {
                           onClick={() => select(i.key)}>
                           <IssueTypeIcon type={i.fields.issuetype.name} />
                           <span className={`issue-key ${catKey(i.fields.status) === 'done' ? 'done' : ''}`}>{i.key}</span>
+                          {i.fields.flagged && <Flag size={14} className="card-flag" aria-label="Flagged" />}
                           <span className="grow summary">{i.fields.summary}</span>
                           <EpicLozenge epic={i.fields.parent} />
                           <StatusLozenge status={i.fields.status} />

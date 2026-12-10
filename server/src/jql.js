@@ -13,7 +13,8 @@
  * Functions: currentUser() now() startOfDay() endOfDay() startOfWeek() endOfWeek()
  *            startOfMonth() endOfMonth() openSprints() futureSprints() closedSprints()
  */
-import { HttpError } from './db.js';
+import { HttpError, db } from './db.js';
+import { parseDuration, DEFAULT_SEVERITIES, CUSTOM_BASE } from './fields.js';
 
 export class JqlError extends HttpError {
   constructor(msg) { super(400, `Error in the JQL query: ${msg}`); }
@@ -155,9 +156,23 @@ const FIELD_ALIASES = {
   watcher: 'watcher', rank: 'rank',
   // Jira Cloud custom field ids that Trackr maps to built-in fields (see jira3.js)
   customfield_10016: 'storypoints', 'cf[10016]': 'storypoints', customfield_10020: 'sprint', 'cf[10020]': 'sprint',
-  // Trackr has no components or versions: those fields are always empty
-  component: 'component', components: 'component', fixversion: 'component', fixversions: 'component', affectedversion: 'component',
+  component: 'component', components: 'component', fixversion: 'fixversion', fixversions: 'fixversion',
+  affectedversion: 'affectedversion', affectsversion: 'affectedversion', 'affects version': 'affectedversion', 'fix version': 'fixversion',
+  severity: 'severity', customfield_10200: 'severity', 'cf[10200]': 'severity',
+  environment: 'environment', startdate: 'startdate', 'start date': 'startdate',
+  flagged: 'flagged', customfield_10021: 'flagged', 'cf[10021]': 'flagged',
+  originalestimate: 'originalestimate', timeoriginalestimate: 'originalestimate', 'original estimate': 'originalestimate',
+  remainingestimate: 'remainingestimate', timeestimate: 'remainingestimate', 'remaining estimate': 'remainingestimate',
+  timespent: 'timespent', 'time spent': 'timespent', issue: 'key',
+  issuelinktype: 'issuelinktype', 'issue link type': 'issuelinktype',
 };
+
+/** A project's own field: "customfield_20003", "cf[20003]" or its name (any project with a field of that name). */
+function customFieldsFor(name) {
+  const m = /^(?:customfield_|cf\[)(\d+)\]?$/i.exec(name);
+  if (m) return db.prepare('SELECT * FROM custom_fields WHERE id = ?').all(Number(m[1]) - CUSTOM_BASE);
+  return db.prepare('SELECT * FROM custom_fields WHERE name = ? COLLATE NOCASE').all(name);
+}
 
 function dateValue(v, fn) {
   const d = new Date();
@@ -203,7 +218,11 @@ export function compileJql(src, { currentUserId } = {}) {
 
   function compileClause({ field, op, val }) {
     const f = FIELD_ALIASES[field.toLowerCase()];
-    if (!f) throw new JqlError(`field '${field}' does not exist`);
+    if (!f) {
+      const defs = customFieldsFor(field);
+      if (!defs.length) throw new JqlError(`field '${field}' does not exist`);
+      return `(${defs.map((d) => customClause(d, op, val)).join(' OR ')})`;
+    }
     const neg = op === '!=' || op === 'NOT IN' || op === 'IS NOT' || op === '!~';
 
     // IS EMPTY / IS NOT EMPTY
@@ -215,7 +234,13 @@ export function compileJql(src, { currentUserId } = {}) {
         description: "NULLIF(i.description, '')",
       }[f];
       if (f === 'labels') return `${neg ? '' : 'NOT '}EXISTS (SELECT 1 FROM json_each(i.labels))`;
-      if (f === 'component') return neg ? '0' : '1';
+      if (f === 'component') return `${neg ? '' : 'NOT '}EXISTS (SELECT 1 FROM issue_components x WHERE x.issue_id = i.id)`;
+      if (f === 'fixversion' || f === 'affectedversion') return `${neg ? '' : 'NOT '}EXISTS (SELECT 1 FROM issue_versions x WHERE x.issue_id = i.id AND x.kind = '${f === 'fixversion' ? 'fix' : 'affects'}')`;
+      if (f === 'issuelinktype') return `${neg ? '' : 'NOT '}EXISTS (SELECT 1 FROM issue_links x WHERE x.source_id = i.id OR x.target_id = i.id)`;
+      if (f === 'flagged') return `i.flagged = ${neg ? 1 : 0}`;
+      if (f === 'environment') return neg ? "i.environment != ''" : "i.environment = ''";
+      const extra = { severity: 'i.severity', startdate: 'i.start_date', originalestimate: 'i.original_estimate', remainingestimate: 'i.remaining_estimate', timespent: 'i.time_spent' }[f];
+      if (extra) return `${extra} IS ${neg ? 'NOT ' : ''}NULL`;
       if (!col) throw new JqlError(`field '${field}' cannot be EMPTY`);
       return `${col} IS ${neg ? 'NOT ' : ''}NULL`;
     }
@@ -227,6 +252,7 @@ export function compileJql(src, { currentUserId } = {}) {
       let expr;
       if (f === 'summary') expr = like('i.summary');
       else if (f === 'description') expr = like('i.description');
+      else if (f === 'environment') expr = like('i.environment');
       else if (f === 'text') expr = `(${like('i.summary')} OR ${like('i.description')} OR ${like('i.key')} OR EXISTS (SELECT 1 FROM comments c WHERE c.issue_id = i.id AND ${like('c.body')}))`;
       else throw new JqlError(`'~' is not supported for field '${field}'`);
       return neg ? `NOT ${expr}` : expr;
@@ -251,6 +277,28 @@ export function compileJql(src, { currentUserId } = {}) {
       case 'project':
         return eqIn('i.project_id', (it) => `(SELECT id FROM projects WHERE key = upper(${P(lit(it))}) OR lower(name) = lower(${P(lit(it))}) OR CAST(id AS TEXT) = ${P(lit(it))})`);
       case 'key': {
+        if (items.some((it) => it.kind === 'fn')) {
+          // issue in linkedIssues(KEY) / linkedIssues(KEY, "blocks")
+          const conds = items.map((it) => {
+            if (it.kind !== 'fn' || it.name !== 'linkedissues') throw new JqlError(`function ${it.name}() is not valid for issue`);
+            const [ref, kind] = it.args.map((a) => a.v);
+            if (!ref) throw new JqlError('linkedIssues() needs an issue key');
+            const other = `(SELECT id FROM issues WHERE key = ${P(ref)})`;
+            let types = '';
+            if (kind) {
+              const k = String(kind).toLowerCase();
+              const t = [['Blocks', 'blocks', 'is blocked by'], ['Cloners', 'clones', 'is cloned by'], ['Duplicate', 'duplicates', 'is duplicated by'], ['Relates', 'relates to', 'relates to']].find((x) => x.slice(1).includes(k) || x[0].toLowerCase() === k);
+              if (!t) throw new JqlError(`unknown link type '${kind}'`);
+              // "linkedIssues(A, blocks)": issues that A blocks
+              if (k === t[1] && k !== t[2]) return `EXISTS (SELECT 1 FROM issue_links x WHERE x.type = '${t[0]}' AND x.source_id = ${other} AND x.target_id = i.id)`;
+              if (k === t[2] && k !== t[1]) return `EXISTS (SELECT 1 FROM issue_links x WHERE x.type = '${t[0]}' AND x.target_id = ${other} AND x.source_id = i.id)`;
+              types = ` AND x.type = '${t[0]}'`;
+            }
+            return `EXISTS (SELECT 1 FROM issue_links x WHERE ((x.source_id = ${other} AND x.target_id = i.id) OR (x.target_id = ${other} AND x.source_id = i.id))${types})`;
+          });
+          const inner = `(${conds.join(' OR ')})`;
+          return neg ? `NOT ${inner}` : inner;
+        }
         if (range) {
           const m = /^([A-Za-z][A-Za-z0-9]*)-(\d+)$/.exec(lit(items[0]));
           if (!m) throw new JqlError(`invalid issue key '${lit(items[0])}'`);
@@ -320,14 +368,55 @@ export function compileJql(src, { currentUserId } = {}) {
       }
       case 'rank':
         throw new JqlError('rank can only be used in ORDER BY');
-      case 'component':
-        return neg ? '1' : '0';
-      case 'created': case 'updated': case 'resolved': case 'due': {
-        const col = { created: 'i.created_at', updated: 'i.updated_at', resolved: 'i.resolved_at', due: 'i.due_date' }[f];
+      case 'component': {
+        const inner = `EXISTS (SELECT 1 FROM issue_components x JOIN components c ON c.id = x.component_id WHERE x.issue_id = i.id AND (${items.map((it) => `lower(c.name) = lower(${P(lit(it))}) OR CAST(c.id AS TEXT) = ${P(lit(it))}`).join(' OR ')}))`;
+        return neg ? `NOT ${inner}` : inner;
+      }
+      case 'fixversion': case 'affectedversion': {
+        const kind = f === 'fixversion' ? 'fix' : 'affects';
+        const conds = items.map((it) => {
+          if (it.kind === 'fn') {
+            const rel = { releasedversions: 1, unreleasedversions: 0 }[it.name];
+            if (rel === undefined) throw new JqlError(`function ${it.name}() is not valid for '${field}'`);
+            return `v.released = ${rel}`;
+          }
+          return `lower(v.name) = lower(${P(it.v)}) OR CAST(v.id AS TEXT) = ${P(it.v)}`;
+        });
+        const inner = `EXISTS (SELECT 1 FROM issue_versions x JOIN versions v ON v.id = x.version_id WHERE x.issue_id = i.id AND x.kind = '${kind}' AND (${conds.join(' OR ')}))`;
+        return neg ? `NOT ${inner}` : inner;
+      }
+      case 'severity':
+        return eqIn('lower(i.severity)', (it) => `lower(${P(lit(it))})`);
+      case 'environment':
+        return eqIn('lower(i.environment)', (it) => `lower(${P(lit(it))})`);
+      case 'flagged': {
+        const on = items.some((it) => /^(impediment|true|yes|1)$/i.test(lit(it)));
+        return `i.flagged = ${on !== neg ? 1 : 0}`;
+      }
+      case 'issuelinktype': {
+        const names = items.map((it) => lit(it).toLowerCase());
+        const conds = [];
+        for (const t of [['Blocks', 'blocks', 'is blocked by'], ['Cloners', 'clones', 'is cloned by'], ['Duplicate', 'duplicates', 'is duplicated by'], ['Relates', 'relates to', 'relates to']]) {
+          if (names.includes(t[0].toLowerCase())) conds.push(`(x.type = '${t[0]}')`);
+          if (names.includes(t[1])) conds.push(`(x.type = '${t[0]}' AND x.source_id = i.id)`);
+          if (names.includes(t[2])) conds.push(`(x.type = '${t[0]}' AND x.target_id = i.id)`);
+        }
+        if (!conds.length) throw new JqlError(`unknown issue link type '${names.join(', ')}'`);
+        const inner = `EXISTS (SELECT 1 FROM issue_links x WHERE (x.source_id = i.id OR x.target_id = i.id) AND (${conds.join(' OR ')}))`;
+        return neg ? `NOT ${inner}` : inner;
+      }
+      case 'originalestimate': case 'remainingestimate': case 'timespent': {
+        const col = { originalestimate: 'i.original_estimate', remainingestimate: 'i.remaining_estimate', timespent: 'i.time_spent' }[f];
+        if (multi) return eqIn(col, (it) => P(parseDuration(lit(it))));
+        const sec = parseDuration(lit(items[0]));
+        return op === '!=' ? `(${col} IS NULL OR ${col} != ${P(sec)})` : `${col} ${op} ${P(sec)}`;
+      }
+      case 'created': case 'updated': case 'resolved': case 'due': case 'startdate': {
+        const col = { created: 'i.created_at', updated: 'i.updated_at', resolved: 'i.resolved_at', due: 'i.due_date', startdate: 'i.start_date' }[f];
         if (multi) throw new JqlError(`IN is not supported for date field '${field}'`);
         const it = items[0];
         const raw = it.kind === 'fn' ? null : it.v;
-        if (f === 'due') { // due dates are stored as yyyy-mm-dd
+        if (f === 'due' || f === 'startdate') { // stored as yyyy-mm-dd
           const d = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : dateValue(raw, it.kind === 'fn' ? it.name : null).slice(0, 10);
           return op === '!=' ? `(${col} IS NULL OR ${col} != ${P(d)})` : `${col} ${op} ${P(d)}`;
         }
@@ -338,6 +427,35 @@ export function compileJql(src, { currentUserId } = {}) {
       default:
         throw new JqlError(`operator '${op}' is not supported for '${field}'`);
     }
+  }
+
+  function customClause(def, op, val) {
+    const path = `'$."${def.id}"'`;
+    const col = `json_extract(i.custom, ${path})`;
+    const neg = op === '!=' || op === 'NOT IN' || op === 'IS NOT' || op === '!~';
+    const scope = `i.project_id = ${P(def.project_id)}`;
+    if (op === 'IS' || op === 'IS NOT' || val.kind === 'empty') {
+      if (val.kind !== 'empty') throw new JqlError(`'${op}' must be followed by EMPTY`);
+      return neg ? `(${scope} AND ${col} IS NOT NULL)` : `(${scope} AND ${col} IS NULL)`;
+    }
+    const items = val.kind === 'list' ? val.items : [val];
+    const lits = items.map((it) => { if (it.kind !== 'lit') throw new JqlError(`functions are not valid for '${def.name}'`); return it.v; });
+    if (op === '~' || op === '!~') {
+      const term = `%${lits[0].replace(/[%_\\]/g, (m) => '\\' + m).replace(/\*/g, '%')}%`;
+      const e = `CAST(${col} AS TEXT) LIKE ${P(term)} ESCAPE '\\'`;
+      return `(${scope} AND ${neg ? `(${col} IS NULL OR NOT ${e})` : e})`;
+    }
+    if (['>', '>=', '<', '<='].includes(op)) {
+      if (!['number', 'date'].includes(def.type)) throw new JqlError(`'${op}' only works on number and date fields`);
+      const v = def.type === 'number' ? Number(lits[0]) : lits[0];
+      return `(${scope} AND ${col} ${op} ${P(v)})`;
+    }
+    let match;
+    if (def.type === 'multiselect') match = `EXISTS (SELECT 1 FROM json_each(i.custom, ${path}) j WHERE lower(j.value) IN (${lits.map((l) => `lower(${P(l)})`).join(', ')}))`;
+    else if (def.type === 'user') match = `${col} IN (${lits.map((l) => `(SELECT id FROM users WHERE lower(email) = lower(${P(l)}) OR lower(display_name) = lower(${P(l)}) OR CAST(id AS TEXT) = ${P(l)})`).join(', ')})`;
+    else if (def.type === 'number') match = `${col} IN (${lits.map((l) => P(Number(l))).join(', ')})`;
+    else match = `lower(CAST(${col} AS TEXT)) IN (${lits.map((l) => `lower(${P(l)})`).join(', ')})`;
+    return `(${scope} AND ${neg ? `(${col} IS NULL OR NOT ${match})` : match})`;
   }
 
   function walk(n) {
@@ -355,6 +473,10 @@ export function compileJql(src, { currentUserId } = {}) {
     assignee: '(SELECT display_name FROM users WHERE id = i.assignee_id)',
     reporter: '(SELECT display_name FROM users WHERE id = i.reporter_id)',
     project: '(SELECT key FROM projects WHERE id = i.project_id)',
+    severity: `CASE lower(i.severity) ${DEFAULT_SEVERITIES.map((s, n) => `WHEN '${s.toLowerCase()}' THEN ${n + 1}`).join(' ')} ELSE ${DEFAULT_SEVERITIES.length + 1} END`,
+    startdate: 'i.start_date', originalestimate: 'i.original_estimate', remainingestimate: 'i.remaining_estimate', timespent: 'i.time_spent',
+    component: '(SELECT MIN(lower(c.name)) FROM issue_components x JOIN components c ON c.id = x.component_id WHERE x.issue_id = i.id)',
+    fixversion: "(SELECT MIN(v.position) FROM issue_versions x JOIN versions v ON v.id = x.version_id WHERE x.issue_id = i.id AND x.kind = 'fix')",
   };
   const orderSql = order.map(({ field, dir }) => {
     const f = FIELD_ALIASES[field.toLowerCase()];

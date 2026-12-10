@@ -207,7 +207,7 @@ api.get('/issue/:key/comment', (req, res) => {
   res.json({ comments, total: comments.length, startAt: 0, maxResults: comments.length });
 });
 api.post('/issue/:key/comment', (req, res) => {
-  res.status(201).json(serializeComment(addComment(getIssueRow(req.params.key), req.user.id, req.body?.body)));
+  res.status(201).json(serializeComment(addComment(getIssueRow(req.params.key), req.user.id, req.body?.body, { attachmentIds: req.body?.attachmentIds })));
 });
 const getOwnComment = (req) => {
   const c = db.prepare('SELECT * FROM comments WHERE id = ? AND issue_id = ?').get(Number(req.params.id), getIssueRow(req.params.key).id);
@@ -218,7 +218,8 @@ const getOwnComment = (req) => {
 api.put('/issue/:key/comment/:id', (req, res) => {
   const c = getOwnComment(req);
   const body = String(req.body?.body ?? '').trim();
-  if (!body) throw new HttpError(400, 'Comment body is required.');
+  const hasFiles = db.prepare('SELECT 1 FROM attachments WHERE comment_id = ?').get(c.id);
+  if (!body && !hasFiles) throw new HttpError(400, 'Comment body is required.');
   db.prepare('UPDATE comments SET body = ?, updated_at = ? WHERE id = ?').run(body, now(), c.id);
   const comment = serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(c.id));
   bus.emit('comment_updated', { issueId: c.issue_id, actorId: req.user.id, comment });

@@ -25,6 +25,7 @@ export function removeStoredFiles(names) {
 
 export const serializeAttachment = (a) => ({
   id: String(a.id), filename: a.filename, mimeType: a.mime_type, size: a.size, created: a.created_at,
+  ...(a.comment_id ? { commentId: String(a.comment_id) } : {}),
   author: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(a.author_id)),
   content: `/rest/api/2/attachment/content/${a.id}`,
   thumbnail: a.mime_type.startsWith('image/') && a.mime_type !== 'image/svg+xml' ? `/rest/api/2/attachment/content/${a.id}` : null,

@@ -1,5 +1,10 @@
 import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 import { getSetting } from './settings.js';
+import {
+  RESOLUTIONS, severityOptions, timetracking, parseDuration, formatDuration, issueComponents, issueVersions,
+  serializeComponent, serializeVersion, resolveComponents, resolveVersions, setComponents, setVersions,
+  issueLinksOf, projectCustomFields, customKey, customValue,
+} from './fields.js';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 export const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
@@ -47,6 +52,8 @@ const userCache = () => {
 /** Turn issue rows into the `{ id, key, fields: {...} }` shape Jira's REST API uses. */
 export function serializeIssues(rows) {
   const user = userCache();
+  const defs = new Map();
+  const customDefs = (pid) => { if (!defs.has(pid)) defs.set(pid, projectCustomFields(pid)); return defs.get(pid); };
   const statuses = new Map(db.prepare('SELECT * FROM statuses').all().map((s) => [s.id, serializeStatus(s)]));
   const projects = new Map();
   const sprints = new Map();
@@ -66,6 +73,13 @@ export function serializeIssues(rows) {
         id: String(p.id), key: p.key,
         fields: { summary: p.summary, issuetype: { name: p.type }, status: statuses.get(p.status_id) },
       } : null);
+    }
+    const custom = JSON.parse(r.custom || '{}');
+    const customOut = {};
+    for (const c of customDefs(r.project_id)) {
+      const v = custom[c.id];
+      if (v == null) continue;
+      customOut[customKey(c.id)] = c.type === 'user' ? user(v) : v;
     }
     return {
       id: String(r.id),
@@ -89,9 +103,26 @@ export function serializeIssues(rows) {
         created: r.created_at,
         updated: r.updated_at,
         resolutiondate: r.resolved_at,
+        severity: r.severity ?? null,
+        components: issueComponents(r.id).map(serializeComponent),
+        fixVersions: issueVersions(r.id, 'fix').map(serializeVersion),
+        versions: issueVersions(r.id, 'affects').map(serializeVersion),
+        environment: r.environment ?? '',
+        startDate: r.start_date ?? null,
+        timetracking: timetracking(r),
+        flagged: !!r.flagged,
+        issuelinks: issueLinksOf(r.id, brief),
+        custom: customOut,
       },
     };
   });
+}
+
+/** The few fields Jira puts on the other end of a link. */
+function brief(id) {
+  const p = db.prepare('SELECT id, key, summary, type, status_id, priority FROM issues WHERE id = ?').get(id);
+  if (!p) return null;
+  return { id: String(p.id), key: p.key, fields: { summary: p.summary, issuetype: { name: p.type }, priority: { name: p.priority }, status: serializeStatus(db.prepare('SELECT * FROM statuses WHERE id = ?').get(p.status_id)) } };
 }
 
 export const serializeIssue = (row) => serializeIssues([row])[0];
@@ -173,6 +204,8 @@ export function createIssue(fields, reporterId) {
       status.category === 'done' ? 'Done' : null, status.category === 'done' ? ts : null, ts, ts,
     );
     const id = Number(info.lastInsertRowid);
+    const extras = Object.fromEntries(Object.entries(fields).filter(([k]) => EXTRA_FIELDS.has(k) || k.startsWith('customfield_')));
+    if (Object.keys(extras).length) updateIssue(id, extras, reporterId, { quiet: true });
     if (reporterId) db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(id, reporterId);
     afterCommit(() => bus.emit('issue_created', { issueId: id, actorId: reporterId }));
     return db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
@@ -180,7 +213,12 @@ export function createIssue(fields, reporterId) {
 }
 
 /** Apply a partial update, recording each changed field in the changelog (Jira's "History" tab). */
-export function updateIssue(keyOrId, fields, actorId) {
+const EXTRA_FIELDS = new Set(['severity', 'components', 'fixVersions', 'versions', 'environment', 'startDate', 'timetracking', 'flagged', 'custom', 'resolution']);
+
+/** Flagged as Jira sends it: true/false, or the Flagged field's [{ value: 'Impediment' }]. */
+const flagValue = (v) => (Array.isArray(v) ? v.length > 0 : !!v && v !== 'false');
+
+export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
   return tx(() => {
     const row = getIssueRow(keyOrId);
     const set = {};
@@ -259,11 +297,93 @@ export function updateIssue(keyOrId, fields, actorId) {
     }
     if ('rank' in fields) set.rank = Number(fields.rank);
 
+    if ('severity' in fields) {
+      const v = fields.severity;
+      const name = typeof v === 'object' && v ? (v.value ?? v.name) : v;
+      const sev = name == null || name === '' ? null : enumField(name, severityOptions(row.project_id), 'severity');
+      change('severity', 'Severity', row.severity, sev);
+    }
+    if ('environment' in fields) change('environment', 'environment', row.environment ?? '', String(fields.environment ?? ''), '…', '…');
+    if ('startDate' in fields) {
+      const d = fields.startDate ? String(fields.startDate).slice(0, 10) : null;
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new HttpError(400, 'Start date must be yyyy-mm-dd.', { startDate: 'Use a date like 2026-12-31.' });
+      change('start_date', 'Start date', row.start_date, d);
+    }
+    if ('flagged' in fields) {
+      const f = flagValue(fields.flagged) ? 1 : 0;
+      change('flagged', 'Flagged', row.flagged ?? 0, f, row.flagged ? 'Impediment' : null, f ? 'Impediment' : null);
+    }
+    if ('timetracking' in fields) {
+      const t = fields.timetracking ?? {};
+      const read = (k) => (`${k}Seconds` in t ? parseDuration(t[`${k}Seconds`]) : k in t ? parseDuration(t[k]) : undefined);
+      const o = read('originalEstimate'), rem = read('remainingEstimate');
+      if (o !== undefined) {
+        change('original_estimate', 'timeoriginalestimate', row.original_estimate, o, formatDuration(row.original_estimate), formatDuration(o));
+        // a new estimate with nothing logged yet also resets what's left, as in Jira
+        if (rem === undefined && !row.time_spent) change('remaining_estimate', 'timeestimate', row.remaining_estimate, o, formatDuration(row.remaining_estimate), formatDuration(o));
+      }
+      if (rem !== undefined) change('remaining_estimate', 'timeestimate', row.remaining_estimate, rem, formatDuration(row.remaining_estimate), formatDuration(rem));
+    }
+    if ('resolution' in fields) {
+      const v = fields.resolution;
+      const name = typeof v === 'object' && v ? v.name : v;
+      const statusId = set.status_id ?? row.status_id;
+      const done = db.prepare('SELECT category FROM statuses WHERE id = ?').get(statusId).category === 'done';
+      if (name != null && name !== '') {
+        if (!done) throw new HttpError(400, 'Only issues in a Done status can have a resolution.', { resolution: 'Move the issue to Done first.' });
+        const res = enumField(name, RESOLUTIONS, 'resolution');
+        const cur = 'resolution' in set ? set.resolution : row.resolution;
+        if (cur !== res) {
+          set.resolution = res;
+          set.resolved_at = row.resolved_at ?? now();
+          const i = log.findIndex((l) => l[0] === 'resolution');
+          if (i >= 0) log.splice(i, 1);
+          log.push(['resolution', row.resolution, res]);
+        }
+      }
+    }
+    const listChange = (field, from, to) => {
+      const a = from.map((x) => x.name).join(', '), b = to.map((x) => x.name).join(', ');
+      if (a !== b) { log.push([field, a || null, b || null]); touched = true; }
+    };
+    let touched = false;
+    if ('components' in fields) {
+      const before = issueComponents(row.id);
+      setComponents(row.id, resolveComponents(row.project_id, fields.components));
+      listChange('Component', before, issueComponents(row.id));
+    }
+    for (const [key, kind, label] of [['fixVersions', 'fix', 'Fix Version'], ['versions', 'affects', 'Version']]) {
+      if (!(key in fields)) continue;
+      const before = issueVersions(row.id, kind);
+      setVersions(row.id, kind, resolveVersions(row.project_id, fields[key]));
+      listChange(label, before, issueVersions(row.id, kind));
+    }
+    const customIn = { ...(fields.custom ?? {}) };
+    for (const [k, v] of Object.entries(fields)) if (k.startsWith('customfield_')) customIn[k] = v;
+    if (Object.keys(customIn).length) {
+      const defs = projectCustomFields(row.project_id);
+      const cur = JSON.parse(row.custom || '{}');
+      const next = { ...cur };
+      for (const [k, v] of Object.entries(customIn)) {
+        const def = defs.find((d) => customKey(d.id) === k || String(d.id) === k || d.name.toLowerCase() === k.toLowerCase());
+        if (!def) {
+          if (k.startsWith('customfield_')) continue; // Jira fields Trackr doesn't have are ignored, as before
+          throw new HttpError(400, `Field "${k}" doesn't exist in this project.`);
+        }
+        const val = customValue(def, v);
+        if (val == null) delete next[def.id]; else next[def.id] = val;
+        const show = (x) => (x == null ? null : def.type === 'user' ? db.prepare('SELECT display_name FROM users WHERE id = ?').get(x)?.display_name : Array.isArray(x) ? x.join(', ') : String(x));
+        if (JSON.stringify(cur[def.id] ?? null) !== JSON.stringify(val)) log.push([def.name, show(cur[def.id]), show(val)]);
+      }
+      if (JSON.stringify(cur) !== JSON.stringify(next)) set.custom = JSON.stringify(next);
+    }
+
     const cols = Object.keys(set);
-    if (cols.length) {
+    if (cols.length || touched) {
       const ts = now();
-      db.prepare(`UPDATE issues SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+      db.prepare(`UPDATE issues SET ${cols.map((c) => `${c} = ?, `).join('')}updated_at = ? WHERE id = ?`)
         .run(...cols.map((c) => set[c]), ts, row.id);
+      if (quiet) return db.prepare('SELECT * FROM issues WHERE id = ?').get(row.id);
       const ins = db.prepare('INSERT INTO changelog (issue_id, author_id, field, from_value, to_value, from_id, to_id, created_at) VALUES (?,?,?,?,?,?,?,?)');
       for (const [f, a, b, fi, ti] of log) ins.run(row.id, actorId, f, a, b, fi ?? null, ti ?? null, ts);
       if (log.length) {
@@ -278,14 +398,34 @@ export function updateIssue(keyOrId, fields, actorId) {
 export const serializeComment = (c) => ({
   id: String(c.id), body: c.body, created: c.created_at, updated: c.updated_at,
   author: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(c.author_id)),
+  attachments: db.prepare('SELECT * FROM attachments WHERE comment_id = ? ORDER BY id').all(c.id).map((a) => ({
+    id: String(a.id), filename: a.filename, mimeType: a.mime_type, size: a.size, created: a.created_at,
+    content: `/rest/api/2/attachment/content/${a.id}`,
+    thumbnail: a.mime_type.startsWith('image/') && a.mime_type !== 'image/svg+xml' ? `/rest/api/2/attachment/content/${a.id}` : null,
+  })),
 });
 
+/** Files already uploaded to the issue that a new comment carries. */
+function claimAttachments(row, authorId, ids) {
+  const out = [];
+  for (const id of ids ?? []) {
+    const a = db.prepare('SELECT * FROM attachments WHERE id = ? AND issue_id = ?').get(Number(id), row.id);
+    if (!a) throw new HttpError(400, `Attachment ${id} is not on this issue.`);
+    if (a.comment_id) throw new HttpError(400, `${a.filename} already belongs to another comment.`);
+    if (a.author_id !== authorId) throw new HttpError(403, `${a.filename} was uploaded by someone else.`);
+    out.push(a.id);
+  }
+  return out;
+}
+
 /** Adds a comment (the author starts watching the issue) and returns the stored row. */
-export function addComment(row, authorId, text) {
+export function addComment(row, authorId, text, { attachmentIds } = {}) {
   const body = String(text ?? '').trim();
-  if (!body) throw new HttpError(400, 'Comment body is required.', { comment: 'Comment body can not be empty!' });
+  const files = claimAttachments(row, authorId, attachmentIds);
+  if (!body && !files.length) throw new HttpError(400, 'Comment body is required.', { comment: 'Comment body can not be empty!' });
   const ts = now();
   const info = db.prepare('INSERT INTO comments (issue_id, author_id, body, created_at, updated_at) VALUES (?,?,?,?,?)').run(row.id, authorId, body, ts, ts);
+  for (const id of files) db.prepare('UPDATE attachments SET comment_id = ? WHERE id = ?').run(info.lastInsertRowid, id);
   db.prepare('UPDATE issues SET updated_at = ? WHERE id = ?').run(ts, row.id);
   db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(row.id, authorId);
   const stored = db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid);

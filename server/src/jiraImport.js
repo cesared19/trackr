@@ -2,6 +2,7 @@
 // Keeps Jira's issue keys, so links and habits ("PROJ-123") still work after the move.
 // Two steps, like Jira's own CSV importer: analyze() shows what will happen; importJira() does it in one transaction.
 import { db, tx, now, HttpError } from './db.js';
+import { severityOptions, linkType } from './fields.js';
 import { pickColor } from './auth.js';
 
 // ---------- CSV ----------
@@ -71,7 +72,20 @@ const COLUMNS = {
   epicLink: ['custom field (epic link)', 'epic link'],
   epicName: ['custom field (epic name)', 'epic name'],
   points: ['custom field (story points)', 'custom field (story point estimate)', 'story points', 'story point estimate'],
+  components: ['component/s', 'components', 'component'],
+  fixVersions: ['fix version/s', 'fix versions', 'fix version'],
+  affectsVersions: ['affects version/s', 'affects versions', 'affects version', 'affected version/s'],
+  environment: ['environment'],
+  severity: ['custom field (severity)', 'severity'],
+  flagged: ['custom field (flagged)', 'flagged'],
+  startDate: ['custom field (start date)', 'start date'],
+  originalEstimate: ['original estimate'],
+  remainingEstimate: ['remaining estimate'],
+  timeSpent: ['time spent'],
+  logWork: ['log work'],
 };
+// "Outward issue link (Blocks)" = this issue blocks the one named; "Inward issue link (Blocks)" = it is blocked by it
+const LINK_COLUMN = /^(outward|inward) issue link \((.+)\)$/;
 
 function readRecords(text) {
   const rows = parseCsv(text);
@@ -87,11 +101,15 @@ function readRecords(text) {
   }
   if (!where.summary) throw new HttpError(400, "This doesn't look like a Jira export: there's no Summary column.");
   if (!where.key && !where.projectKey) throw new HttpError(400, "This doesn't look like a Jira export: it needs an Issue key or Project key column.");
+  const linkCols = headers.flatMap((h, i) => { const m = LINK_COLUMN.exec(h); return m ? [{ i, dir: m[1], type: m[2] }] : []; });
   const records = rows.slice(1).map((r, n) => {
     const rec = { line: n + 2 };
+    for (const name of Object.keys(COLUMNS)) rec[name] = []; // columns the export doesn't have read as empty
     for (const [name, idx] of Object.entries(where)) rec[name] = idx.map((i) => (r[i] ?? '').trim()).filter(Boolean);
+    rec.links = linkCols.flatMap((c) => String(r[c.i] ?? '').split(/[\s,]+/).filter(Boolean).map((key) => ({ dir: c.dir, type: c.type, key: key.toUpperCase() })));
     return rec;
   });
+  if (linkCols.length) where.links = linkCols.map((c) => c.i);
   return { records, columns: Object.keys(where), headerCount: rows[0].length };
 }
 const one = (rec, k) => rec[k]?.[0] ?? '';
@@ -168,6 +186,18 @@ function splitAttachment(v) {
   return { name: v.split('/').pop(), url: v };
 }
 
+/** Jira exports estimates in seconds. */
+const seconds = (v) => (v && /^\d+$/.test(v) ? Number(v) : null);
+/** "Fixed the build;10/Dec/26 3:04 PM;557058:f00;3600" (comment;started;author;seconds) */
+function splitWorklog(v) {
+  const parts = v.split(';');
+  if (parts.length < 4 || !/^\d+$/.test(parts.at(-1).trim())) return null;
+  const sec = Number(parts.at(-1).trim());
+  const author = parts.at(-2).trim();
+  const at = parseJiraDate(parts.at(-3).trim());
+  return sec > 0 ? { comment: parts.slice(0, -3).join(';'), at, author, seconds: sec } : null;
+}
+
 const JIRA_APP = JSON.stringify({ type: 'com.atlassian.jira', name: 'Jira' });
 const KEY_RE = /^([A-Z][A-Z0-9_]{0,9})-(\d+)$/i;
 
@@ -212,6 +242,13 @@ function plan(text) {
       attachments: (r.attachment ?? []).map(splitAttachment),
       parent: one(r, 'parent'), epicLink: one(r, 'epicLink'),
       points: one(r, 'points') && !Number.isNaN(Number(one(r, 'points'))) ? Number(one(r, 'points')) : null,
+      components: [...new Set(r.components ?? [])], fixVersions: [...new Set(r.fixVersions ?? [])], affectsVersions: [...new Set(r.affectsVersions ?? [])],
+      environment: wikiToText(one(r, 'environment')), severity: one(r, 'severity'),
+      flagged: (r.flagged ?? []).some((f) => f && !/^(no|false)$/i.test(f)),
+      startDate: dateOnly(one(r, 'startDate')),
+      originalEstimate: seconds(one(r, 'originalEstimate')), remainingEstimate: seconds(one(r, 'remainingEstimate')), timeSpent: seconds(one(r, 'timeSpent')),
+      worklogs: (r.logWork ?? []).map(splitWorklog).filter(Boolean).map((w) => ({ ...w, author: person(w.author) })),
+      links: r.links ?? [],
     });
   }
   return { issues, problems, columns, rows: records.length };
@@ -251,7 +288,7 @@ export function analyze(text) {
   const types = count(issues.map((i) => i.jiraType)).map((t) => ({ ...t, becomes: mapType(t.name) }));
   const peopleCount = new Map();
   const bump = (n) => { if (n) peopleCount.set(n, (peopleCount.get(n) ?? 0) + 1); };
-  for (const i of issues) { bump(i.assignee); bump(i.reporter); i.watchers.forEach(bump); i.comments.forEach((c) => bump(c.author)); }
+  for (const i of issues) { bump(i.assignee); bump(i.reporter); i.watchers.forEach(bump); i.comments.forEach((c) => bump(c.author)); i.worklogs.forEach((w) => bump(w.author)); }
   const people = [...peopleCount].map(([name, mentions]) => {
     const u = findUser(name);
     return { name, mentions, match: u ? { id: String(u.id), displayName: u.display_name, email: u.email, active: !!u.active } : null };
@@ -265,6 +302,16 @@ export function analyze(text) {
     sprints: sprints.size,
     comments: issues.reduce((n, i) => n + i.comments.length, 0),
     attachments: issues.reduce((n, i) => n + i.attachments.length, 0),
+    fields: {
+      components: new Set(issues.flatMap((i) => i.components.map((c) => `${i.projectKey}:${c.toLowerCase()}`))).size,
+      versions: new Set(issues.flatMap((i) => [...i.fixVersions, ...i.affectsVersions].map((v) => `${i.projectKey}:${v.toLowerCase()}`))).size,
+      links: issues.reduce((n, i) => n + i.links.length, 0),
+      severity: issues.filter((i) => i.severity).length,
+      environment: issues.filter((i) => i.environment).length,
+      estimates: issues.filter((i) => i.originalEstimate != null || i.timeSpent != null).length,
+      worklogs: issues.reduce((n, i) => n + i.worklogs.length, 0),
+      flagged: issues.filter((i) => i.flagged).length,
+    },
     problems: problems.slice(0, 200), problemCount: problems.length,
     sample: issues.slice(0, 5).map((i) => ({ key: i.key, type: i.type, summary: i.summary, status: i.status, assignee: i.assignee })),
   };
@@ -276,11 +323,54 @@ export function analyze(text) {
  * activate later) or 'none'. Names left out are matched automatically, or created when there's no match.
  * `projects` may override the name/type of projects that will be created: { KEY: { name, type } }.
  */
-export function importJira(text, { people = {}, projects: projectOptions = {}, actorId }) {
+export function importJira(text, { people = {}, projects: projectOptions = {}, actorId, updateExisting = false }) {
   const { issues, problems } = plan(text);
   const skipped = problems.map((p) => ({ ...p }));
   const warnings = [];
-  const stats = { issues: 0, comments: 0, projectsCreated: [], usersCreated: [], statusesCreated: [], sprints: 0, links: 0 };
+  const stats = { issues: 0, comments: 0, projectsCreated: [], usersCreated: [], statusesCreated: [], sprints: 0, links: 0, updated: 0, issueLinks: 0, worklogs: 0 };
+
+  /** Components, versions, severity, environment, start date, estimates and flag. Returns true if anything changed. */
+  const severityAdded = new Map();
+  function fillFields(issueId, project, i, { onlyEmpty }) {
+    const row = db.prepare('SELECT * FROM issues WHERE id = ?').get(issueId);
+    const set = {};
+    const put = (col, v) => { if (v == null || v === '' || v === false) return; if (onlyEmpty && row[col] != null && row[col] !== '' && row[col] !== 0) return; if (row[col] !== v) set[col] = v; };
+    if (i.severity) {
+      // a severity Jira had that this project doesn't list yet is added to its options
+      const cfg = JSON.parse(project.field_config || '{}');
+      const opts = cfg.severity?.options ?? severityOptions(project.id);
+      let hit = opts.find((o) => o.toLowerCase() === i.severity.toLowerCase());
+      if (!hit) {
+        hit = i.severity;
+        cfg.severity = { ...(cfg.severity ?? {}), options: [...opts, hit] };
+        project.field_config = JSON.stringify(cfg);
+        db.prepare('UPDATE projects SET field_config = ? WHERE id = ?').run(project.field_config, project.id);
+        severityAdded.set(project.key, [...(severityAdded.get(project.key) ?? []), hit]);
+      }
+      put('severity', hit);
+    }
+    put('environment', i.environment);
+    put('start_date', i.startDate);
+    put('original_estimate', i.originalEstimate);
+    put('remaining_estimate', i.remainingEstimate);
+    put('time_spent', i.timeSpent);
+    if (i.flagged) put('flagged', 1);
+    const cols = Object.keys(set);
+    if (cols.length) db.prepare(`UPDATE issues SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...cols.map((c) => set[c]), issueId);
+    let changed = cols.length > 0;
+    const named = (table, name) => {
+      const hit = db.prepare(`SELECT id FROM ${table} WHERE project_id = ? AND name = ? COLLATE NOCASE`).get(project.id, name);
+      if (hit) return hit.id;
+      const pos = table === 'versions' ? db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS n FROM versions WHERE project_id = ?').get(project.id).n : null;
+      return Number((table === 'versions'
+        ? db.prepare('INSERT INTO versions (project_id, name, position) VALUES (?,?,?)').run(project.id, name, pos)
+        : db.prepare('INSERT INTO components (project_id, name) VALUES (?,?)').run(project.id, name)).lastInsertRowid);
+    };
+    for (const c of i.components) changed = db.prepare('INSERT OR IGNORE INTO issue_components (issue_id, component_id) VALUES (?,?)').run(issueId, named('components', c)).changes > 0 || changed;
+    for (const [list, kind] of [[i.fixVersions, 'fix'], [i.affectsVersions, 'affects']])
+      for (const v of list) changed = db.prepare('INSERT OR IGNORE INTO issue_versions (issue_id, version_id, kind) VALUES (?,?,?)').run(issueId, named('versions', v), kind).changes > 0 || changed;
+    return changed;
+  }
 
   tx(() => {
     // people
@@ -389,10 +479,18 @@ export function importJira(text, { people = {}, projects: projectOptions = {}, a
     const insertWatcher = db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?,?)');
     const insertLink = db.prepare('INSERT INTO remote_links (issue_id, url, title, application, created_by, created_at) VALUES (?,?,?,?,?,?)');
     const imported = [];
+    const refreshed = [];
     const ordered = [...issues.filter((i) => i.key), ...issues.filter((i) => !i.key)];
     for (const i of ordered) {
       const p = projectFor(i);
-      if (i.key && db.prepare('SELECT 1 FROM issues WHERE key = ?').get(i.key)) { skipped.push({ line: i.line, key: i.key, reason: 'Already in Trackr' }); continue; }
+      const existing = i.key && db.prepare('SELECT * FROM issues WHERE key = ?').get(i.key);
+      if (existing) {
+        if (updateExisting && existing.project_id === p.id) {
+          if (fillFields(existing.id, p, i, { onlyEmpty: true })) { stats.updated++; }
+          refreshed.push({ ...i, id: existing.id, newKey: existing.key, projectId: p.id });
+        } else skipped.push({ line: i.line, key: i.key, reason: 'Already in Trackr' });
+        continue;
+      }
       let number = i.number;
       if (!number) {
         number = Math.max(p.issue_counter, db.prepare('SELECT COALESCE(MAX(number), 0) AS n FROM issues WHERE project_id = ?').get(p.id).n) + 1;
@@ -426,6 +524,15 @@ export function importJira(text, { people = {}, projects: projectOptions = {}, a
         insertLink.run(id, a.url, `Jira attachment: ${a.name}`, JIRA_APP, actorId, now());
         stats.links++;
       }
+      fillFields(id, p, i, { onlyEmpty: false });
+      for (const w of i.worklogs) {
+        db.prepare('INSERT INTO worklogs (issue_id, author_id, time_spent, started, comment, created_at, updated_at) VALUES (?,?,?,?,?,?,?)')
+          .run(id, userFor(w.author) ?? actorId, w.seconds, w.at ?? created, wikiToText(w.comment), w.at ?? created, w.at ?? created);
+        stats.worklogs++;
+      }
+      if (i.worklogs.length && i.timeSpent == null) {
+        db.prepare('UPDATE issues SET time_spent = (SELECT SUM(time_spent) FROM worklogs WHERE issue_id = ?) WHERE id = ?').run(id, id);
+      }
       db.prepare("INSERT INTO changelog (issue_id, author_id, field, from_value, to_value, created_at) VALUES (?,?,'import',NULL,?,?)")
         .run(id, actorId, i.key ? `Imported from Jira (${i.key})` : 'Imported from Jira', now());
       imported.push({ ...i, id, newKey: key, projectId: p.id });
@@ -450,6 +557,20 @@ export function importJira(text, { people = {}, projects: projectOptions = {}, a
       db.prepare('UPDATE issues SET parent_id = ? WHERE id = ?').run(parent.id, i.id);
       if (i.type === 'Subtask') db.prepare('UPDATE issues SET sprint_id = ? WHERE id = ?').run(parent.sprint_id, i.id);
     }
+    // issue links, now that every issue in the file exists
+    for (const i of [...imported, ...refreshed]) {
+      for (const l of i.links) {
+        const other = db.prepare('SELECT id FROM issues WHERE key = ?').get(l.key);
+        if (!other) { warnings.push({ key: i.newKey, reason: `Link "${l.type}" to ${l.key} was left out: ${l.key} isn't in the file or in Trackr` }); continue; }
+        let type;
+        try { type = linkType(l.type); } catch { type = linkType('Relates'); warnings.push({ key: i.newKey, reason: `Link type "${l.type}" isn't in Trackr, so the link to ${l.key} became "relates to"` }); }
+        const [a, b] = l.dir === 'outward' ? [i.id, other.id] : [other.id, i.id];
+        const dupe = db.prepare('SELECT 1 FROM issue_links WHERE type = ? AND ((source_id = ? AND target_id = ?) OR (? = \'Relates\' AND source_id = ? AND target_id = ?))').get(type.name, a, b, type.name, b, a);
+        if (dupe || a === b) continue;
+        db.prepare('INSERT INTO issue_links (type, source_id, target_id, created_by, created_at) VALUES (?,?,?,?,?)').run(type.name, a, b, actorId, now());
+        stats.issueLinks++;
+      }
+    }
     const orphans = imported.filter((i) => i.type === 'Subtask' && !db.prepare('SELECT parent_id FROM issues WHERE id = ?').get(i.id).parent_id);
     for (const i of orphans) {
       db.prepare("UPDATE issues SET type = 'Task' WHERE id = ?").run(i.id);
@@ -462,8 +583,9 @@ export function importJira(text, { people = {}, projects: projectOptions = {}, a
       const rows = db.prepare('SELECT i.id, i.key, i.story_points AS points, st.category FROM issues i JOIN statuses st ON st.id = i.status_id WHERE i.sprint_id = ?').all(sid);
       db.prepare('UPDATE sprints SET completion_snapshot = ? WHERE id = ?').run(JSON.stringify(rows.map((r) => ({ id: r.id, key: r.key, points: r.points, done: r.category === 'done' }))), sid);
     }
-    if (!stats.issues) throw new HttpError(400, 'Nothing to import: every issue in this file was skipped (they may already be in Trackr).');
+    if (!stats.issues && !stats.updated && !stats.issueLinks) throw new HttpError(400, 'Nothing to import: every issue in this file was skipped (they may already be in Trackr).');
   });
+  for (const [key, list] of severityAdded) warnings.push({ key, reason: `Severities added to the project's options: ${[...new Set(list)].join(', ')}` });
   return { ...stats, skipped, warnings };
 }
 

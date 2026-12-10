@@ -9,8 +9,12 @@ import {
 } from '../issues.js';
 import { adfToText } from '../adf.js';
 import {
+  fieldConfig, projectCustomFields, customKey, projectComponents, projectVersions, serializeComponent, serializeVersion,
+  issueComponents, issueVersions, addLink, removeLink, RESOLUTIONS,
+} from '../fields.js';
+import {
   serializeIssuesV3, parseFieldList, ALL_FIELDS, projectV3, allIssueTypes, issueTypeV3, issueTypeName, priorityName,
-  priorityV3, statusV3, commentV3, fieldList, searchV3, STORY_POINTS_FIELD, SPRINT_FIELD, STATUS_CATEGORIES,
+  priorityV3, statusV3, commentV3, fieldList, searchV3, STORY_POINTS_FIELD, SPRINT_FIELD, STATUS_CATEGORIES, FLAGGED_FIELD, SEVERITY_FIELD, customSchema,
 } from '../jira3.js';
 import { api as v2 } from './api.js';
 
@@ -42,7 +46,12 @@ function fromV3Fields(fields = {}) {
     out.sprint = Array.isArray(v) ? (v.at(-1)?.id ?? v.at(-1) ?? null) : (v?.id ?? v);
     delete out[SPRINT_FIELD];
   }
-  for (const k of ['components', 'fixVersions', 'versions', 'environment', 'timetracking']) delete out[k];
+  if ('environment' in out) out.environment = adfToText(out.environment);
+  if (FLAGGED_FIELD in out) { out.flagged = out[FLAGGED_FIELD]; delete out[FLAGGED_FIELD]; }
+  if (SEVERITY_FIELD in out) { out.severity = out[SEVERITY_FIELD]; delete out[SEVERITY_FIELD]; }
+  if ('startdate' in out) { out.startDate = out.startdate; delete out.startdate; }
+  // paragraph custom fields arrive as ADF
+  for (const [k, v] of Object.entries(out)) if (k.startsWith('customfield_') && v && typeof v === 'object' && v.type === 'doc') out[k] = adfToText(v);
   return out;
 }
 
@@ -62,6 +71,30 @@ function applyUpdateOps(row, update = {}, fields, actorId) {
         if (op.remove) labels = labels.filter((l) => l !== op.remove);
       }
       fields.labels = labels;
+      continue;
+    }
+    if (['components', 'fixVersions', 'versions'].includes(field)) {
+      const current = { components: () => issueComponents(row.id), fixVersions: () => issueVersions(row.id, 'fix'), versions: () => issueVersions(row.id, 'affects') }[field]();
+      let list = fields[field] ?? current.map((x) => ({ id: String(x.id) }));
+      const same = (a, b) => (a.id != null && b.id != null ? String(a.id) === String(b.id) : String(a.name ?? '').toLowerCase() === String(b.name ?? current.find((c) => String(c.id) === String(b.id))?.name ?? '').toLowerCase());
+      for (const op of ops) {
+        if (op.set) list = op.set;
+        if (op.add) list = [...list, op.add];
+        if (op.remove) list = list.filter((x) => !same(op.remove, x) && !same(x, op.remove));
+      }
+      fields[field] = list;
+      continue;
+    }
+    if (field === 'issuelinks') {
+      // on this issue: outwardIssue = this <outward> that; inwardIssue = that <outward> this
+      for (const op of ops) {
+        if (op.add) {
+          const other = op.add.outwardIssue ?? op.add.inwardIssue;
+          const o = getIssueRow(other?.key ?? other?.id);
+          if (op.add.outwardIssue) addLink(op.add.type, row.id, o.id, actorId); else addLink(op.add.type, o.id, row.id, actorId);
+        }
+        if (op.remove?.id) removeLink(op.remove.id, actorId);
+      }
       continue;
     }
     const set = ops.find((o) => 'set' in o);
@@ -132,7 +165,6 @@ v3.get('/issuetype/:id', (req, res) => {
   if (!name) throw new HttpError(404, 'The issue type does not exist.');
   res.json(issueTypeV3(name));
 });
-v3.get('/resolution', (_req, res) => res.json([{ self: `${publicUrl()}/rest/api/3/resolution/10000`, id: '10000', name: 'Done', description: 'Work has been completed on this issue.' }]));
 v3.get('/field', (_req, res) => res.json(fieldList()));
 v3.get('/label', (req, res) => {
   const rows = db.prepare('SELECT DISTINCT j.value AS v FROM issues, json_each(issues.labels) j ORDER BY v').all();
@@ -154,9 +186,6 @@ v3.get('/project/search', (req, res) => {
   res.json(page(rows.map((p) => projectV3(p, { withIssueTypes: withTypes })), req, { nextPage: undefined }));
 });
 v3.get('/project/:key', (req, res) => res.json(projectV3(getProject(req.params.key))));
-v3.get('/project/:key/components', (req, res) => { getProject(req.params.key); res.json([]); });
-v3.get('/project/:key/component', (req, res) => { getProject(req.params.key); res.json(page([], req)); });
-v3.get('/project/:key/versions', (req, res) => { getProject(req.params.key); res.json([]); });
 v3.get('/project/:key/statuses', (req, res) => {
   getProject(req.params.key);
   const statuses = db.prepare('SELECT * FROM statuses ORDER BY position').all().map(statusV3);
@@ -164,7 +193,10 @@ v3.get('/project/:key/statuses', (req, res) => {
 });
 
 // Create metadata (what SparkyTC and similar tools call before creating an issue)
-const createFields = (type) => {
+const createFields = (type, project) => {
+  const cfg = Object.fromEntries(fieldConfig(project).map((x) => [x.id, x]));
+  const uses = (id) => cfg[id].on && (!cfg[id].types || cfg[id].types.includes(type));
+  const req = (id) => uses(id) && cfg[id].required;
   const f = {
     summary: { required: true, schema: { type: 'string', system: 'summary' }, name: 'Summary', key: 'summary', hasDefaultValue: false, operations: ['set'] },
     issuetype: { required: true, schema: { type: 'issuetype', system: 'issuetype' }, name: 'Issue Type', key: 'issuetype', hasDefaultValue: false, operations: [], allowedValues: [issueTypeV3(type)] },
@@ -178,7 +210,26 @@ const createFields = (type) => {
     parent: { required: type === 'Subtask', schema: { type: 'issuelink', system: 'parent' }, name: 'Parent', key: 'parent', hasDefaultValue: false, operations: ['set'] },
     [STORY_POINTS_FIELD]: { required: false, schema: { type: 'number', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:float', customId: 10016 }, name: 'Story Points', key: STORY_POINTS_FIELD, hasDefaultValue: false, operations: ['set'] },
     [SPRINT_FIELD]: { required: false, schema: { type: 'array', items: 'json', custom: 'com.pyxis.greenhopper.jira:gh-sprint', customId: 10020 }, name: 'Sprint', key: SPRINT_FIELD, hasDefaultValue: false, operations: ['set'] },
+    [SEVERITY_FIELD]: { required: req('severity'), schema: { type: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:select', customId: 10200 }, name: 'Severity', key: SEVERITY_FIELD, hasDefaultValue: false, operations: ['set'], allowedValues: cfg.severity.options.map((o) => ({ value: o, id: o })) },
+    components: { required: req('components'), schema: { type: 'array', items: 'component', system: 'components' }, name: 'Components', key: 'components', hasDefaultValue: false, operations: ['add', 'set', 'remove'], allowedValues: projectComponents(project.id).map(serializeComponent) },
+    fixVersions: { required: req('fixVersions'), schema: { type: 'array', items: 'version', system: 'fixVersions' }, name: 'Fix versions', key: 'fixVersions', hasDefaultValue: false, operations: ['set', 'add', 'remove'], allowedValues: projectVersions(project.id).map(serializeVersion) },
+    versions: { required: req('versions'), schema: { type: 'array', items: 'version', system: 'versions' }, name: 'Affects versions', key: 'versions', hasDefaultValue: false, operations: ['set', 'add', 'remove'], allowedValues: projectVersions(project.id).map(serializeVersion) },
+    environment: { required: req('environment'), schema: { type: 'string', system: 'environment' }, name: 'Environment', key: 'environment', hasDefaultValue: false, operations: ['set'] },
+    startdate: { required: req('startDate'), schema: { type: 'date', system: 'startdate' }, name: 'Start date', key: 'startdate', hasDefaultValue: false, operations: ['set'] },
+    timetracking: { required: req('timetracking'), schema: { type: 'timetracking', system: 'timetracking' }, name: 'Time tracking', key: 'timetracking', hasDefaultValue: false, operations: ['set', 'edit'] },
+    [FLAGGED_FIELD]: { required: false, schema: { type: 'array', items: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:multicheckboxes', customId: 10021 }, name: 'Flagged', key: FLAGGED_FIELD, hasDefaultValue: false, operations: ['add', 'set', 'remove'], allowedValues: [{ value: 'Impediment', id: '10019' }] },
+    issuelinks: { required: false, schema: { type: 'array', items: 'issuelinks', system: 'issuelinks' }, name: 'Linked Issues', key: 'issuelinks', hasDefaultValue: false, operations: ['add', 'copy'] },
   };
+  const ids = { [SEVERITY_FIELD]: 'severity', components: 'components', fixVersions: 'fixVersions', versions: 'versions', environment: 'environment', startdate: 'startDate', timetracking: 'timetracking', [FLAGGED_FIELD]: 'flagged', issuelinks: 'issuelinks', priority: 'priority', labels: 'labels', duedate: 'duedate', [STORY_POINTS_FIELD]: 'storyPoints' };
+  for (const [k, id] of Object.entries(ids)) if (!uses(id)) delete f[k];
+  for (const c of projectCustomFields(project.id)) {
+    if (!c.enabled) continue;
+    const types = c.types ? JSON.parse(c.types) : null;
+    if (types && !types.includes(type)) continue;
+    const opts = JSON.parse(c.options);
+    f[customKey(c.id)] = { required: !!c.required, schema: customSchema(c), name: c.name, key: customKey(c.id), hasDefaultValue: false, operations: ['set'],
+      ...(opts.length && ['select', 'multiselect'].includes(c.type) ? { allowedValues: opts.map((o) => ({ value: o, id: o })) } : {}) };
+  }
   return Object.entries(f).map(([fieldId, v]) => ({ fieldId, ...v }));
 };
 v3.get('/issue/createmeta/:key/issuetypes', (req, res) => {
@@ -187,10 +238,10 @@ v3.get('/issue/createmeta/:key/issuetypes', (req, res) => {
   res.json({ maxResults: p.maxResults, startAt: p.startAt, total: p.total, issueTypes: p.values });
 });
 v3.get('/issue/createmeta/:key/issuetypes/:typeId', (req, res) => {
-  getProject(req.params.key);
+  const project = getProject(req.params.key);
   const type = ISSUE_TYPES[Number(req.params.typeId) - 1];
   if (!type) throw new HttpError(404, 'The issue type does not exist.');
-  const p = page(createFields(type), req);
+  const p = page(createFields(type, project), req);
   res.json({ maxResults: p.maxResults, startAt: p.startAt, total: p.total, fields: p.values, results: p.values });
 });
 v3.get('/issue/createmeta', (req, res) => {
@@ -201,7 +252,7 @@ v3.get('/issue/createmeta', (req, res) => {
     expand: 'projects',
     projects: projects.map((p) => ({
       ...projectV3(p, { withIssueTypes: false }),
-      issuetypes: ISSUE_TYPES.map((t) => ({ ...issueTypeV3(t), ...(withFields ? { fields: Object.fromEntries(createFields(t).map((f) => [f.fieldId, f])) } : {}) })),
+      issuetypes: ISSUE_TYPES.map((t) => ({ ...issueTypeV3(t), ...(withFields ? { fields: Object.fromEntries(createFields(t, p).map((f) => [f.fieldId, f])) } : {}) })),
     })),
   });
 });
@@ -242,6 +293,13 @@ v3.post('/issue/bulk', (req, res) => {
     }
   });
   res.status(201).json({ issues, errors });
+});
+
+// Before /issue/:key, which would otherwise take "picker" as a key
+v3.get('/issue/picker', (req, res) => {
+  const q = String(req.query.query ?? '').trim();
+  const rows = db.prepare('SELECT * FROM issues WHERE key LIKE ? OR summary LIKE ? ORDER BY updated_at DESC LIMIT 20').all(`${q.toUpperCase()}%`, `%${q}%`);
+  res.json({ sections: [{ label: 'History Search', id: 'hs', issues: rows.map((r) => ({ id: r.id, key: r.key, keyHtml: r.key, summary: r.summary, summaryText: r.summary, img: '' })) }] });
 });
 
 v3.get('/issue/:key', (req, res) => {
@@ -406,12 +464,6 @@ function legacySearch(req, res, b) {
 }
 v3.get('/search', (req, res) => legacySearch(req, res, req.query));
 v3.post('/search', (req, res) => legacySearch(req, res, req.body ?? {}));
-
-v3.get('/issue/picker', (req, res) => {
-  const q = String(req.query.query ?? '').trim();
-  const rows = db.prepare('SELECT * FROM issues WHERE key LIKE ? OR summary LIKE ? ORDER BY updated_at DESC LIMIT 20').all(`${q.toUpperCase()}%`, `%${q}%`);
-  res.json({ sections: [{ label: 'History Search', id: 'hs', issues: rows.map((r) => ({ id: r.id, key: r.key, keyHtml: r.key, summary: r.summary, summaryText: r.summary, img: '' })) }] });
-});
 
 // Everything else (filters, delete issue, comment delete, attachments...) behaves as in v2
 v3.use(v2);

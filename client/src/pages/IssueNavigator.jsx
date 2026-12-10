@@ -76,9 +76,11 @@ export default function IssueNavigator({ scoped }) {
 
   const exportCsv = async () => {
     const all = await api.search(jql, 0, 1000);
-    const rows = [['Issue key', 'Issue Type', 'Summary', 'Status', 'Priority', 'Assignee', 'Reporter', 'Sprint', 'Story Points', 'Labels', 'Parent', 'Created', 'Updated', 'Resolved', 'Due date']];
+    const rows = [['Issue key', 'Issue Type', 'Summary', 'Status', 'Priority', 'Assignee', 'Reporter', 'Sprint', 'Story Points', 'Labels', 'Parent', 'Created', 'Updated', 'Resolved', 'Due date', 'Severity', 'Components', 'Fix versions', 'Affects versions', 'Environment', 'Start date', 'Original estimate', 'Time spent', 'Flagged', 'Resolution']];
     all.issues.forEach(({ key, fields: f }) => rows.push([key, f.issuetype.name, f.summary, f.status.name, f.priority.name, f.assignee?.displayName ?? '', f.reporter?.displayName ?? '',
-      f.sprint?.name ?? '', f.storyPoints ?? '', f.labels.join(' '), f.parent?.key ?? '', f.created, f.updated, f.resolutiondate ?? '', f.duedate ?? '']));
+      f.sprint?.name ?? '', f.storyPoints ?? '', f.labels.join(' '), f.parent?.key ?? '', f.created, f.updated, f.resolutiondate ?? '', f.duedate ?? '',
+      f.severity ?? '', (f.components ?? []).map((c) => c.name).join(', '), (f.fixVersions ?? []).map((v) => v.name).join(', '), (f.versions ?? []).map((v) => v.name).join(', '),
+      f.environment ?? '', f.startDate ?? '', f.timetracking?.originalEstimate ?? '', f.timetracking?.timeSpent ?? '', f.flagged ? 'Impediment' : '', f.resolution?.name ?? '']));
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'issues.csv' });
     a.click();
@@ -200,9 +202,9 @@ function JqlHelp() {
       <button className="link-btn small" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'} JQL syntax help</button>
       {open && (
         <div className="jql-help-body small">
-          <p><strong>Fields:</strong> project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), "story points", resolution, created, updated, resolved, due</p>
+          <p><strong>Fields:</strong> project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), "story points", resolution, created, updated, resolved, due, severity, component, fixVersion, affectedVersion, environment, startDate, flagged, originalEstimate, remainingEstimate, timeSpent, issueLinkType, and a project's own fields by name (<code>"Steps to reproduce" ~ login</code>)</p>
           <p><strong>Operators:</strong> = != ~ !~ &gt; &gt;= &lt; &lt;= IN, NOT IN, IS EMPTY, IS NOT EMPTY · combine with AND, OR, NOT and ( ) · sort with ORDER BY field ASC|DESC</p>
-          <p><strong>Functions:</strong> currentUser(), openSprints(), futureSprints(), closedSprints(), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h</p>
+          <p><strong>Functions:</strong> currentUser(), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(), linkedIssues(KEY, "blocks"), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h</p>
           <p><strong>Examples:</strong></p>
           <ul>{examples.map((e) => <li key={e}><Link to={`/issues?jql=${encodeURIComponent(e)}`}><code>{e}</code></Link></li>)}</ul>
         </div>

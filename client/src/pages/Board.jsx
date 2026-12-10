@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { Flag } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, catKey } from '../components/ui.jsx';
@@ -155,19 +156,22 @@ function Card({ issue, onOpen, onDragStart, onDragEnd, onDropBefore, dragging })
   const f = issue.fields;
   const done = catKey(f.status) === 'done';
   return (
-    <div className={`card ${dragging ? 'dragging' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }} onDragEnd={onDragEnd}
+    <div className={`card ${dragging ? 'dragging' : ''}${f.flagged ? ' flagged' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }} onDragEnd={onDragEnd}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropBefore(); }}
       onClick={onOpen} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
       <div className="card-summary">{f.summary}</div>
-      {(f.parent || f.labels.length > 0) && (
+      {(f.parent || f.labels.length > 0 || f.severity || f.fixVersions?.length > 0) && (
         <div className="card-tags">
+          {f.severity && <span className="label-chip card-sev" title="Severity">{f.severity}</span>}
           {f.parent && <EpicLozenge epic={f.parent} />}
+          {f.fixVersions?.slice(0, 1).map((v) => <span key={v.id} className="label-chip" title="Fix version">{v.name}</span>)}
           {f.labels.slice(0, 2).map((l) => <span key={l} className="label-chip">{l}</span>)}
         </div>
       )}
       <div className="card-foot">
         <IssueTypeIcon type={f.issuetype.name} />
         <span className={`issue-key ${done ? 'done' : ''}`}>{issue.key}</span>
+        {f.flagged && <Flag size={14} className="card-flag" aria-label="Flagged" />}
         <span className="spacer" />
         {f.storyPoints != null && <span className="points">{f.storyPoints}</span>}
         <PriorityIcon priority={f.priority.name} />

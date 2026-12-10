@@ -194,6 +194,86 @@ addColumn('users', 'email_notifications', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('sprints', 'completion_snapshot', 'TEXT'); // JSON of the sprint's issues at close
 addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was clicked (scope baseline)
 
+// Jira-style fields a project can turn on or off (see fields.js)
+addColumn('projects', 'field_config', "TEXT NOT NULL DEFAULT '{}'");
+addColumn('issues', 'severity', 'TEXT');
+addColumn('issues', 'environment', "TEXT NOT NULL DEFAULT ''");
+addColumn('issues', 'start_date', 'TEXT');
+addColumn('issues', 'original_estimate', 'INTEGER');  // seconds
+addColumn('issues', 'remaining_estimate', 'INTEGER'); // seconds
+addColumn('issues', 'time_spent', 'INTEGER');         // seconds, the sum of the work log
+addColumn('issues', 'flagged', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('issues', 'custom', "TEXT NOT NULL DEFAULT '{}'"); // { "<custom field id>": value }
+addColumn('attachments', 'comment_id', 'INTEGER REFERENCES comments(id) ON DELETE SET NULL');
+db.exec(`
+CREATE TABLE IF NOT EXISTS components (
+  id          INTEGER PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  lead_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE (project_id, name COLLATE NOCASE)
+);
+CREATE TABLE IF NOT EXISTS versions (
+  id           INTEGER PRIMARY KEY,
+  project_id   INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  description  TEXT NOT NULL DEFAULT '',
+  start_date   TEXT,
+  release_date TEXT,
+  released     INTEGER NOT NULL DEFAULT 0,
+  archived     INTEGER NOT NULL DEFAULT 0,
+  position     INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (project_id, name COLLATE NOCASE)
+);
+CREATE TABLE IF NOT EXISTS issue_components (
+  issue_id     INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  component_id INTEGER NOT NULL REFERENCES components(id) ON DELETE CASCADE,
+  PRIMARY KEY (issue_id, component_id)
+);
+CREATE TABLE IF NOT EXISTS issue_versions (
+  issue_id   INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('fix','affects')),
+  PRIMARY KEY (issue_id, version_id, kind)
+);
+-- "A blocks B" is stored as source A, target B, type Blocks
+CREATE TABLE IF NOT EXISTS issue_links (
+  id         INTEGER PRIMARY KEY,
+  type       TEXT NOT NULL,
+  source_id  INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  target_id  INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (type, source_id, target_id)
+);
+CREATE INDEX IF NOT EXISTS idx_links_target ON issue_links(target_id);
+CREATE TABLE IF NOT EXISTS worklogs (
+  id         INTEGER PRIMARY KEY,
+  issue_id   INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  author_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  time_spent INTEGER NOT NULL,
+  started    TEXT NOT NULL,
+  comment    TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_worklogs_issue ON worklogs(issue_id);
+-- fields a project adds itself (Jira's custom fields)
+CREATE TABLE IF NOT EXISTS custom_fields (
+  id         INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  type       TEXT NOT NULL CHECK (type IN ('text','paragraph','number','date','select','multiselect','user','url')),
+  options    TEXT NOT NULL DEFAULT '[]',
+  types      TEXT,                      -- JSON list of issue types, NULL = all
+  required   INTEGER NOT NULL DEFAULT 0,
+  enabled    INTEGER NOT NULL DEFAULT 1,
+  position   INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (project_id, name COLLATE NOCASE)
+);
+`);
+
 // Web links other tools add to an issue (Jira's "remote issue links", e.g. a SparkyTC test case)
 db.exec(`CREATE TABLE IF NOT EXISTS remote_links (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

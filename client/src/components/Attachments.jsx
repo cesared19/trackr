@@ -3,11 +3,11 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Modal, formatDate } from './ui.jsx';
 
-const human = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
-const ext = (name) => (name.includes('.') ? name.split('.').pop().slice(0, 4).toUpperCase() : 'FILE');
+export const human = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+export const ext = (name) => (name.includes('.') ? name.split('.').pop().slice(0, 4).toUpperCase() : 'FILE');
 
 /** Attachments section for the issue view: drag & drop or browse, thumbnails, preview, download, delete. */
-export default function Attachments({ issueKey, onChange }) {
+export default function Attachments({ issueKey, onChange, openRef, updated }) {
   const { user, toast } = useApp();
   const [items, setItems] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -16,7 +16,8 @@ export default function Attachments({ issueKey, onChange }) {
   const input = useRef(null);
 
   const load = useCallback(() => api.attachments(issueKey).then(setItems), [issueKey]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, updated]);
+  if (openRef) openRef.current = () => input.current?.click();
 
   const upload = async (files) => {
     if (!files?.length) return;
@@ -26,12 +27,6 @@ export default function Attachments({ issueKey, onChange }) {
       toast(`${files.length} file${files.length === 1 ? '' : 's'} attached`, 'success');
       load(); onChange?.();
     } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
-  };
-  const download = async (a) => {
-    const blob = await api.attachmentBlob(`${a.content}?download`);
-    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: a.filename });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   };
   const remove = async (a) => {
     if (!confirm(`Delete ${a.filename}?`)) return;
@@ -82,8 +77,15 @@ export default function Attachments({ issueKey, onChange }) {
   );
 }
 
+export async function download(a) {
+  const blob = await api.attachmentBlob(`${a.content}?download`);
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: a.filename });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
 /** <img> that sends the auth header (attachments aren't public). */
-function AuthImage({ src, alt }) {
+export function AuthImage({ src, alt }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     let u, live = true;

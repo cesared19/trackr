@@ -3,10 +3,16 @@
 import { db } from './db.js';
 import { ISSUE_TYPES, PRIORITIES, serializeUser, serializeStatus, publicUrl, STATUS_CATEGORIES } from './issues.js';
 import { textToAdf } from './adf.js';
+import {
+  issueComponents, issueVersions, serializeComponent, serializeVersion, issueLinksOf, timetracking, formatDuration,
+  projectCustomFields, customKey, RESOLUTIONS, serializeWorklog,
+} from './fields.js';
 import { compileJql } from './jql.js';
 
 export const STORY_POINTS_FIELD = 'customfield_10016';
 export const SPRINT_FIELD = 'customfield_10020';
+export const FLAGGED_FIELD = 'customfield_10021'; // Jira Cloud's "Flagged"
+export const SEVERITY_FIELD = 'customfield_10200'; // Jira has no built-in Severity; Trackr uses this id for its own
 
 export const issueTypeV3 = (name) => {
   const i = ISSUE_TYPES.indexOf(name);
@@ -80,8 +86,11 @@ export const ALL_FIELDS = [
   'summary', 'description', 'issuetype', 'status', 'priority', 'assignee', 'reporter', 'creator', 'project', 'parent',
   'labels', 'components', 'fixVersions', 'versions', 'duedate', 'resolution', 'resolutiondate', 'created', 'updated',
   'statuscategorychangedate', 'subtasks', 'watches', 'comment', 'attachment', 'issuelinks', STORY_POINTS_FIELD, SPRINT_FIELD,
+  'environment', 'timetracking', 'timeoriginalestimate', 'timeestimate', 'timespent', 'aggregatetimeoriginalestimate',
+  'aggregatetimeestimate', 'aggregatetimespent', 'worklog', FLAGGED_FIELD, SEVERITY_FIELD, 'startdate',
 ];
-const HEAVY = new Set(['comment', 'attachment']);
+const HEAVY = new Set(['comment', 'attachment', 'worklog']);
+const ALL_CUSTOM = '__custom'; // stands for every custom field of the issue's project
 
 /** Turns Jira's `fields` parameter (array or comma string, with *all, *navigable and -field) into a Set. */
 export function parseFieldList(fields, fallback) {
@@ -89,8 +98,8 @@ export function parseFieldList(fields, fallback) {
   list = list.map((f) => String(f).trim()).filter(Boolean);
   const out = new Set();
   for (const f of list) {
-    if (f === '*all') ALL_FIELDS.forEach((x) => out.add(x));
-    else if (f === '*navigable') ALL_FIELDS.filter((x) => !HEAVY.has(x)).forEach((x) => out.add(x));
+    if (f === '*all') { ALL_FIELDS.forEach((x) => out.add(x)); out.add(ALL_CUSTOM); }
+    else if (f === '*navigable') { ALL_FIELDS.filter((x) => !HEAVY.has(x)).forEach((x) => out.add(x)); out.add(ALL_CUSTOM); }
     else if (!f.startsWith('-')) out.add(f);
   }
   for (const f of list) if (f.startsWith('-')) out.delete(f.slice(1));
@@ -136,6 +145,8 @@ export function serializeIssuesV3(rows, { fields, expand = '' } = {}) {
     return projects.get(id);
   };
   const sprintRow = db.prepare('SELECT * FROM sprints WHERE id = ?');
+  const customDefs = new Map();
+  const customFor = (pid) => { if (!customDefs.has(pid)) customDefs.set(pid, projectCustomFields(pid)); return customDefs.get(pid); };
   const issueRow = db.prepare('SELECT * FROM issues WHERE id = ?');
 
   return rows.map((r) => {
@@ -158,12 +169,44 @@ export function serializeIssuesV3(rows, { fields, expand = '' } = {}) {
       };
     }
     if (has('labels')) f.labels = JSON.parse(r.labels || '[]');
-    if (has('components')) f.components = [];
-    if (has('fixVersions')) f.fixVersions = [];
-    if (has('versions')) f.versions = [];
-    if (has('issuelinks')) f.issuelinks = [];
+    const ver = (v) => ({ self: `${publicUrl()}/rest/api/3/version/${v.id}`, ...serializeVersion(v) });
+    if (has('components')) f.components = issueComponents(r.id).map((c) => ({ self: `${publicUrl()}/rest/api/3/component/${c.id}`, ...serializeComponent(c) }));
+    if (has('fixVersions')) f.fixVersions = issueVersions(r.id, 'fix').map(ver);
+    if (has('versions')) f.versions = issueVersions(r.id, 'affects').map(ver);
+    if (has('issuelinks')) {
+      f.issuelinks = issueLinksOf(r.id, (id) => {
+        const p = issueRow.get(id);
+        return p && { id: String(p.id), key: p.key, self: `${publicUrl()}/rest/api/3/issue/${p.id}`, fields: { summary: p.summary, status: statusV3(statuses.get(p.status_id)), priority: priorityV3(p.priority), issuetype: issueTypeV3(p.type) } };
+      }).map((l) => ({ ...l, self: `${publicUrl()}/rest/api/3/issueLink/${l.id}`, type: { ...l.type, self: `${publicUrl()}/rest/api/3/issueLinkType/${l.type.id}` } }));
+    }
+    if (has('environment')) f.environment = r.environment ? textToAdf(r.environment) : null;
+    if (has('startdate')) f.startdate = r.start_date ?? null;
+    if (has('timetracking')) f.timetracking = timetracking(r);
+    if (has('timeoriginalestimate')) f.timeoriginalestimate = r.original_estimate ?? null;
+    if (has('timeestimate')) f.timeestimate = r.remaining_estimate ?? null;
+    if (has('timespent')) f.timespent = r.time_spent ?? null;
+    if (has('aggregatetimeoriginalestimate')) f.aggregatetimeoriginalestimate = r.original_estimate ?? null;
+    if (has('aggregatetimeestimate')) f.aggregatetimeestimate = r.remaining_estimate ?? null;
+    if (has('aggregatetimespent')) f.aggregatetimespent = r.time_spent ?? null;
+    if (has('worklog')) {
+      const worklogs = db.prepare('SELECT * FROM worklogs WHERE issue_id = ? ORDER BY started, id').all(r.id).map((w) => ({ ...serializeWorklog(w, user), timeSpent: formatDuration(w.time_spent) }));
+      f.worklog = { startAt: 0, maxResults: worklogs.length, total: worklogs.length, worklogs };
+    }
+    if (has(FLAGGED_FIELD)) f[FLAGGED_FIELD] = r.flagged ? [{ self: `${publicUrl()}/rest/api/3/customFieldOption/10019`, value: 'Impediment', id: '10019' }] : null;
+    if (has(SEVERITY_FIELD)) f[SEVERITY_FIELD] = r.severity ? { value: r.severity, id: r.severity } : null;
+    const custom = JSON.parse(r.custom || '{}');
+    for (const c of customFor(r.project_id)) {
+      const k = customKey(c.id);
+      if (!has(k) && !has(ALL_CUSTOM)) continue;
+      const v = custom[c.id];
+      f[k] = v == null ? null
+        : c.type === 'select' ? { value: v, id: v }
+          : c.type === 'multiselect' ? v.map((x) => ({ value: x, id: x }))
+            : c.type === 'user' ? user(v)
+              : c.type === 'paragraph' ? textToAdf(v) : v;
+    }
     if (has('duedate')) f.duedate = r.due_date ?? null;
-    if (has('resolution')) f.resolution = r.resolution ? { id: '10000', name: r.resolution, description: 'Work has been completed on this issue.' } : null;
+    if (has('resolution')) f.resolution = r.resolution ? { id: String(10000 + Math.max(0, RESOLUTIONS.indexOf(r.resolution))), name: r.resolution, description: '' } : null;
     if (has('resolutiondate')) f.resolutiondate = r.resolved_at ?? null;
     if (has('created')) f.created = r.created_at;
     if (has('updated')) f.updated = r.updated_at;
@@ -210,7 +253,7 @@ export function serializeIssuesV3(rows, { fields, expand = '' } = {}) {
 }
 
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fieldName = (k) => ({ [STORY_POINTS_FIELD]: 'Story Points', [SPRINT_FIELD]: 'Sprint', issuetype: 'Issue Type', duedate: 'Due date', resolutiondate: 'Resolved', statuscategorychangedate: 'Status Category Changed' }[k] ?? k.charAt(0).toUpperCase() + k.slice(1));
+const fieldName = (k) => ({ [STORY_POINTS_FIELD]: 'Story Points', [SPRINT_FIELD]: 'Sprint', [FLAGGED_FIELD]: 'Flagged', [SEVERITY_FIELD]: 'Severity', fixVersions: 'Fix versions', versions: 'Affects versions', issuelinks: 'Linked Issues', timetracking: 'Time tracking', startdate: 'Start date', issuetype: 'Issue Type', duedate: 'Due date', resolutiondate: 'Resolved', statuscategorychangedate: 'Status Category Changed' }[k] ?? k.charAt(0).toUpperCase() + k.slice(1));
 
 export function commentV3(c) {
   const author = serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(c.author_id));
@@ -230,10 +273,38 @@ export function fieldList() {
     sys('reporter', 'Reporter', 'user'), sys('project', 'Project', 'project'), sys('labels', 'Labels', 'array'),
     sys('parent', 'Parent', 'issuelink'), sys('duedate', 'Due date', 'date'), sys('resolution', 'Resolution', 'resolution'),
     sys('resolutiondate', 'Resolved', 'datetime'), sys('created', 'Created', 'datetime'), sys('updated', 'Updated', 'datetime'),
-    sys('components', 'Components', 'array'), sys('fixVersions', 'Fix versions', 'array'),
+    sys('components', 'Components', 'array', { schema: { type: 'array', items: 'component', system: 'components' }, clauseNames: ['component'] }),
+    sys('fixVersions', 'Fix versions', 'array', { schema: { type: 'array', items: 'version', system: 'fixVersions' }, clauseNames: ['fixVersion'] }),
+    sys('versions', 'Affects versions', 'array', { schema: { type: 'array', items: 'version', system: 'versions' }, clauseNames: ['affectedVersion'] }),
+    sys('environment', 'Environment', 'string'), sys('issuelinks', 'Linked Issues', 'array', { schema: { type: 'array', items: 'issuelinks', system: 'issuelinks' }, clauseNames: ['issueLink'] }),
+    sys('timetracking', 'Time tracking', 'timetracking', { navigable: false }), sys('timeoriginalestimate', 'Original estimate', 'number', { clauseNames: ['originalEstimate'] }),
+    sys('timeestimate', 'Remaining Estimate', 'number', { clauseNames: ['remainingEstimate'] }), sys('timespent', 'Time Spent', 'number', { clauseNames: ['timeSpent'] }),
+    sys('worklog', 'Log Work', 'array', { navigable: false }),
+    { id: FLAGGED_FIELD, key: FLAGGED_FIELD, name: 'Flagged', custom: true, orderable: true, navigable: true, searchable: true, clauseNames: ['cf[10021]', 'Flagged'], schema: { type: 'array', items: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:multicheckboxes', customId: 10021 } },
+    { id: SEVERITY_FIELD, key: SEVERITY_FIELD, name: 'Severity', custom: true, orderable: true, navigable: true, searchable: true, clauseNames: ['cf[10200]', 'Severity'], schema: { type: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:select', customId: 10200 } },
+    { id: 'startdate', key: 'startdate', name: 'Start date', custom: false, orderable: true, navigable: true, searchable: true, clauseNames: ['startDate'], schema: { type: 'date', system: 'startdate' } },
+    ...customFieldList(),
     { id: STORY_POINTS_FIELD, key: STORY_POINTS_FIELD, name: 'Story Points', untranslatedName: 'Story point estimate', custom: true, orderable: true, navigable: true, searchable: true, clauseNames: ['cf[10016]', 'Story Points', 'Story point estimate'], schema: { type: 'number', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:float', customId: 10016 } },
     { id: SPRINT_FIELD, key: SPRINT_FIELD, name: 'Sprint', custom: true, orderable: true, navigable: true, searchable: true, clauseNames: ['cf[10020]', 'Sprint'], schema: { type: 'array', items: 'json', custom: 'com.pyxis.greenhopper.jira:gh-sprint', customId: 10020 } },
   ];
+}
+
+const CUSTOM_SCHEMA = {
+  text: { type: 'string', custom: 'textfield' }, paragraph: { type: 'string', custom: 'textarea' }, number: { type: 'number', custom: 'float' },
+  date: { type: 'date', custom: 'datepicker' }, select: { type: 'option', custom: 'select' }, multiselect: { type: 'array', items: 'option', custom: 'multiselect' },
+  user: { type: 'user', custom: 'userpicker' }, url: { type: 'string', custom: 'url' },
+};
+export const customSchema = (c) => {
+  const s = CUSTOM_SCHEMA[c.type];
+  return { ...s, custom: `com.atlassian.jira.plugin.system.customfieldtypes:${s.custom}`, customId: 20000 + Number(c.id) };
+};
+/** Every project's own fields, as Jira lists custom fields. */
+function customFieldList() {
+  return db.prepare('SELECT * FROM custom_fields ORDER BY project_id, position, id').all().map((c) => ({
+    id: customKey(c.id), key: customKey(c.id), name: c.name, untranslatedName: c.name, custom: true, orderable: true, navigable: true, searchable: true,
+    clauseNames: [`cf[${20000 + c.id}]`, c.name], schema: customSchema(c),
+    scope: { type: 'PROJECT', project: { id: String(c.project_id) } },
+  }));
 }
 
 /** Runs a JQL search for a user; used by /search/jql and by the built-in Insights (ProDash) module. */

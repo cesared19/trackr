@@ -17,6 +17,6 @@ const csvOf = (req) => {
 
 importer.post('/jira/preview', (req, res) => res.json(analyze(csvOf(req))));
 importer.post('/jira', (req, res) => {
-  const { people, projects } = req.body ?? {};
-  res.json(importJira(csvOf(req), { people: people ?? {}, projects: projects ?? {}, actorId: req.user.id }));
+  const { people, projects, updateExisting } = req.body ?? {};
+  res.json(importJira(csvOf(req), { people: people ?? {}, projects: projects ?? {}, actorId: req.user.id, updateExisting: !!updateExisting }));
 });

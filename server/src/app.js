@@ -8,6 +8,7 @@ import { attachments } from './routes/attachments.js';
 import { integrations } from './routes/integrations.js';
 import { dashboards } from './routes/dashboards.js';
 import { v3 } from './routes/v3.js';
+import { fieldsApi } from './routes/fieldsApi.js';
 import { avatars } from './routes/avatars.js';
 import { setup } from './routes/setup.js';
 import { importer } from './routes/importer.js';
@@ -32,13 +33,16 @@ export function createApp() {
   app.use('/rest/auth/1', session);
   app.use('/rest/setup/1.0', setup); // first-run setup and server settings
   app.use('/rest/api/2', attachments);
+  app.use('/rest/api/2', fieldsApi);
   app.use('/rest/api/2', api);
   app.use('/rest/api/3', attachments);
+  app.use('/rest/api/3', fieldsApi);
   app.use('/rest/api/3', v3);
   app.use('/rest', integrations);
   app.use('/rest', dashboards);
   // Jira's internal sprint-report path, kept for scripts that already call it
   app.get('/rest/greenhopper/1.0/rapid/charts/sprintreport', authenticate, (req, res) => res.json(sprintReport(req.query.sprintId)));
+  app.use('/rest/api/latest', fieldsApi);
   app.use('/rest/api/latest', api);
   app.use('/rest/agile/1.0', agile);
   app.use('/rest/insights/1.0', insights); // ProDash, built in
