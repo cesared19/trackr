@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { db, HttpError } from './db.js';
 import { setViewer } from './viewer.js';
 import { getSetting } from './settings.js';
+import { wrongPasswordByAccount, wrongPasswordByAddress, minutes } from './rateLimit.js';
 
 export function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -41,14 +42,23 @@ export function authenticate(req, _res, next) {
   const header = req.get('authorization') || '';
   let user;
   if (header.startsWith('Bearer ')) {
-    user = db.prepare(
-      `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.active = 1`
+    const row = db.prepare(
+      `SELECT u.*, s.created_at AS session_created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.active = 1`
     ).get(header.slice(7));
+    // sign-ins expire after System settings → Sign-in → "Sign people out after"
+    const days = Number(getSetting('sessionMaxDays')) || 0;
+    if (row && days && Date.now() - Date.parse(row.session_created_at) > days * 86400_000) {
+      db.prepare('DELETE FROM sessions WHERE token = ?').run(header.slice(7));
+      throw new HttpError(401, 'Your sign-in has expired. Sign in again.');
+    }
+    if (row) { delete row.session_created_at; user = row; }
   } else if (header.startsWith('Basic ')) {
     // email:password, or email:api-token (preferred for integrations and scripts)
     const [email, ...rest] = Buffer.from(header.slice(6), 'base64').toString().split(':');
     const secret = rest.join(':');
     const u = db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(email);
+    const wait = wrongPasswordByAccount.blocked(String(email).toLowerCase()) || wrongPasswordByAddress.blocked(req.ip);
+    if (wait && !secret.startsWith('trk_')) throw new HttpError(429, `Too many wrong passwords. Try again in ${minutes(wait)}, or use an API token.`);
     if (u) {
       const tok = secret.startsWith('trk_') && db.prepare('SELECT id FROM api_tokens WHERE user_id = ? AND token_hash = ?').get(u.id, hashToken(secret));
       if (tok) {
@@ -60,6 +70,10 @@ export function authenticate(req, _res, next) {
         user = u;
       }
     }
+  }
+  if (!user && header.startsWith('Basic ')) {
+    wrongPasswordByAccount.hit(Buffer.from(header.slice(6), 'base64').toString().split(':')[0].toLowerCase());
+    wrongPasswordByAddress.hit(req.ip);
   }
   if (!user) throw new HttpError(401, 'You are not authenticated.');
   req.user = user;

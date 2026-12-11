@@ -9,6 +9,7 @@ import { ErrorBanner, Spinner, timeAgo } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
 import { GoogleMark } from './Login.jsx';
 import GoogleGroupsSync from './GoogleGroupsSync.jsx';
+import { Provisioning, Sessions } from './Provisioning.jsx';
 
 const OUTCOME = { 'signed-in': 'Signed in', linked: 'Linked', created: 'Account created', refused: 'Refused', failed: 'Failed', tested: 'Test' };
 
@@ -48,6 +49,8 @@ export default function SignInSettings() {
 
       <GoogleGroupsSync />
 
+      <Provisioning />
+
       <section className="settings-card">
         <h2>Passwords</h2>
         <div className="radio-cards" role="radiogroup" aria-label="Password sign-in">
@@ -64,6 +67,8 @@ export default function SignInSettings() {
         </div>
         {data.passwordSignInLocked && <p className="muted small">Set by the TRACKR_PASSWORD_SIGNIN environment variable.</p>}
       </section>
+
+      <Sessions days={data.sessionMaxDays} locked={data.sessionMaxDaysLocked} onSaved={setData} />
 
       <section className="settings-card">
         <h2>Recent sign-ins</h2>

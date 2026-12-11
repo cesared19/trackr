@@ -16,6 +16,7 @@ import { publicUrl, serializeUser } from './issues.js';
 import { serializeMe } from './userTypes.js';
 import { getSetting, saveSettings, lockedByEnv } from './settings.js';
 import { seal, open } from './secretBox.js';
+import { limiter } from './rateLimit.js';
 
 const GOOGLE_ISSUER = 'https://accounts.google.com';
 /** What each kind of provider is. `oidc` takes its issuer and name from the admin's settings. */
@@ -309,10 +310,19 @@ function takeHandoff(code, kindOf) {
   return JSON.parse(row.payload);
 }
 
+// a generous per-address limit on starting and finishing sign-ins (stops floods, not people)
+const ssoRequests = limiter('sso', { max: 120, windowMs: 60_000 });
+const ssoLimit = (req, _res, next) => {
+  const wait = ssoRequests.blocked(req.ip);
+  if (wait) throw new HttpError(429, `Too many sign-in attempts. Try again in ${wait} seconds.`);
+  ssoRequests.hit(req.ip);
+  next();
+};
+
 // /rest/auth/1/sso: start a sign-in, and swap the one-time code for a session
 export const ssoAuth = Router();
-ssoAuth.post('/sso/:provider/start', start);
-ssoAuth.post('/sso/exchange', (req, res) => {
+ssoAuth.post('/sso/:provider/start', ssoLimit, start);
+ssoAuth.post('/sso/exchange', ssoLimit, (req, res) => {
   const h = takeHandoff(req.body?.code, 'session');
   if (!h) throw new HttpError(400, 'This sign-in has expired. Try again.');
   // an app's sign-in: only the app that started it knows the verifier
@@ -324,7 +334,11 @@ ssoAuth.post('/sso/exchange', (req, res) => {
   res.json({ session: { name: 'token', value: createSession(user.id) }, user: serializeMe(user) });
 });
 /** GET /auth/callback/:provider, outside /rest: where providers send people back */
-export const ssoCallback = (req, res, next) => callback(req, res).catch(next);
+export const ssoCallback = (req, res, next) => {
+  if (ssoRequests.blocked(req.ip)) return res.status(429).type('text').send('Too many sign-in attempts. Wait a minute and try again.');
+  ssoRequests.hit(req.ip);
+  callback(req, res).catch(next);
+};
 /** GET /auth/sso/:provider/app?challenge=…: where the apps start, in the system browser */
 export const ssoAppStart = (req, res, next) => appStart(req, res).catch((e) => {
   if (!(e instanceof HttpError)) return next(e);
@@ -339,6 +353,8 @@ function describe() {
     appUrlOk: urlOk(),
     passwordSignIn: getSetting('passwordSignIn'),
     passwordSignInLocked: lockedByEnv('passwordSignIn'),
+    sessionMaxDays: Number(getSetting('sessionMaxDays')) || 0,
+    sessionMaxDaysLocked: lockedByEnv('sessionMaxDays'),
     providers: Object.keys(PROVIDERS).map((id) => {
       const { clientSecret, ...cfg } = providerConfig(id);
       return { id, name: PROVIDERS[id].label(cfg), ...cfg, ready: ready(cfg, id), redirectUri: redirectUri(id) };
@@ -350,6 +366,10 @@ function describe() {
 export const signInAdmin = Router();
 signInAdmin.use(authenticate, requireAdmin);
 signInAdmin.get('/', (_req, res) => res.json(describe()));
+signInAdmin.put('/sessions', (req, res) => {
+  saveSettings({ sessionMaxDays: String(req.body?.sessionMaxDays ?? '0') });
+  res.json(describe());
+});
 
 signInAdmin.put('/providers/:id', (req, res) => {
   const id = req.params.id;

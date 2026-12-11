@@ -60,6 +60,7 @@ export default function People() {
                   </span>
                 ))}
                 {p.hasPassword && <span className="signin-chip">Password</span>}
+                {p.provisioned && <span className="signin-chip" title="Created and kept up to date by your identity provider (SCIM)">Provisioned</span>}
                 {!p.hasPassword && !(p.signIn ?? []).length && <span className="muted">—</span>}
               </td>}
               <td>{p.active ? <span className="lozenge lozenge-done">Active</span> : <span className="lozenge lozenge-todo">Deactivated</span>}</td>

@@ -108,7 +108,7 @@ function GroupDetail({ id, groups, onEdit, onNew, onChanged, onDeleted }) {
       <div className="group-card-head">
         <div>
           <div className="muted small">{[...g.path, ''].join(' › ')}{KIND[g.kind].label}</div>
-          <h2><GroupIcon kind={g.kind} size={20} /> {g.name} {g.source === 'google' && <span className="signin-chip" title={`Synced with ${g.sourceEmail}`}>From Google</span>}</h2>
+          <h2><GroupIcon kind={g.kind} size={20} /> {g.name} {g.source === 'google' && <span className="signin-chip" title={`Synced with ${g.sourceEmail}`}>From Google</span>}{g.source === 'scim' && <span className="signin-chip" title="Pushed by your identity provider (SCIM)">From your identity provider</span>}</h2>
           {g.description && <p className="muted">{g.description}</p>}
           <p className="small">{plural(g.memberCount, 'person', 'people')}{g.memberCount !== g.directMemberCount && ` (${g.directMemberCount} directly, the rest through the ${KIND[g.kind].inside} inside)`}</p>
         </div>
@@ -119,6 +119,7 @@ function GroupDetail({ id, groups, onEdit, onNew, onChanged, onDeleted }) {
       </div>
 
       <h3>People</h3>
+      {g.source === 'scim' && <p className="muted small">Pushed by your identity provider (SCIM): change its people there.</p>}
       {g.source === 'google' && <p className="muted small">Synced with the Google group {g.sourceEmail}: change its people in Google, Trackr follows at the next sync (<Link to="/admin/sign-in">Sign-in → Google groups</Link>).</p>}
       {!g.source && <form className="add-member" onSubmit={(e) => {
         e.preventDefault();
@@ -207,7 +208,7 @@ function GroupForm({ group, draft, groups, onClose, onSaved }) {
           ))}
         </div>
         <label>Name <input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required maxLength={120} disabled={!!group?.source} />
-          {group?.source && <span className="muted small">Comes from Google; rename it there.</span>}</label>
+          {group?.source && <span className="muted small">Comes from {group.source === 'google' ? 'Google' : 'your identity provider'}; rename it there.</span>}</label>
         {f.kind !== 'org' && (
           <label>Sits in
             <Select value={f.parentId ?? ''} onChange={(e) => setF({ ...f, parentId: e.target.value })} aria-label="Sits in">

@@ -111,7 +111,17 @@ In ⚙ → **System settings → Sign-in**, turn on **Continue with Google**:
 
 Trackr links people the first time they sign in, by their verified email address, so existing people keep their work; or, with **Create a Trackr account…** on, it makes an account (with the user type you choose) for anyone from an allowed domain. **Passwords** can stay on for everyone, or be kept for administrators only (sign-up is then off); Trackr won't let that setting, or turning Google off, lock everyone out, and API tokens keep working for scripts. **People** shows how each person signs in, and **Recent sign-ins** on the Sign-in page lists who signed in, was refused and why.
 
-The same page takes **any other OpenID Connect provider** (Microsoft Entra ID, Okta, Keycloak…) with its issuer address, client ID and secret. Trackr's address (System settings → Server, or `APP_URL`) must start with `https://`. The client secret is stored encrypted, with a key in `secret.key` next to the database (or from `TRACKR_SECRET_KEY`): back it up along with the database. Bitrix24 sign-in, directory sync and sign-in in the apps are the next phases of [docs/SSO-PLAN.md](docs/SSO-PLAN.md); the iOS, Android, macOS and Windows apps still sign in with a password for now.
+The same page takes **any other OpenID Connect provider** (Microsoft Entra ID, Okta, Keycloak…) with its issuer address, client ID and secret. Trackr's address (System settings → Server, or `APP_URL`) must start with `https://`. The client secret is stored encrypted, with a key in `secret.key` next to the database (or from `TRACKR_SECRET_KEY`): back it up along with the database.
+
+**In the apps.** Google doesn't allow signing in inside an app's own window, so the iOS, Android, macOS and Windows apps sign in in the system browser and come back to the app through its `trackr://signed-in` link. The app keeps a secret that the one-time code only works with, so another app that catches the link gets nothing. This needs app builds from this version (older builds keep password sign-in).
+
+**Google groups.** On the same page, Trackr can keep chosen **Google Workspace groups** in step with its [groups and teams](#groups-organizations-teams-and-groups): their names and members (including members of groups inside them). Give such a group a role in a project and access follows Google: someone added to the Google group gets in at the next sync, someone removed loses access. A Workspace super-admin creates a service account with a JSON key (Admin SDK API enabled) and allows its client ID the scope `https://www.googleapis.com/auth/admin.directory.group.readonly` under *Domain-wide delegation*; then add the key and an administrator for Trackr to act as, choose the groups (as new teams or groups, or linked to existing ones), and sync now or daily. Synced groups are read-only in Trackr. People not in Trackr are listed, or get accounts when Google sign-in creates accounts for their domain. Needs outbound access to `oauth2.googleapis.com` and `admin.googleapis.com`.
+
+**Provisioning (SCIM 2.0).** Okta, Microsoft Entra ID, OneLogin and other identity providers can create Trackr accounts when people join, update them, deactivate them when they leave (their work stays; they're signed out at once), and push groups, at `https://<your Trackr>/scim/v2` with a token made on the Sign-in page (shown once, stored hashed, revocable). People already in Trackr with the same email are taken over rather than duplicated; Trackr won't let provisioning deactivate its last administrator.
+
+**Sign-ins** can expire after 1 to 90 days (Sign-in page, or `TRACKR_SESSION_DAYS`), on the web and in the apps; API tokens don't expire. After 10 wrong passwords for an account within 15 minutes, Trackr makes it wait (also for scripts using a password; API tokens still work).
+
+Bitrix24 sign-in and its department sync are still to do: see [docs/SSO-PLAN.md](docs/SSO-PLAN.md).
 
 ## Moving from Jira
 
@@ -243,6 +253,8 @@ The site name, public address, sign-up, email and time zone are set in the web U
 | `TRACKR_DATA_DIR` | the database's folder | Where Insights keeps its saved views (`views.json`) and the key that encrypts saved secrets (`secret.key`) |
 | `TRACKR_SECRET_KEY` | the `secret.key` file | Key for encrypting saved secrets such as a sign-in provider's client secret |
 | `TRACKR_PASSWORD_SIGNIN` | `everyone` | `admins`: password sign-in for administrators only (everyone else uses single sign-on) |
+| `TRACKR_SESSION_DAYS` | `0` | Sign people out after this many days (`0`: until they sign out) |
+| `TRACKR_APP_SCHEME` | `trackr` | The link scheme the apps register for single sign-on (only for apps built with another one) |
 | `ENCRYPTION_KEY` | made in `/data/cobord` | Whiteboards: encrypts the Jira, Confluence and SparkyTC tokens saved on boards |
 | `ANTHROPIC_API_KEY` | none | Whiteboards: Claude-written retrospective summaries |
 | `MAX_UPLOAD_MB` | `500` | Whiteboards: upload size limit per file |

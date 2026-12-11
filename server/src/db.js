@@ -290,6 +290,16 @@ db.exec(`CREATE TABLE IF NOT EXISTS directory_sync (
   last_sync_at TEXT,
   last_result  TEXT                           -- JSON summary of the last run
 )`);
+// SCIM provisioning (scim.js): an identity provider (Okta, Microsoft Entra…) creates, updates and deactivates people
+// and groups. People it manages keep its id here; tokens are stored as SHA-256 hashes.
+addColumn('users', 'scim_external_id', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS scim_tokens (
+  id           INTEGER PRIMARY KEY,
+  label        TEXT NOT NULL,
+  token_hash   TEXT NOT NULL UNIQUE,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  last_used_at TEXT
+)`);
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (

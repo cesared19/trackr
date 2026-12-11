@@ -107,7 +107,7 @@ groupsApi.put('/:id', requireAdmin, (req, res) => {
   if (kind !== g.kind && db.prepare('SELECT kind FROM groups WHERE parent_id = ?').all(g.id).some((c) => LEVEL[c.kind] <= LEVEL[kind])) {
     throw new HttpError(400, '', { kind: `Its ${kind === 'group' ? 'teams and groups' : 'teams'} would have to move out first.` });
   }
-  if (g.source && b.name !== undefined && b.name !== g.name) throw new HttpError(409, '', { name: `${g.name} gets its name from Google. Rename it there.` });
+  if (g.source && b.name !== undefined && b.name !== g.name) throw new HttpError(409, '', { name: `${g.name} gets its name from ${g.source === 'google' ? 'Google' : 'your identity provider'}. Rename it there.` });
   const name = checkName(b.name ?? g.name, parentId, g.id);
   db.prepare('UPDATE groups SET name = ?, kind = ?, parent_id = ?, description = ? WHERE id = ?')
     .run(name, kind, parentId, b.description !== undefined ? String(b.description) : g.description, g.id);
@@ -125,7 +125,8 @@ groupsApi.delete('/:id', requireAdmin, (req, res) => {
 });
 
 const managed = (g) => {
-  if (g.source) throw new HttpError(409, `${g.name}'s people come from Google (${g.source_email}). Change them there; Trackr follows at the next sync.`);
+  if (g.source === 'google') throw new HttpError(409, `${g.name}'s people come from Google (${g.source_email}). Change them there; Trackr follows at the next sync.`);
+  if (g.source) throw new HttpError(409, `${g.name}'s people come from your identity provider (SCIM). Change them there.`);
 };
 groupsApi.put('/:id/members/:accountId', requireAdmin, (req, res) => {
   const g = getGroup(req.params.id);

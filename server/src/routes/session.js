@@ -6,6 +6,7 @@ import { serializeUser } from '../issues.js';
 import { serializeMe } from '../userTypes.js';
 import { getSetting } from '../settings.js';
 import { setupRequiredFor } from './setup.js';
+import { wrongPasswordByAccount, wrongPasswordByAddress, minutes } from '../rateLimit.js';
 import { enabledProviders, passwordAllowedFor } from '../sso.js';
 
 export const session = Router();
@@ -22,9 +23,16 @@ session.get('/config', (_req, res) => {
 
 session.post('/session', (req, res) => {
   const { username, email, password } = req.body ?? {};
-  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email ?? username ?? ''));
-  if (!u || !u.active || !verifyPassword(String(password ?? ''), u.password_hash))
+  const account = String(email ?? username ?? '');
+  const wait = wrongPasswordByAccount.blocked(account.toLowerCase()) || wrongPasswordByAddress.blocked(req.ip);
+  if (wait) throw new HttpError(429, `Too many wrong passwords. Try again in ${minutes(wait)}.`);
+  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(account);
+  if (!u || !u.active || !verifyPassword(String(password ?? ''), u.password_hash)) {
+    wrongPasswordByAccount.hit(account.toLowerCase());
+    wrongPasswordByAddress.hit(req.ip);
     throw new HttpError(401, 'Sorry, your email or password is incorrect.');
+  }
+  wrongPasswordByAccount.clear(account.toLowerCase());
   if (!passwordAllowedFor(u)) throw new HttpError(403, 'Sign in with your organization\'s account instead: passwords are for administrators only here.');
   res.json({ session: { name: 'token', value: createSession(u.id) }, user: serializeMe(u) });
 });

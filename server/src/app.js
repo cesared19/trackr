@@ -26,6 +26,7 @@ import { enforceProjectAccess, accessApi } from './permissions.js';
 import { groupsApi, jiraGroupsApi } from './groups.js';
 import { ssoAuth, ssoCallback, ssoAppStart, signInAdmin } from './sso.js';
 import { directoryApi } from './directory.js';
+import { scimApi, scimTokensApi } from './scim.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/rest/sparkytc/1.0/import', sparkyImportApi);
   app.use('/rest/sparkytc/1.0', sparkyApi); // SparkyTC (test management) sign-in and import
   app.use('/rest/trackr/1.0/sign-in', signInAdmin); // System settings → Sign-in
+  app.use('/rest/trackr/1.0/scim-tokens', scimTokensApi); // System settings → Sign-in → Provisioning
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
   app.use('/rest/trackr/1.0', accessApi); // project access level and members
@@ -83,6 +85,7 @@ export function createApp() {
   app.use('/rest', (_req, res) => res.status(404).json({ errorMessages: ['Not found'] }));
   // where Google (or another provider) sends people back after they sign in
   app.get('/auth/callback/:provider', ssoCallback);
+  app.use('/scim/v2', scimApi); // SCIM 2.0: Okta, Microsoft Entra… create, update and deactivate people and groups
   app.get('/auth/sso/:provider/app', ssoAppStart); // the apps start signing in here, in the system browser
 
   // Serve the built web client in production
