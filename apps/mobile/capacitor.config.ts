@@ -13,6 +13,8 @@ const config: CapacitorConfig = {
 		cleartext: true,
 		androidScheme: 'https',
 	},
+	// lets Trackr's pages know they run in the app (TrackrApp/2: signs in with Google through the system browser)
+	appendUserAgent: 'TrackrApp/2 (mobile)',
 	android: { allowMixedContent: true },
 	ios: { contentInset: 'never', limitsNavigationsToAppBoundDomains: false },
 	plugins: {

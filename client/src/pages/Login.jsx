@@ -16,6 +16,20 @@ export function GoogleMark({ size = 18 }) {
     </svg>
   );
 }
+/**
+ * Inside Trackr's apps, Google doesn't allow signing in in the app's own window: the app does it in the system browser.
+ * The desktop app offers window.trackrNative.signIn; the iOS and Android apps (user agent "TrackrApp/2 (mobile)")
+ * do it from their own start page. Returns null in a normal browser.
+ */
+function appSignIn() {
+  if (window.trackrNative?.signIn) return (id, next) => window.trackrNative.signIn(id, next);
+  if (/TrackrApp\/\d+ \(mobile\)/.test(navigator.userAgent)) {
+    const local = /Android/i.test(navigator.userAgent) ? 'https://localhost' : 'capacitor://localhost';
+    return (id, next) => window.location.assign(`${local}/index.html?${new URLSearchParams({ sso: id, server: window.location.origin, next })}`);
+  }
+  return null;
+}
+
 const ProviderIcon = ({ id }) => (id === 'google' ? <GoogleMark /> : <KeyRound size={18} />);
 
 export default function Login() {
@@ -51,9 +65,11 @@ export default function Login() {
     const code = params.get('sso');
     if (!code || exchanged.current) return;
     exchanged.current = true;
+    // from an app, the code comes with the app's secret verifier after # (never sent to the server in the address)
+    const verifier = new URLSearchParams(window.location.hash.slice(1)).get('verifier') ?? undefined;
     const keep = new URLSearchParams(params); keep.delete('sso'); keep.delete('ssoError');
     setParams(keep, { replace: true });
-    api.ssoExchange(code).then(finish).catch((e) => { setError(e); setBusy(false); });
+    api.ssoExchange(code, verifier).then(finish).catch((e) => { setError(e); setBusy(false); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -67,6 +83,8 @@ export default function Login() {
   const sso = async (id) => {
     setBusy(true); setError(null);
     try {
+      const inApp = appSignIn();
+      if (inApp) { await inApp(id, next); setBusy(false); return; }
       const { url } = await api.ssoStart(id, { returnTo: next });
       window.location.assign(url);
     } catch (err) { setError(err); setBusy(false); }

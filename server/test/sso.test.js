@@ -197,3 +197,44 @@ test('any other OpenID Connect provider through the same settings; unlinking', a
   const un = await call('DELETE', `/rest/trackr/1.0/sign-in/identities/${ID.bob}/oidc`);
   assert.deepEqual(un.body.identities.map((i) => i.provider), ['google']);
 });
+
+test('apps: system-browser sign-in hands a code to the app, good only with the app\'s verifier', async () => {
+  const crypto = await import('node:crypto');
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  /** The app opens /auth/sso/…/app in the system browser; returns the deep link the page hands back. */
+  const appSignIn = async (claims, ch = challenge) => {
+    mock.next(claims);
+    const s = await fetch(`${base}/auth/sso/oidc/app?challenge=${ch}&returnTo=/issues`, { redirect: 'manual' });
+    if (s.status !== 302) return { status: s.status, html: await s.text() };
+    const cookie = s.headers.get('set-cookie').split(';')[0];
+    const back = new URL((await fetch(s.headers.get('location'), { redirect: 'manual' })).headers.get('location'));
+    const page = await fetch(base + back.pathname + back.search, { headers: { cookie } });
+    const html = await page.text();
+    const link = new URL(html.match(/href="([^"]+)"/)[1].replace(/&amp;/g, '&'));
+    return { status: page.status, html, link, code: link.searchParams.get('code'), error: link.searchParams.get('error') };
+  };
+  const bob = { sub: 'o-bob', email: 'bob@acme.com', email_verified: true };
+  const r = await appSignIn(bob);
+  assert.equal(r.link.protocol, 'trackr:');
+  assert.equal(r.link.searchParams.get('next'), '/issues');
+  assert.match(r.html, /Going back to the Trackr app/);
+  const sessions = db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n;
+  const stolen = await call('POST', '/rest/auth/1/sso/exchange', { code: r.code, verifier: 'not-the-app' }, null);
+  assert.equal(stolen.status, 400);
+  assert.match(stolen.body.errorMessages[0], /another app/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, sessions, 'no session made');
+  // a web-style exchange (no verifier) doesn't work for an app's code either
+  const r2 = await appSignIn(bob);
+  assert.equal((await exchange(r2.code)).status, 400);
+  const r3 = await appSignIn(bob);
+  const ok = await call('POST', '/rest/auth/1/sso/exchange', { code: r3.code, verifier }, null);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.user.displayName, 'Bob');
+  // refusals and old apps go back to the app with the reason
+  const refused = await appSignIn({ sub: 'o-z', email: 'z@elsewhere.com', email_verified: true });
+  assert.match(refused.error, /Use your acme.com/);
+  const old = await appSignIn(bob, 'short');
+  assert.equal(old.status, 400);
+  assert.match(old.html, /trackr:\/\/signed-in\?error=Update\+the\+Trackr\+app/);
+});

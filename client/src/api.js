@@ -63,7 +63,7 @@ export const api = {
   register: (b) => request('POST', '/rest/auth/1/register', b),
   // single sign-on: start (returns the provider's address) and swap the one-time code for a session
   ssoStart: (provider, body = {}) => request('POST', `/rest/auth/1/sso/${provider}/start`, body),
-  ssoExchange: (code) => request('POST', '/rest/auth/1/sso/exchange', { code }),
+  ssoExchange: (code, verifier) => request('POST', '/rest/auth/1/sso/exchange', { code, verifier }),
   signInSettings: () => request('GET', '/rest/trackr/1.0/sign-in'),
   saveSignInProvider: (id, b) => request('PUT', `/rest/trackr/1.0/sign-in/providers/${id}`, b),
   savePasswordSignIn: (passwordSignIn) => request('PUT', '/rest/trackr/1.0/sign-in/password', { passwordSignIn }),

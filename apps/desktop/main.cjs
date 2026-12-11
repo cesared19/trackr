@@ -2,6 +2,7 @@
 // First launch shows connect.html to choose the server; the address is kept in the user's app data folder.
 const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require('electron')
 const fs = require('node:fs')
+const crypto = require('node:crypto')
 const path = require('node:path')
 
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
@@ -84,6 +85,53 @@ ipcMain.handle('trackr:set-server', (_e, url) => {
 	writeConfig({ server: u.origin + u.pathname.replace(/\/+$/, '') })
 })
 ipcMain.on('trackr:open', (_e, url) => win?.loadURL(url + '/your-work'))
+
+// ---- single sign-on ----
+// Google doesn't allow signing in inside an app's window, so sign-in happens in the default browser, which comes back
+// to trackr://signed-in with a one-time code. The code only works with a secret verifier that stays here.
+const SCHEME = 'trackr'
+let pendingSso = null // { verifier, server, at }
+ipcMain.handle('trackr:sign-in', (_e, provider, next) => {
+	const server = readConfig().server
+	if (!server || !/^[a-z0-9-]+$/.test(String(provider))) throw new Error('No Trackr server chosen')
+	const verifier = crypto.randomBytes(32).toString('base64url')
+	const challenge = crypto.createHash('sha256').update(verifier).digest('base64url')
+	pendingSso = { verifier, server, at: Date.now() }
+	const back = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : '/'
+	shell.openExternal(`${server}/auth/sso/${provider}/app?challenge=${challenge}&returnTo=${encodeURIComponent(back)}`)
+	return true
+})
+function finishSso(link) {
+	let u
+	try { u = new URL(link) } catch { return }
+	if (u.protocol !== `${SCHEME}:` || u.host !== 'signed-in' || !win || win.isDestroyed()) return
+	const pending = pendingSso
+	pendingSso = null
+	const server = pending?.server || readConfig().server
+	if (!server) return
+	const code = u.searchParams.get('code')
+	const next = u.searchParams.get('next') || '/'
+	if (code && pending && Date.now() - pending.at < 15 * 60 * 1000) {
+		// after #, the verifier never reaches a server log; Trackr's sign-in page swaps code + verifier for a session
+		win.loadURL(`${server}/login?sso=${encodeURIComponent(code)}&next=${encodeURIComponent(next)}#verifier=${pending.verifier}`)
+	} else {
+		win.loadURL(`${server}/login?ssoError=${encodeURIComponent(u.searchParams.get('error') || 'Signing in took too long. Try again.')}`)
+	}
+	if (win.isMinimized()) win.restore()
+	win.focus()
+}
+const linkIn = (argv) => argv.find((a) => typeof a === 'string' && a.startsWith(`${SCHEME}://`))
+let launchLink = linkIn(process.argv) // Windows and Linux start the app with the link as an argument
+// macOS hands the link over as an event, possibly before the window exists
+app.on('open-url', (event, url) => {
+	event.preventDefault()
+	if (win && !win.isDestroyed()) return finishSso(url)
+	launchLink = url
+	if (app.isReady()) { createWindow(); afterLoad() } // macOS: running, but its window was closed
+})
+function afterLoad() {
+	if (launchLink) win.webContents.once('did-finish-load', () => { finishSso(launchLink); launchLink = null })
+}
 ipcMain.on('trackr:change-server', () => showConnect(true))
 
 function buildMenu() {
@@ -124,14 +172,20 @@ function buildMenu() {
 // One window: a second launch focuses the first
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-	app.on('second-instance', () => {
-		if (!win) return
+	app.on('second-instance', (_e, argv) => {
+		if (!win || win.isDestroyed()) return
+		const link = linkIn(argv)
+		if (link) return finishSso(link)
 		if (win.isMinimized()) win.restore()
 		win.focus()
 	})
+	// trackr:// links open this app (single sign-on comes back that way)
+	if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])])
+	else app.setAsDefaultProtocolClient(SCHEME)
 	app.whenReady().then(() => {
 		buildMenu()
 		createWindow()
+		afterLoad()
 		app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow())
 	})
 	app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit())

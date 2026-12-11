@@ -278,6 +278,7 @@ CREATE TABLE IF NOT EXISTS sign_in_log (
   detail   TEXT NOT NULL DEFAULT '',
   ip       TEXT
 );`);
+addColumn('sso_states', 'app_challenge', 'TEXT'); // an app's sign-in: SHA-256 of the verifier only that app holds
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (

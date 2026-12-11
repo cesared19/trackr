@@ -158,13 +158,15 @@ export function resolveUser(providerId, cfg, c) {
 const cookies = (req) => Object.fromEntries(String(req.headers.cookie ?? '').split(';').map((p) => p.trim().split('=')).filter(([k]) => k).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
 const safeReturn = (v) => (typeof v === 'string' && /^\/(?![/\\])/.test(v) ? v.slice(0, 500) : '/');
 
-async function start(req, res) {
-  const id = req.params.provider;
+// The deep link the iOS, Android, macOS and Windows apps register, to get back from the system browser
+const APP_SCHEME = /^[a-z][a-z0-9+.-]{1,30}$/.test(process.env.TRACKR_APP_SCHEME ?? '') ? process.env.TRACKR_APP_SCHEME : 'trackr';
+const CHALLENGE = /^[A-Za-z0-9_-]{43}$/; // base64url of a SHA-256
+
+/** Records a new sign-in and returns the provider's address to send the browser to. */
+async function beginFlow(req, res, { id, test = false, returnTo = '/', appChallenge = null }) {
   const kind = PROVIDERS[id];
   if (!kind) throw new HttpError(404, 'Unknown sign-in provider.');
   const cfg = providerConfig(id);
-  const test = req.body?.test === true;
-  if (test) { authenticate(req, res, () => {}); requireAdmin(req, res, () => {}); }
   if (!ready(cfg, id)) throw new HttpError(400, `Sign-in with ${kind.label(cfg)} isn't set up yet.`);
   if (!cfg.enabled && !test) throw new HttpError(400, `Sign-in with ${kind.label(cfg)} is turned off.`);
   if (!urlOk()) throw new HttpError(400, 'Single sign-on needs Trackr\'s address (System settings → Server) to start with https://.');
@@ -172,8 +174,8 @@ async function start(req, res) {
   try { doc = await discover(kind.issuer(cfg)); } catch (e) { throw new HttpError(502, `Couldn't reach ${kind.label(cfg)}: ${e.message}`); }
   const state = random(), verifier = random(48), nonce = random(), browser = random();
   db.prepare('DELETE FROM sso_states WHERE created_at < ?').run(Date.now() - FLOW_TTL);
-  db.prepare('INSERT INTO sso_states (state, provider, verifier, nonce, browser, return_to, test_by, created_at) VALUES (?,?,?,?,?,?,?,?)')
-    .run(state, id, verifier, nonce, sha256(browser), safeReturn(req.body?.returnTo), test ? req.user.id : null, Date.now());
+  db.prepare('INSERT INTO sso_states (state, provider, verifier, nonce, browser, return_to, test_by, app_challenge, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(state, id, verifier, nonce, sha256(browser), safeReturn(returnTo), test ? req.user.id : null, appChallenge, Date.now());
   // the callback must come back to the browser that started (stops someone signing you in to their account)
   res.setHeader('Set-Cookie', `${COOKIE}=${browser}; Path=/auth/callback; HttpOnly; SameSite=Lax; Max-Age=600${publicUrl().startsWith('https://') ? '; Secure' : ''}`);
   const url = new URL(doc.authorization_endpoint);
@@ -183,21 +185,57 @@ async function start(req, res) {
     ...kind.authParams(cfg),
   };
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  res.json({ url: url.toString() });
+  return url.toString();
+}
+
+// the web app: POST, answers with the address (and sets the cookie in this browser)
+async function start(req, res) {
+  const test = req.body?.test === true;
+  if (test) { authenticate(req, res, () => {}); requireAdmin(req, res, () => {}); }
+  res.json({ url: await beginFlow(req, res, { id: req.params.provider, test, returnTo: req.body?.returnTo }) });
+}
+
+// The apps open this in the system browser (Google doesn't allow signing in inside an app's web view). The app keeps a
+// secret verifier and sends only its SHA-256 here; the one-time code comes back through the app's deep link and is
+// only good together with that verifier, so another app catching the deep link gets nothing.
+async function appStart(req, res) {
+  const challenge = String(req.query.challenge ?? '');
+  if (!CHALLENGE.test(challenge)) throw new HttpError(400, 'Update the Trackr app to sign in this way.');
+  res.redirect(302, await beginFlow(req, res, { id: req.params.provider, returnTo: req.query.returnTo, appChallenge: challenge }));
+}
+
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+/** The page the system browser shows at the end of an app's sign-in: it hands over to the app through its deep link. */
+function backToApp(res, params) {
+  const link = `${APP_SCHEME}://signed-in?${new URLSearchParams(params)}`;
+  const ok = !!params.code;
+  res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer').type('html').send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back to Trackr</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f7f7fb;color:#1d1d2c}
+main{max-width:340px;padding:28px;text-align:center}a{display:inline-block;margin-top:14px;padding:10px 18px;border-radius:8px;background:#4c3fd1;color:#fff;text-decoration:none;font-weight:600}
+p{color:#5b5b70}@media(prefers-color-scheme:dark){body{background:#11121a;color:#e9e9f2}p{color:#a5a5b8}}</style></head>
+<body><main><h1>${ok ? 'Signed in' : 'Couldn\'t sign in'}</h1><p>${ok ? 'Going back to the Trackr app…' : esc(params.error)}</p>
+<a id="back" href="${esc(link)}">${ok ? 'Open Trackr' : 'Back to Trackr'}</a>
+<p style="font-size:13px">You can close this window afterwards.</p></main>
+<script>setTimeout(function(){location.replace(document.getElementById('back').href)},150)</script></body></html>`);
 }
 
 async function callback(req, res) {
   const id = req.params.provider;
   const kind = PROVIDERS[id];
+  let app = false; // known once the flow is found: an app's sign-in goes back to the app, not to /login
+  const refuse = (msg) => (app ? backToApp(res, { error: msg }) : res.redirect(303, `/login?ssoError=${encodeURIComponent(msg)}`));
   const fail = (msg, extra = {}) => {
     log(id ?? 'unknown', 'failed', { detail: msg, ip: req.ip, ...extra });
-    res.redirect(303, `/login?ssoError=${encodeURIComponent(msg)}`);
+    refuse(msg);
   };
   const clear = `${COOKIE}=; Path=/auth/callback; HttpOnly; SameSite=Lax; Max-Age=0`;
   res.setHeader('Set-Cookie', clear);
   if (!kind) return res.redirect(303, '/login');
   const flow = db.prepare('SELECT * FROM sso_states WHERE state = ?').get(String(req.query.state ?? ''));
   if (flow) db.prepare('DELETE FROM sso_states WHERE state = ?').run(flow.state); // one use
+  app = !!flow?.app_challenge;
   if (!flow || flow.provider !== id || Date.now() - flow.created_at > FLOW_TTL) return fail('This sign-in link has expired. Try again.');
   if (sha256(cookies(req)[COOKIE] ?? '') !== flow.browser) return fail('Start signing in from this browser\'s Trackr page.');
   const cfg = providerConfig(id);
@@ -255,10 +293,12 @@ async function callback(req, res) {
   } catch (e) {
     if (!(e instanceof Refused)) throw e;
     log(id, 'refused', { email: claims.email ?? null, detail: e.message, ip: req.ip });
-    return res.redirect(303, `/login?ssoError=${encodeURIComponent(e.message)}`);
+    return refuse(e.message);
   }
   log(id, outcome, { email: claims.email ?? null, userId: user.id, ip: req.ip });
-  const code = done('session', { token: createSession(user.id), userId: user.id });
+  // the session itself is made when the code is swapped, so a code nobody swaps (or swaps wrongly) leaves nothing behind
+  const code = done('session', { userId: user.id, appChallenge: flow.app_challenge ?? null });
+  if (app) return backToApp(res, { code, next: flow.return_to });
   res.redirect(303, `/login?sso=${code}&next=${encodeURIComponent(flow.return_to)}`);
 }
 
@@ -275,12 +315,21 @@ ssoAuth.post('/sso/:provider/start', start);
 ssoAuth.post('/sso/exchange', (req, res) => {
   const h = takeHandoff(req.body?.code, 'session');
   if (!h) throw new HttpError(400, 'This sign-in has expired. Try again.');
+  // an app's sign-in: only the app that started it knows the verifier
+  if (h.appChallenge && crypto.createHash('sha256').update(String(req.body?.verifier ?? '')).digest('base64url') !== h.appChallenge) {
+    throw new HttpError(400, 'This sign-in was started by another app. Try again.');
+  }
   const user = db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(h.userId);
   if (!user) throw new HttpError(401, 'Your Trackr account is deactivated.');
-  res.json({ session: { name: 'token', value: h.token }, user: serializeMe(user) });
+  res.json({ session: { name: 'token', value: createSession(user.id) }, user: serializeMe(user) });
 });
 /** GET /auth/callback/:provider, outside /rest: where providers send people back */
 export const ssoCallback = (req, res, next) => callback(req, res).catch(next);
+/** GET /auth/sso/:provider/app?challenge=…: where the apps start, in the system browser */
+export const ssoAppStart = (req, res, next) => appStart(req, res).catch((e) => {
+  if (!(e instanceof HttpError)) return next(e);
+  backToApp(res.status(e.status), { error: e.message });
+});
 
 // ---------------- System settings → Sign-in (admins) ----------------
 const passwordAdminsExist = () => db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND kind = 'person' AND password_hash != ''").get().n > 0;

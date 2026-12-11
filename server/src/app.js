@@ -24,7 +24,7 @@ import { authenticate } from './auth.js';
 import { viewerScope } from './viewer.js';
 import { enforceProjectAccess, accessApi } from './permissions.js';
 import { groupsApi, jiraGroupsApi } from './groups.js';
-import { ssoAuth, ssoCallback, signInAdmin } from './sso.js';
+import { ssoAuth, ssoCallback, ssoAppStart, signInAdmin } from './sso.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 
@@ -81,6 +81,7 @@ export function createApp() {
   app.use('/rest', (_req, res) => res.status(404).json({ errorMessages: ['Not found'] }));
   // where Google (or another provider) sends people back after they sign in
   app.get('/auth/callback/:provider', ssoCallback);
+  app.get('/auth/sso/:provider/app', ssoAppStart); // the apps start signing in here, in the system browser
 
   // Serve the built web client in production
   const dist = path.resolve(import.meta.dirname, '../../client/dist');

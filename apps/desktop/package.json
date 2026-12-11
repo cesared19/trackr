@@ -26,6 +26,14 @@
       "connect.html",
       "build/icon.png"
     ],
+    "protocols": [
+      {
+        "name": "Trackr sign-in",
+        "schemes": [
+          "trackr"
+        ]
+      }
+    ],
     "extraMetadata": {
       "main": "main.cjs"
     },
