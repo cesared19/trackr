@@ -30,6 +30,8 @@ export function serializeUser(u) {
     accountType: 'atlassian',
     avatarUrls: Object.fromEntries(['16x16', '24x24', '32x32', '48x48'].map((k) => [k, `${publicUrl()}/avatar/${u.id}.svg`])),
     timeZone: 'UTC',
+    // a guest sees only what they've been given (permissions.js)
+    ...(u.is_guest ? { guest: true } : {}),
   };
 }
 

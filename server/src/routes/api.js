@@ -10,7 +10,7 @@ import {
 import { compileJql } from '../jql.js';
 import { currentViewer } from '../viewer.js';
 import { identitiesOf } from '../sso.js';
-import { can, permissionsIn, assertProject, assertIssue, browseSql, ACCESS_LEVELS } from '../permissions.js';
+import { can, permissionsIn, assertProject, assertIssue, browseSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
 import { removeStoredFiles } from './attachments.js';
 
 export const api = Router();
@@ -25,7 +25,8 @@ api.get('/user/search', (req, res) => {
   const rows = db.prepare(
     `SELECT * FROM users WHERE kind = 'person' AND (display_name LIKE ? OR email LIKE ?) ${req.query.includeInactive ? '' : 'AND active = 1'}
      ORDER BY display_name LIMIT ?`
-  ).all(q, q, Math.min(Number(req.query.maxResults) || 50, 1000));
+  ).all(q, q, req.user.is_guest ? 100000 : Math.min(Number(req.query.maxResults) || 50, 1000))
+    .filter(peopleVisibleTo(req.user)).slice(0, Math.min(Number(req.query.maxResults) || 50, 1000));
   // admins also see each person's user type (null: the default)
   res.json(rows.map((u) => (req.user.role === 'admin'
     ? { ...serializeUser(u), userTypeId: u.user_type_id == null ? null : String(u.user_type_id), signIn: identitiesOf(u.id), hasPassword: !!u.password_hash, provisioned: !!u.scim_external_id }

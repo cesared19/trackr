@@ -17,6 +17,7 @@ import { serializeMe } from './userTypes.js';
 import { getSetting, saveSettings, lockedByEnv } from './settings.js';
 import { seal, open } from './secretBox.js';
 import { limiter } from './rateLimit.js';
+import { openInvitation, acceptInvitation } from './invitations.js';
 
 const GOOGLE_ISSUER = 'https://accounts.google.com';
 /** What each kind of provider is. `oidc` takes its issuer and name from the admin's settings. */
@@ -120,10 +121,26 @@ class Refused extends Error {}
 const verified = (c) => c.email_verified === true || c.email_verified === 'true';
 
 /** Finds (or, when allowed, creates) the Trackr person for a provider's account. Returns { user, outcome }. */
-export function resolveUser(providerId, cfg, c) {
+export function resolveUser(providerId, cfg, c, { inviteHash = null } = {}) {
   const kind = PROVIDERS[providerId];
+  // signing up from an invitation: the account it was sent to, from any domain (someone chose to invite them)
+  const invite = inviteHash && db.prepare('SELECT * FROM invitations WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?')
+    .get(inviteHash, new Date().toISOString());
+  if (inviteHash && !invite) throw new Refused('This invitation is no longer valid. Ask the person who invited you for a new one.');
+  if (invite) {
+    if (!verified(c) || String(c.email ?? '').toLowerCase() !== invite.email.toLowerCase()) {
+      throw new Refused(`This invitation is for ${invite.email}. Choose that ${kind.label(cfg)} account.`);
+    }
+    if (!db.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?)').get(invite.email)) {
+      const name = String(c.name || [c.given_name, c.family_name].filter(Boolean).join(' ') || invite.email.split('@')[0]).slice(0, 120);
+      const user = acceptInvitation(invite, { displayName: name });
+      db.prepare(`INSERT INTO identities (provider, subject, user_id, email, last_login_at) VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`)
+        .run(providerId, String(c.sub), user.id, invite.email);
+      return { user, outcome: 'created' };
+    }
+  }
   const domain = kind.domainOf(c);
-  if (cfg.allowedDomains.length && !cfg.allowedDomains.includes(String(domain ?? '').toLowerCase())) {
+  if (!invite && cfg.allowedDomains.length && !cfg.allowedDomains.includes(String(domain ?? '').toLowerCase())) {
     throw new Refused(`Use your ${cfg.allowedDomains.join(' or ')} ${kind.label(cfg)} account.`);
   }
   const subject = String(c.sub);
@@ -164,7 +181,10 @@ const APP_SCHEME = /^[a-z][a-z0-9+.-]{1,30}$/.test(process.env.TRACKR_APP_SCHEME
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/; // base64url of a SHA-256
 
 /** Records a new sign-in and returns the provider's address to send the browser to. */
-async function beginFlow(req, res, { id, test = false, returnTo = '/', appChallenge = null }) {
+async function beginFlow(req, res, { id, test = false, returnTo = '/', appChallenge = null, invite = null }) {
+  // from an invitation's page: checked now, so a bad link says so before going to the provider
+  const inviteHash = invite ? sha256(String(invite)) : null;
+  if (invite) openInvitation(String(invite));
   const kind = PROVIDERS[id];
   if (!kind) throw new HttpError(404, 'Unknown sign-in provider.');
   const cfg = providerConfig(id);
@@ -175,15 +195,16 @@ async function beginFlow(req, res, { id, test = false, returnTo = '/', appChalle
   try { doc = await discover(kind.issuer(cfg)); } catch (e) { throw new HttpError(502, `Couldn't reach ${kind.label(cfg)}: ${e.message}`); }
   const state = random(), verifier = random(48), nonce = random(), browser = random();
   db.prepare('DELETE FROM sso_states WHERE created_at < ?').run(Date.now() - FLOW_TTL);
-  db.prepare('INSERT INTO sso_states (state, provider, verifier, nonce, browser, return_to, test_by, app_challenge, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(state, id, verifier, nonce, sha256(browser), safeReturn(returnTo), test ? req.user.id : null, appChallenge, Date.now());
+  db.prepare('INSERT INTO sso_states (state, provider, verifier, nonce, browser, return_to, test_by, app_challenge, invite_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(state, id, verifier, nonce, sha256(browser), safeReturn(returnTo), test ? req.user.id : null, appChallenge, inviteHash, Date.now());
   // the callback must come back to the browser that started (stops someone signing you in to their account)
   res.setHeader('Set-Cookie', `${COOKIE}=${browser}; Path=/auth/callback; HttpOnly; SameSite=Lax; Max-Age=600${publicUrl().startsWith('https://') ? '; Secure' : ''}`);
   const url = new URL(doc.authorization_endpoint);
   const params = {
     response_type: 'code', client_id: cfg.clientId, redirect_uri: redirectUri(id), scope: 'openid email profile',
     state, nonce, code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
-    ...kind.authParams(cfg),
+    // an invited guest's account is usually from another domain: don't narrow Google's account chooser to ours
+    ...(invite ? {} : kind.authParams(cfg)),
   };
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   return url.toString();
@@ -193,7 +214,7 @@ async function beginFlow(req, res, { id, test = false, returnTo = '/', appChalle
 async function start(req, res) {
   const test = req.body?.test === true;
   if (test) { authenticate(req, res, () => {}); requireAdmin(req, res, () => {}); }
-  res.json({ url: await beginFlow(req, res, { id: req.params.provider, test, returnTo: req.body?.returnTo }) });
+  res.json({ url: await beginFlow(req, res, { id: req.params.provider, test, returnTo: req.body?.returnTo, invite: req.body?.invite ?? null }) });
 }
 
 // The apps open this in the system browser (Google doesn't allow signing in inside an app's web view). The app keeps a
@@ -290,7 +311,7 @@ async function callback(req, res) {
 
   let user, outcome;
   try {
-    ({ user, outcome } = tx(() => resolveUser(id, cfg, claims)));
+    ({ user, outcome } = tx(() => resolveUser(id, cfg, claims, { inviteHash: flow.invite_hash })));
   } catch (e) {
     if (!(e instanceof Refused)) throw e;
     log(id, 'refused', { email: claims.email ?? null, detail: e.message, ip: req.ip });
@@ -437,5 +458,6 @@ signInAdmin.delete('/identities/:userId/:provider', (req, res) => {
 
 /** Password sign-in may be for admins only: everyone else uses single sign-on (API tokens still work for all). */
 export function passwordAllowedFor(user) {
-  return getSetting('passwordSignIn') !== 'admins' || user.role === 'admin';
+  // guests come from outside, without the organization's sign-in: they keep their password
+  return getSetting('passwordSignIn') !== 'admins' || user.role === 'admin' || !!user.is_guest;
 }

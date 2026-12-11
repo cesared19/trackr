@@ -14,6 +14,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { db, DATA_DIR } from './db.js';
 import { getSetting } from './settings.js';
 import { createApiToken, hashPassword } from './auth.js';
+import { prepareStock, startBuiltinStock, stopBuiltinStock } from './builtinStock.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../sparkytc');
 const BOT_EMAIL = 'sparkytc@trackr.app';
@@ -38,7 +39,7 @@ function findPgBin() {
   const candidates = [process.env.SPARKYTC_PG_BIN, '/usr/libexec/postgresql16', '/usr/lib/postgresql/16/bin'];
   return candidates.find((d) => d && fs.existsSync(path.join(d, 'initdb')) && fs.existsSync(path.join(d, 'postgres'))) ?? null;
 }
-const hasJava = () => spawnSync('java', ['-version'], { stdio: 'ignore' }).status === 0;
+export const hasJava = () => spawnSync('java', ['-version'], { stdio: 'ignore' }).status === 0;
 
 /** What this server would need to run SparkyTC, and what's missing. */
 export function sparkyAvailability() {
@@ -51,13 +52,13 @@ export function sparkyAvailability() {
   return missing.length ? { available: false, reason: `Not built into this server: needs ${missing.join(', ')}. The Docker image has all of it.` } : { available: true };
 }
 
-const freePort = () => new Promise((resolve, reject) => {
+export const freePort = () => new Promise((resolve, reject) => {
   const s = net.createServer();
   s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
   s.on('error', reject);
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function waitFor(check, ms, what, child) {
+export async function waitFor(check, ms, what, child) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (child && child.exitCode != null) throw new Error(`${what} stopped (exit ${child.exitCode}); see the log above`);
@@ -66,12 +67,12 @@ async function waitFor(check, ms, what, child) {
   }
   throw new Error(`${what} didn't start in ${Math.round(ms / 1000)} s`);
 }
-const answers = (url) => fetch(url, { signal: AbortSignal.timeout(2000) }).then(() => true, () => false);
+export const answers = (url) => fetch(url, { signal: AbortSignal.timeout(2000) }).then(() => true, () => false);
 
 // what Trackr's log leaves out: the JVM's options, Spring's banner, every request of the web client
 const QUIET = /^Picked up _?JAVA_|^\s*(\.\s+____|\/\\\\|\( \(|\\\\\/|'  \||=+\|_\||:: Spring Boot)|^(GET|POST|PUT|PATCH|DELETE|HEAD) \/|No user accounts exist/;
 /** Children log with a prefix, so Trackr's log says which part said what. */
-function pipe(child, name) {
+export function pipe(child, name) {
   for (const stream of [child.stdout, child.stderr]) {
     let rest = '';
     stream?.on('data', (d) => {
@@ -83,7 +84,7 @@ function pipe(child, name) {
 }
 
 /** A key made once and kept with SparkyTC's data. */
-function keep(dir, file, make) {
+export function keep(dir, file, make) {
   const f = path.join(dir, file);
   if (!fs.existsSync(f)) fs.writeFileSync(f, make(), { mode: 0o600 });
   return fs.readFileSync(f, 'utf8').trim();
@@ -179,7 +180,7 @@ function javaEnv(pg, extra) {
   };
 }
 const springArgs = ['--spring.main.banner-mode=off', '--logging.level.root=WARN', '--logging.level.com.sparkytc=INFO'];
-const javaOpts = () => (process.env.SPARKYTC_JAVA_OPTS || '-Xms64m -Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1').split(/\s+/).filter(Boolean);
+export const javaOpts = () => (process.env.SPARKYTC_JAVA_OPTS || '-Xms64m -Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1').split(/\s+/).filter(Boolean);
 
 /** Brings SparkyTC's database up to this version (its own migrations), then exits. */
 function migrate(jar, pg) {
@@ -208,6 +209,8 @@ export function startBuiltinSparky({ port, keepDatabase = false } = {}) {
     running = r;
     state = { status: 'ready' };
     console.log(`Test management (SparkyTC) built in, data in ${r.dataDir} (ready in ${Math.round((Date.now() - started) / 1000)} s)`);
+    // Stock starts now, in the background; Tests doesn't wait for it, and a problem with it leaves Tests running
+    startBuiltinStock({ dataDir: r.dataDir, pg: r.pg, sparky: r, prepared: r.stock });
     return r;
   }, async (e) => {
     console.error('Test management (SparkyTC) could not start:', e.message);
@@ -232,6 +235,8 @@ async function boot() {
   const secret = keep(dataDir, 'trackr-sso.key', () => crypto.randomBytes(32).toString('hex'));
   const sessionSecret = keep(dataDir, 'session.key', () => crypto.randomBytes(32).toString('hex'));
   const bot = botCredentials(dataDir);
+  // Stock (SparkStock) runs next to SparkyTC; SparkyTC reads its devices (the device a result ran on)
+  const stock = await prepareStock(dataDir);
   const backendPort = await freePort();
   const backend = spawn('java', [...javaOpts(), '-jar', jar, `--server.port=${backendPort}`, '--server.address=127.0.0.1', ...springArgs], {
     env: javaEnv(pg, {
@@ -243,6 +248,9 @@ async function boot() {
       JIRA_API_TOKEN: process.env.SPARKYTC_JIRA_BASE_URL ? (process.env.SPARKYTC_JIRA_API_TOKEN || '') : bot.token,
       JIRA_PROJECT_KEY: process.env.SPARKYTC_JIRA_PROJECT_KEY || '',
       JIRA_ISSUE_TYPE: process.env.SPARKYTC_JIRA_ISSUE_TYPE || 'Bug',
+      // SparkStock: the device each result ran on, its reminders in the bell, its coverage matrix (same token)
+      STOCK_API_URL: stock ? `http://127.0.0.1:${stock.port}` : '',
+      STOCK_INTEGRATION_TOKEN: stock?.token ?? '',
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -272,11 +280,12 @@ async function boot() {
   children.push({ name: 'web', process: client });
   const clientUrl = `http://127.0.0.1:${clientPort}`;
   await waitFor(() => answers(`${clientUrl}/sparkytc/sso`), 60_000, "SparkyTC's web client", client);
-  return { dataDir, pg, secret, backendUrl, clientUrl, jar };
+  return { dataDir, pg, secret, backendUrl, clientUrl, jar, stock };
 }
 
 /** Stops SparkyTC (the web client and backend first, the database last); call before the process exits. */
 export async function stopBuiltinSparky() {
+  await stopBuiltinStock();
   running = null;
   if (state.status !== 'failed') state = { status: 'off' };
   // one at a time, in reverse: web, backend, database
@@ -294,6 +303,7 @@ export async function stopBuiltinSparky() {
 
 /** For the migration: stops the backend and web client, keeping the database (restarted afterwards with startBuiltinSparky). */
 export async function stopAppKeepDatabase() {
+  await stopBuiltinStock();
   const keepDb = children.filter((c) => c.name === 'database');
   const others = children.filter((c) => c.name !== 'database').reverse();
   children = keepDb;
@@ -324,7 +334,7 @@ export function pgTool(name, args, { password, env = {} } = {}) {
 }
 
 const localArgs = (pg, db) => ['-h', '127.0.0.1', '-p', String(pg.port), '-U', 'sparkytc', '-d', db];
-const localSql = (pg, sql, db = 'postgres') => pgTool('psql', [...localArgs(pg, db), '-v', 'ON_ERROR_STOP=1', '-tAc', sql], { password: pg.password });
+export const localSql = (pg, sql, db = 'postgres') => pgTool('psql', [...localArgs(pg, db), '-v', 'ON_ERROR_STOP=1', '-tAc', sql], { password: pg.password });
 
 /**
  * Replaces SparkyTC's data with a pg_dump file (custom format): SparkyTC stops, the current database is kept as

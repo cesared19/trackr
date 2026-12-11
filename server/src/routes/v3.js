@@ -1,7 +1,8 @@
 // Jira Cloud REST API v3 (/rest/api/3): the surface tools built for Jira Cloud call — SparkyTC, co-bord,
 // ProDash and other scripts. Rich text is Atlassian Document Format; search is the enhanced /search/jql
 // with nextPageToken paging; users carry accountType and avatarUrls; errors use { errorMessages, errors }.
-import { can, browseSql, permissionsIn, assertProject } from '../permissions.js';
+import { can, browseSql, permissionsIn, assertProject, peopleVisibleTo } from '../permissions.js';
+import { currentViewer } from '../viewer.js';
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus } from '../db.js';
 import { authenticate } from '../auth.js';
@@ -110,9 +111,13 @@ v3.get('/serverInfo', (_req, res) => res.json({
 }));
 v3.get('/myself', (req, res) => res.json({ self: `${publicUrl()}/rest/api/3/user?accountId=${req.user.id}`, ...serializeUser(req.user), locale: 'en_US', groups: { size: 1, items: [] } }));
 
-const searchUsers = (query, max, includeInactive = false) => db.prepare(
-  `SELECT * FROM users WHERE kind = 'person' AND (display_name LIKE ? OR email LIKE ?) ${includeInactive ? '' : 'AND active = 1'} ORDER BY display_name LIMIT ?`,
-).all(`%${query ?? ''}%`, `%${query ?? ''}%`, Math.min(Number(max) || 50, 1000)).map(serializeUser);
+const searchUsers = (query, max, includeInactive = false) => {
+  const viewer = currentViewer(); // a guest finds only the people of their projects
+  return db.prepare(
+    `SELECT * FROM users WHERE kind = 'person' AND (display_name LIKE ? OR email LIKE ?) ${includeInactive ? '' : 'AND active = 1'} ORDER BY display_name LIMIT ?`,
+  ).all(`%${query ?? ''}%`, `%${query ?? ''}%`, viewer?.is_guest ? 100000 : Math.min(Number(max) || 50, 1000))
+    .filter(peopleVisibleTo(viewer)).slice(0, Math.min(Number(max) || 50, 1000)).map(serializeUser);
+};
 
 v3.get('/user', (req, res) => {
   const u = userRow(Number(req.query.accountId) || -1);

@@ -248,7 +248,7 @@ export function compileJql(src, { currentUserId, unrestricted = false, depth = 0
         if (v.kind === 'fn') throw new JqlError(`function ${v.name}() is not valid for filter`);
         const seen = browseSql(viewer, 's.project_id');
         const sf = db.prepare(`SELECT f.* FROM filters f WHERE (f.id = ? OR f.name = ? COLLATE NOCASE)
-          AND (? IS NULL OR f.owner_id = ? OR f.shared = 1 OR EXISTS (SELECT 1 FROM filter_shares s WHERE s.filter_id = f.id
+          AND (? IS NULL OR f.owner_id = ? OR ${viewer?.is_guest ? '0' : 'f.shared = 1'} OR EXISTS (SELECT 1 FROM filter_shares s WHERE s.filter_id = f.id
             AND ((s.type = 'user' AND s.user_id = ?) OR (s.type = 'group' AND s.group_id IN (${USER_GROUPS})) OR (s.type = 'project' AND ${seen.sql}))))
           ORDER BY (f.owner_id = ?) DESC, f.id LIMIT 1`)
           .get(Number(v.v) || -1, String(v.v), currentUserId ?? null, currentUserId ?? -1, currentUserId ?? -1, currentUserId ?? -1, ...seen.params, currentUserId ?? -1);

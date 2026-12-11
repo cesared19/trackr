@@ -10,3 +10,8 @@ sparkytc/service/build
 sparkytc/service/.gradle
 sparkytc/client/build
 sparkytc/client/.react-router
+sparkstock/android
+sparkstock/service/build
+sparkstock/service/.gradle
+sparkstock/client/build
+sparkstock/client/.cache

@@ -18,6 +18,7 @@ import { docsApi } from './routes/docs.js';
 import { wikiV1, wikiV2, wikiDownloads, wikiErrors } from './routes/wiki.js';
 import { cobordApi, mountCobord } from './cobord.js';
 import { sparkyApi, mountSparky } from './sparky.js';
+import { stockApi, mountStock } from './stock.js';
 import { sparkyImportApi } from './sparkyImport.js';
 import { userTypesApi } from './userTypes.js';
 import { authenticate } from './auth.js';
@@ -27,6 +28,7 @@ import { groupsApi, jiraGroupsApi } from './groups.js';
 import { ssoAuth, ssoCallback, ssoAppStart, signInAdmin } from './sso.js';
 import { directoryApi } from './directory.js';
 import { scimApi, scimTokensApi } from './scim.js';
+import { invitationsApi, invitePublicApi } from './invitations.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 import { publicUrl } from './issues.js';
@@ -57,6 +59,7 @@ export function createApp() {
   // co-bord's API and real-time socket go straight through (before the body is parsed)
   app.cobordProxy = mountCobord(app);
   mountSparky(app); // SparkyTC's web client at /sparkytc, likewise
+  mountStock(app);  // SparkStock's web client at /sparkstock, likewise
   app.use('/rest/import/1.0', importer); // Jira CSV import (its own, larger body limit)
   // strict: false accepts bare JSON strings, which some Jira endpoints take (e.g. POST .../watchers)
   app.use(express.json({ limit: '2mb', strict: false }));
@@ -65,6 +68,7 @@ export function createApp() {
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use(avatars);
+  app.use('/rest/auth/1', invitePublicApi); // opening and accepting an invitation (no account yet)
   app.use('/rest/auth/1', ssoAuth);  // single sign-on: start, and swap the one-time code for a session
   app.use('/rest/auth/1', session);
   app.use('/rest/setup/1.0', setup); // first-run setup and server settings
@@ -90,8 +94,10 @@ export function createApp() {
   app.use('/rest/insights/1.0', insights); // ProDash, built in
   app.use('/rest/cobord/1.0', cobordApi);   // co-bord sign-in
   app.use('/rest/sparkytc/1.0/import', sparkyImportApi);
+  app.use('/rest/sparkstock/1.0', stockApi); // Stock (SparkStock) sign-in
   app.use('/rest/sparkytc/1.0', sparkyApi); // SparkyTC (test management) sign-in and import
   app.use('/rest/trackr/1.0/sign-in', signInAdmin); // System settings → Sign-in
+  app.use('/rest/trackr/1.0/invitations', invitationsApi); // inviting members and guests by email
   app.use('/rest/trackr/1.0/scim-tokens', scimTokensApi); // System settings → Sign-in → Provisioning
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people

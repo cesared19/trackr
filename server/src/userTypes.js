@@ -22,6 +22,7 @@ export const FEATURES = [
   { key: 'docs', group: 'Collaboration', label: 'Docs', description: 'Spaces and pages, including the Confluence API.' },
   { key: 'whiteboards', group: 'Collaboration', label: 'Whiteboards', description: 'co-bord boards.' },
   { key: 'tests', group: 'Collaboration', label: 'Tests', description: 'Test management (SparkyTC), when this server runs it.' },
+  { key: 'stock', group: 'Collaboration', label: 'Stock', description: 'Device stock (SparkStock): devices lent and assigned, labels, reports. Its admins are Trackr admins.' },
   { key: 'people', group: 'Collaboration', label: 'People', description: 'The list of everyone on this Trackr.' },
 ];
 const KEYS = new Set(FEATURES.map((f) => f.key));
@@ -31,8 +32,15 @@ const ALL = FEATURES.map((f) => f.key);
 const SEEDS = [
   { name: 'Full access', description: 'Everything, including parts added in later versions.', all: true, isDefault: true },
   { name: 'Stakeholder', description: 'Follows the work and reads the docs, without the planning tools.', features: ['yourWork', 'projects', 'dashboards', 'docs', 'people'] },
-  { name: 'Tester', description: 'Runs tests and reports bugs.', features: ['yourWork', 'projects', 'createIssues', 'boards', 'filters', 'tests', 'docs'] },
+  { name: 'Tester', description: 'Runs tests and reports bugs.', features: ['yourWork', 'projects', 'createIssues', 'boards', 'filters', 'tests', 'stock', 'docs'] },
 ];
+/** The type invited guests get unless the person inviting chooses another: made the first time it's needed. */
+export function guestTypeId() {
+  const t = db.prepare("SELECT id FROM user_types WHERE name = 'Guest' COLLATE NOCASE").get();
+  if (t) return t.id;
+  return Number(db.prepare('INSERT INTO user_types (name, description, all_features, features) VALUES (?, ?, 0, ?)')
+    .run('Guest', 'People from outside invited to some projects: their issues and boards, nothing else.', JSON.stringify(['yourWork', 'projects', 'createIssues', 'boards', 'filters'])).lastInsertRowid);
+}
 if (!db.prepare('SELECT 1 FROM user_types LIMIT 1').get()) {
   const ins = db.prepare('INSERT INTO user_types (name, description, all_features, features, is_default) VALUES (?, ?, ?, ?, ?)');
   for (const s of SEEDS) ins.run(s.name, s.description, s.all ? 1 : 0, JSON.stringify(s.features ?? []), s.isDefault ? 1 : 0);

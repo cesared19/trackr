@@ -5,6 +5,7 @@ import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Modal, Spinner } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
 import { GoogleMark } from './Login.jsx';
+import InviteModal, { PendingInvitations } from '../components/InviteModal.jsx';
 
 export default function People() {
   const { user, setUser, toast, loadMeta } = useApp();
@@ -12,6 +13,8 @@ export default function People() {
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [inviting, setInviting] = useState(false);
+  const [invited, setInvited] = useState(0);
   const isAdmin = user.role === 'admin';
   const load = () => api.allUsers().then(setPeople);
   // admins give each person a user type (which parts of Trackr they see)
@@ -31,7 +34,8 @@ export default function People() {
         <h1>People</h1>
         <div className="head-actions">
           <Link className="btn" to="/profile">Edit my profile</Link>
-          {isAdmin && <button className="btn btn-primary" onClick={() => setAdding(true)}>Add people</button>}
+          {isAdmin && <button className="btn" onClick={() => setAdding(true)}>Add people</button>}
+          {isAdmin && <button className="btn btn-primary" onClick={() => setInviting(true)}>Invite people</button>}
         </div>
       </div>
       <p className="muted">{active} active user{active === 1 ? '' : 's'} · no seat limit</p>
@@ -40,7 +44,7 @@ export default function People() {
         <tbody>
           {people.map((p) => (
             <tr key={p.accountId} className={p.active ? '' : 'inactive'}>
-              <td><span className="cell-user"><Avatar user={p} size={28} /> {p.displayName}{p.accountId === user.accountId && <span className="muted"> (you)</span>}</span></td>
+              <td><span className="cell-user"><Avatar user={p} size={28} /> {p.displayName}{p.accountId === user.accountId && <span className="muted"> (you)</span>}{p.guest && <span className="signin-chip guest-chip" title="Sees only the projects and groups they were given">Guest</span>}</span></td>
               <td>{imported(p) ? <span className="muted">Imported from Jira, no email yet</span> : p.emailAddress}</td>
               <td>{isAdmin && p.accountId !== user.accountId ? (
                 <Select value={p.role} onChange={(e) => update(p, { role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></Select>
@@ -74,6 +78,8 @@ export default function People() {
           ))}
         </tbody>
       </table>
+      {isAdmin && <PendingInvitations refresh={invited} />}
+      {inviting && <InviteModal onClose={() => setInviting(false)} onDone={() => { setInvited((n) => n + 1); load(); }} />}
       {adding && <AddUser types={types} onClose={() => setAdding(false)} onDone={(u) => { setAdding(false); toast(`${u.displayName} added.`, 'success'); load(); loadMeta(); }} />}
       {editing && <EditPerson person={editing} onClose={() => setEditing(null)} onDone={(u) => { setEditing(null); toast(`${u.displayName} updated.`, 'success'); load(); loadMeta(); }} />}
       {profile && <Profile user={user} onClose={() => setProfile(false)} onDone={(u) => { setUser({ ...user, ...u }); setProfile(false); toast('Profile updated', 'success'); load(); loadMeta(); }} />}

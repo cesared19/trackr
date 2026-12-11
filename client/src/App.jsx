@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, matchPath, useLocation } from 'react-rou
 import { api, getToken, setToken } from './api.js';
 import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
+const Invite = lazy(() => import('./pages/Invite.jsx'));
 
 // Every page is its own download, fetched the first time someone opens it; the routes of parts a person's user type
 // doesn't include aren't even registered, so their code is never loaded.
@@ -25,6 +26,7 @@ const Profile = lazy(() => import('./pages/Profile.jsx'));
 const Insights = lazy(() => import('./pages/Insights.jsx'));
 const Whiteboards = lazy(() => import('./pages/Whiteboards.jsx'));
 const Tests = lazy(() => import('./pages/Tests.jsx'));
+const Stock = lazy(() => import('./pages/Stock.jsx'));
 const Docs = lazy(() => import('./pages/Docs.jsx'));
 
 /** Each route and the part of Trackr (user type feature) it belongs to; null: everyone. */
@@ -44,6 +46,7 @@ const ROUTES = [
   ['/filters', 'filters', <Filters />],
   ['/whiteboards/*', 'whiteboards', <Whiteboards />],
   ['/tests/*', 'tests', <Tests />],
+  ['/stock/*', 'stock', <Stock />],
   ['/wiki/*', 'docs', <Docs />],
   ['/dashboards', 'dashboards', <Dashboards />],
   ['/dashboards/:dashboardId', 'dashboards', <Dashboards />],
@@ -51,7 +54,7 @@ const ROUTES = [
   ['/profile', null, <Profile />],
 ];
 /** Where someone lands: the first of these they have. */
-const HOMES = [['yourWork', '/your-work'], ['projects', '/projects'], ['docs', '/wiki'], ['whiteboards', '/whiteboards'], ['tests', '/tests'], ['dashboards', '/dashboards'], ['people', '/people']];
+const HOMES = [['yourWork', '/your-work'], ['projects', '/projects'], ['docs', '/wiki'], ['whiteboards', '/whiteboards'], ['tests', '/tests'], ['stock', '/stock'], ['dashboards', '/dashboards'], ['people', '/people']];
 
 const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -126,6 +129,7 @@ export default function App() {
       {!user ? (
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/invite/:token" element={<Suspense fallback={<div className="boot">Loading…</div>}><Invite /></Suspense>} />
           <Route path="/setup" element={<Suspense fallback={<div className="boot">Loading…</div>}><Setup /></Suspense>} />
           <Route path="*" element={<RedirectToLogin />} />
         </Routes>
@@ -136,6 +140,7 @@ export default function App() {
             {/* back from single sign-on while already signed in (another tab): finish it, which may switch account */}
             <Route path="/login" element={new URLSearchParams(window.location.search).has('sso') ? <Login /> : <Navigate to={home} replace />} />
             <Route path="/setup" element={<Navigate to={home} replace />} />
+            <Route path="/invite/:token" element={<Invite />} />
             <Route path="/insights" element={<Navigate to="/projects" replace />} />
             {ROUTES.filter(([, feature]) => can(feature)).map(([path, , element]) => <Route key={path} path={path} element={element} />)}
             {user.role === 'admin' && <Route path="/admin" element={<Admin />} />}

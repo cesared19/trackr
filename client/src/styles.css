@@ -1347,3 +1347,16 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .dark .outcome-refused, .dark .outcome-failed { background: #3b1f1a; color: #ff9c8a; }
 .signin-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; margin-right: 4px; }
 .form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- invitations ---------- */
+.invite-project { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.invite-project > .select:first-child { flex: 1; min-width: 0; }
+.invite-project > .select + .select { flex: 0 0 130px; }
+.invite-links { display: flex; flex-direction: column; gap: 6px; }
+.invitations { margin-top: 28px; }
+.invitations h2 { font-size: 16px; margin-bottom: 8px; }
+.invite-message { margin: 0; padding: 8px 12px; border-left: 3px solid var(--border); color: var(--gray-600); font-size: 14px; }
+.login-card .center { text-align: center; }
+.guest-chip { margin-left: 6px; }
+.danger-text { color: var(--danger, #de350b); }
+.strong { font-weight: 600; }

@@ -78,7 +78,7 @@ export function authenticate(req, _res, next) {
         db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?').run(new Date().toISOString(), tok.id);
       } else if (verifyPassword(secret, u.password_hash)) {
         // with single sign-on for everyone but admins, scripts use API tokens (passwords stay admins-only)
-        if (u.role !== 'admin' && getSetting('passwordSignIn') === 'admins') throw new HttpError(401, 'Use an API token: password sign-in is for administrators only here.');
+        if (u.role !== 'admin' && !u.is_guest && getSetting('passwordSignIn') === 'admins') throw new HttpError(401, 'Use an API token: password sign-in is for administrators only here.');
         user = u;
       }
     }

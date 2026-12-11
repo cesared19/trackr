@@ -312,6 +312,27 @@ addColumn('sessions', 'hashed', 'INTEGER NOT NULL DEFAULT 0');
     db.exec('COMMIT');
   }
 }
+// guests and invitations (invitations.js): a guest sees only the projects, groups and parts they've been given
+addColumn('users', 'is_guest', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('users', 'invited_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+db.exec(`CREATE TABLE IF NOT EXISTS invitations (
+  id           INTEGER PRIMARY KEY,
+  email        TEXT NOT NULL,
+  token_hash   TEXT NOT NULL UNIQUE,          -- SHA-256 of the link's token; the token itself is only in the email
+  kind         TEXT NOT NULL CHECK (kind IN ('member','guest')),
+  user_type_id INTEGER REFERENCES user_types(id) ON DELETE SET NULL,
+  projects     TEXT NOT NULL DEFAULT '[]',    -- JSON [{ projectId, role }]
+  group_ids    TEXT NOT NULL DEFAULT '[]',    -- JSON [groupId]
+  message      TEXT NOT NULL DEFAULT '',
+  invited_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at   TEXT NOT NULL,
+  accepted_at  TEXT,
+  user_id      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  revoked_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_invitations_email ON invitations(email);`);
+addColumn('sso_states', 'invite_hash', 'TEXT'); // signing up from an invitation with Google
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (

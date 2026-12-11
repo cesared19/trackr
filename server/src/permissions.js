@@ -29,7 +29,8 @@ export function projectRole(user, project) {
   const roles = [
     db.prepare('SELECT role FROM project_members WHERE project_id = ? AND user_id = ?').get(project.id, user.id)?.role,
     ...db.prepare(`SELECT role FROM project_group_roles WHERE project_id = ? AND group_id IN (${USER_GROUPS})`).all(project.id, user.id).map((r) => r.role),
-    DEFAULT_ROLE[project.access ?? 'open'],
+    // guests get nothing by default: only the projects, and groups, they've been given
+    user.is_guest ? null : DEFAULT_ROLE[project.access ?? 'open'],
   ];
   return roles.reduce((best, r) => ((RANK[r] ?? 0) > (RANK[best] ?? 0) ? r : best), null);
 }
@@ -53,7 +54,7 @@ export function browseSql(user, col = 'i.project_id') {
   if (isSuper(user)) return { sql: '1=1', params: [] };
   if (!user) return { sql: '1=0', params: [] };
   return {
-    sql: `${col} IN (SELECT id FROM projects WHERE access != 'private' OR lead_id = ? OR id IN (SELECT project_id FROM project_members WHERE user_id = ?)
+    sql: `${col} IN (SELECT id FROM projects WHERE ${user.is_guest ? '0' : "access != 'private'"} OR lead_id = ? OR id IN (SELECT project_id FROM project_members WHERE user_id = ?)
       OR id IN (SELECT project_id FROM project_group_roles WHERE group_id IN (${USER_GROUPS})))`,
     params: [user.id, user.id, user.id],
   };
@@ -235,4 +236,14 @@ accessApi.delete('/project/:key/access/groups/:groupId', (req, res) => {
 export function groupMemberCount(groupId) {
   return db.prepare(`WITH RECURSIVE sub(id) AS (SELECT ? UNION SELECT g.id FROM groups g JOIN sub ON g.parent_id = sub.id)
     SELECT COUNT(DISTINCT m.user_id) AS n FROM group_members m JOIN users u ON u.id = m.user_id AND u.active = 1 WHERE m.group_id IN sub`).get(groupId).n;
+}
+
+/**
+ * Who a person may find in people pickers and searches: everyone, except for a guest, who finds only the people of
+ * the projects they're in (and themselves), so a guest can't list the whole organization.
+ */
+export function peopleVisibleTo(viewer) {
+  if (!viewer?.is_guest) return () => true;
+  const projects = db.prepare('SELECT * FROM projects').all().filter((p) => can(viewer, p, 'browse'));
+  return (u) => u.id === viewer.id || projects.some((p) => can(u, p, 'browse'));
 }

@@ -69,6 +69,11 @@ function renderEmail({ issue, actor, headline, changes = [], body = '' }) {
   return { subject, html, text };
 }
 
+/** Any other email (an invitation, say): sent by the same outbox, with its retries. */
+export function queueEmail(to, { subject, text, html }) {
+  db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('email', ?, ?)").run(to, JSON.stringify({ subject, text, html }));
+}
+
 function queueEmails(issue, actorId, msg, extraIds) {
   const actor = user(actorId);
   const mail = renderEmail({ issue, actor, ...msg });

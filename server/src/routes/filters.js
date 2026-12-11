@@ -17,7 +17,8 @@ const projectRow = (id) => db.prepare('SELECT * FROM projects WHERE id = ?').get
 function visibleSql(user) {
   const seen = browseSql(user, 's.project_id');
   return {
-    sql: `(f.owner_id = ? OR f.shared = 1 OR EXISTS (SELECT 1 FROM filter_shares s WHERE s.filter_id = f.id
+    // "everyone" means everyone with an account in the organization: not guests
+    sql: `(f.owner_id = ? OR ${user.is_guest ? '0' : 'f.shared = 1'} OR EXISTS (SELECT 1 FROM filter_shares s WHERE s.filter_id = f.id
       AND ((s.type = 'user' AND s.user_id = ?) OR (s.type = 'group' AND s.group_id IN (${USER_GROUPS})) OR (s.type = 'project' AND ${seen.sql}))))`,
     params: [user.id, user.id, user.id, ...seen.params],
   };

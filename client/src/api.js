@@ -51,6 +51,8 @@ export const api = {
   cobordSession: (next) => request('POST', '/rest/cobord/1.0/session', { next }),
   sparkyConfig: () => request('GET', '/rest/sparkytc/1.0/config'),
   sparkySession: (next) => request('POST', '/rest/sparkytc/1.0/session', { next }),
+  stockConfig: () => request('GET', '/rest/sparkstock/1.0/config'),
+  stockSession: (next) => request('POST', '/rest/sparkstock/1.0/session', { next }),
   sparkyImportStatus: () => request('GET', '/rest/sparkytc/1.0/import'),
   sparkyImport: (b) => request('POST', '/rest/sparkytc/1.0/import', b),
   sparkyImportFile: (file) => { const fd = new FormData(); fd.append('backup', file); return request('POST', '/rest/sparkytc/1.0/import/file', fd); },
@@ -63,6 +65,13 @@ export const api = {
   register: (b) => request('POST', '/rest/auth/1/register', b),
   // single sign-on: start (returns the provider's address) and swap the one-time code for a session
   ssoStart: (provider, body = {}) => request('POST', `/rest/auth/1/sso/${provider}/start`, body),
+  // invitations: members and guests by email
+  invitations: () => request('GET', '/rest/trackr/1.0/invitations'),
+  invite: (b) => request('POST', '/rest/trackr/1.0/invitations', b),
+  resendInvitation: (id) => request('POST', `/rest/trackr/1.0/invitations/${id}/resend`),
+  withdrawInvitation: (id) => request('DELETE', `/rest/trackr/1.0/invitations/${id}`),
+  invitationInfo: (token) => request('GET', `/rest/auth/1/invitations/${encodeURIComponent(token)}`),
+  acceptInvitation: (token, b) => request('POST', `/rest/auth/1/invitations/${encodeURIComponent(token)}/accept`, b),
   ssoExchange: (code, verifier) => request('POST', '/rest/auth/1/sso/exchange', { code, verifier }),
   signInSettings: () => request('GET', '/rest/trackr/1.0/sign-in'),
   saveSignInProvider: (id, b) => request('PUT', `/rest/trackr/1.0/sign-in/providers/${id}`, b),

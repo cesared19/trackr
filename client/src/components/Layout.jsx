@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
-  BookOpen, FlaskConical, PenTool, Search, Settings, Star, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
+  BookOpen, FlaskConical, Package, PenTool, Search, Settings, Star, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
 } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import { api, docsApi } from '../api.js';
@@ -87,6 +87,9 @@ export default function Layout() {
   // Tests (SparkyTC) shows when this server runs it (or is starting it)
   const [hasTests, setHasTests] = useState(false);
   useEffect(() => { if (can('tests')) api.sparkyConfig().then((c) => setHasTests(c.status !== 'off'), () => {}); }, [can]);
+  // Stock (SparkStock) likewise; it runs with Tests
+  const [hasStock, setHasStock] = useState(false);
+  useEffect(() => { if (can('stock')) api.stockConfig().then((c) => setHasStock(c.status !== 'off'), () => {}); }, [can]);
   const isAdmin = user.role === 'admin';
   const changeServer = nativeChangeServer();
 
@@ -151,6 +154,7 @@ export default function Layout() {
           {can('docs') && <NavLink to="/wiki">Docs</NavLink>}
           {can('whiteboards') && <NavLink to="/whiteboards">Whiteboards</NavLink>}
           {hasTests && <NavLink to="/tests">Tests</NavLink>}
+          {hasStock && <NavLink to="/stock">Stock</NavLink>}
           {can('people') && <NavLink to="/people">People</NavLink>}
           {create && <button className="btn btn-primary" onClick={create}>Create</button>}
         </nav>
@@ -194,6 +198,7 @@ export default function Layout() {
             {can('docs') && <NavLink to="/wiki"><BookOpen size={17} /> Docs</NavLink>}
             {can('whiteboards') && <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>}
             {hasTests && <NavLink to="/tests"><FlaskConical size={17} /> Tests</NavLink>}
+            {hasStock && <NavLink to="/stock"><Package size={17} /> Stock</NavLink>}
             {can('people') && <NavLink to="/people"><Users size={17} /> People</NavLink>}
             {isAdmin && <NavLink to="/admin/server"><Settings size={17} /> Settings</NavLink>}
             {create && <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>}

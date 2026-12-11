@@ -1,6 +1,7 @@
 # Trackr in one image: the API, the web app, Whiteboards (co-bord's server runs inside Trackr's process with its
 # database embedded; its web client is served at /cobord) and Tests (SparkyTC: Trackr starts its Java backend, its
-# web client and a PostgreSQL 16 of its own as child processes; served at /sparkytc). Everything is kept in /data.
+# web client and a PostgreSQL 16 of its own as child processes; served at /sparkytc) and Stock (SparkStock, the same way,
+# with its database in that PostgreSQL; served at /sparkstock). Everything is kept in /data.
 
 # ---- build Trackr's web client ----
 FROM node:22-alpine AS build
@@ -43,6 +44,20 @@ RUN npm ci
 COPY sparkytc/client/ ./
 RUN SPARKYTC_BASE=/sparkytc/ npm run build && npm prune --omit=dev
 
+# ---- build SparkStock's backend (Spring Boot) ----
+FROM gradle:8-jdk21 AS sparkstock-service
+WORKDIR /app
+COPY sparkstock/service/ ./
+RUN gradle bootJar -x test --no-daemon && cp build/libs/sparkstock-service-*.jar /app.jar
+
+# ---- build SparkStock's web client for /sparkstock/ ----
+FROM node:22-alpine AS sparkstock-client
+WORKDIR /app/sparkstock/client
+COPY sparkstock/client/package.json sparkstock/client/package-lock.json ./
+RUN npm ci
+COPY sparkstock/client/ ./
+RUN SPARKSTOCK_BASE=/sparkstock/ npm run build && npm prune --omit=dev
+
 # ---- the server's packages, for the runtime below ----
 FROM node:22-alpine AS server-deps
 WORKDIR /app
@@ -76,6 +91,10 @@ COPY --from=sparkytc-service /app.jar sparkytc/app.jar
 COPY --from=sparkytc-client /app/sparkytc/client/package.json sparkytc/client/package.json
 COPY --from=sparkytc-client /app/sparkytc/client/node_modules sparkytc/client/node_modules
 COPY --from=sparkytc-client /app/sparkytc/client/build sparkytc/client/build
+COPY --from=sparkstock-service /app.jar sparkstock/app.jar
+COPY --from=sparkstock-client /app/sparkstock/client/package.json sparkstock/client/package.json
+COPY --from=sparkstock-client /app/sparkstock/client/node_modules sparkstock/client/node_modules
+COPY --from=sparkstock-client /app/sparkstock/client/build sparkstock/client/build
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD node -e "fetch('http://localhost:8080/rest/api/2/serverInfo').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"

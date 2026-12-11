@@ -8,6 +8,7 @@ import { fieldMetaChanged } from '../fieldsMeta.js';
 import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import { GroupIcon, KIND, flatTree, groupTree } from './Groups.jsx';
+import InviteModal, { PendingInvitations } from '../components/InviteModal.jsx';
 
 const TABS = [['details', 'Details'], ['access', 'Access'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -82,6 +83,8 @@ function Access({ p, setP, canEdit }) {
   const [error, setError] = useState(null);
   const [adding, setAdding] = useState({ who: '', role: 'member' }); // who: u:<accountId> or g:<groupId>
   const [allGroups, setAllGroups] = useState([]);
+  const [inviting, setInviting] = useState(false);
+  const [invited, setInvited] = useState(0);
   useEffect(() => { api.groups().then((d) => setAllGroups(flatTree(groupTree(d.groups)))).catch(() => {}); }, []);
   useEffect(() => { api.projectAccess(p.key).then(setData).catch(setError); }, [p.key]);
   if (!data) return error ? <ErrorBanner error={error} /> : <Spinner />;
@@ -143,6 +146,11 @@ function Access({ p, setP, canEdit }) {
           <button className="btn btn-primary" disabled={!adding.who}>Add</button>
         </form>
       )}
+      {canEdit && (
+        <p className="small"><button type="button" className="link-btn" onClick={() => setInviting(true)}>Invite someone by email</button>
+          <span className="muted"> — a guest from outside, who will see only this project (and what else you give them).</span></p>
+      )}
+      {inviting && <InviteModal project={p.key} onClose={() => setInviting(false)} onDone={() => { setInvited((n) => n + 1); api.projectAccess(p.key).then(setData).catch(() => {}); }} />}
       <table className="table members-table">
         <thead><tr><th>Person or group</th><th>Role</th><th /></tr></thead>
         <tbody>
@@ -172,6 +180,7 @@ function Access({ p, setP, canEdit }) {
           {!data.members.length && !(data.groups ?? []).length && <tr><td colSpan={3} className="muted empty">No members yet.</td></tr>}
         </tbody>
       </table>
+      {canEdit && <PendingInvitations project={p.key} refresh={invited} />}
     </div>
   );
 }
