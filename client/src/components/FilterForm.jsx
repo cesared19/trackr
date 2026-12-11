@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
@@ -10,7 +10,7 @@ export function sharingText(f) {
   const perms = f.sharePermissions ?? [];
   if (perms.some((p) => p.type === 'global')) return 'Everyone';
   if (!perms.length) return 'Private';
-  return perms.map((p) => (p.type === 'project' ? (p.project ? `${p.project.key} project` : 'A project') : p.user?.displayName ?? 'Someone')).join(', ');
+  return perms.map((p) => (p.type === 'project' ? (p.project ? `${p.project.key} project` : 'A project') : p.type === 'group' ? p.group?.name ?? 'A group' : p.user?.displayName ?? 'Someone')).join(', ');
 }
 
 /** The star that adds a filter to your Filters menu. */
@@ -44,13 +44,17 @@ export default function FilterForm({ filter, jql, copyOf, onClose, onSaved }) {
   const [mode, setMode] = useState(perms.some((p) => p.type === 'global') ? 'everyone' : perms.length ? 'some' : 'private');
   const [shareProjects, setShareProjects] = useState(perms.filter((p) => p.type === 'project' && p.project).map((p) => p.project.key));
   const [sharePeople, setSharePeople] = useState(perms.filter((p) => p.type === 'user').map((p) => p.user.accountId));
+  const [shareGroups, setShareGroups] = useState(perms.filter((p) => p.type === 'group' && p.group).map((p) => p.group.groupId));
+  const [groups, setGroups] = useState([]);
+  useEffect(() => { api.groups().then((d) => setGroups(d.groups)).catch(() => {}); }, []);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
     const sharePermissions = mode === 'everyone' ? [{ type: 'global' }] : mode === 'some'
-      ? [...shareProjects.map((key) => ({ type: 'project', project: { key } })), ...sharePeople.map((accountId) => ({ type: 'user', user: { accountId } }))]
+      ? [...shareProjects.map((key) => ({ type: 'project', project: { key } })), ...shareGroups.map((groupId) => ({ type: 'group', group: { groupId } })),
+        ...sharePeople.map((accountId) => ({ type: 'user', user: { accountId } }))]
       : [];
     const body = { name, description, sharePermissions, ...(filter ? {} : { jql }) };
     setBusy(true);
@@ -69,12 +73,17 @@ export default function FilterForm({ filter, jql, copyOf, onClose, onSaved }) {
           <legend>Shared with</legend>
           <label className="radio"><input type="radio" name="share" checked={mode === 'private'} onChange={() => setMode('private')} /> Only me</label>
           <label className="radio"><input type="radio" name="share" checked={mode === 'everyone'} onChange={() => setMode('everyone')} /> Everyone in Trackr</label>
-          <label className="radio"><input type="radio" name="share" checked={mode === 'some'} onChange={() => setMode('some')} /> Projects and people I choose</label>
+          <label className="radio"><input type="radio" name="share" checked={mode === 'some'} onChange={() => setMode('some')} /> Projects, teams and people I choose</label>
           {mode === 'some' && (
             <div className="share-some">
               <label htmlFor="share-projects" className="small">Projects <span className="muted">(everyone who can see the project)</span></label>
               <ChipPicker id="share-projects" placeholder="Add a project…" value={shareProjects} onChange={setShareProjects}
                 options={projects.map((p) => ({ value: p.key, label: `${p.name} (${p.key})` }))} />
+              {groups.length > 0 && <>
+                <label htmlFor="share-groups" className="small">Organizations, teams and groups <span className="muted">(everyone in them)</span></label>
+                <ChipPicker id="share-groups" placeholder="Add a team or group…" value={shareGroups} onChange={setShareGroups}
+                  options={groups.map((g) => ({ value: g.id, label: g.path.length ? `${g.name} (${g.path.join(' › ')})` : g.name }))} />
+              </>}
               <label htmlFor="share-people" className="small">People</label>
               <ChipPicker id="share-people" placeholder="Add a person…" value={sharePeople} onChange={setSharePeople}
                 options={users.filter((u) => u.accountId !== (src?.owner?.accountId ?? user.accountId) && u.active !== false).map((u) => ({ value: u.accountId, label: u.displayName }))} />

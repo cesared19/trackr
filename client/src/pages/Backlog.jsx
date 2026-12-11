@@ -13,6 +13,8 @@ import DatePicker from '../components/DatePicker.jsx';
 export default function Backlog() {
   const { projectKey } = useParams();
   const { projects, toast, version } = useApp();
+  // people who may only view the project see the backlog without drag, sprint actions or inline create
+  const canWork = projects.find((p) => p.key === projectKey)?.myPermissions?.work !== false;
   const project = projects.find((p) => p.key === projectKey);
   const select = useSelectIssue();
   const [data, setData] = useState(null);
@@ -90,7 +92,7 @@ export default function Backlog() {
                 <span className="muted small">{e.key}</span>
               </button>
             ))}
-            <InlineCreate projectKey={projectKey} type="Epic" label="Create epic" onCreated={load} />
+            {canWork && <InlineCreate projectKey={projectKey} type="Epic" label="Create epic" onCreated={load} />}
           </aside>
         )}
         <div className="backlog-main">
@@ -112,13 +114,13 @@ export default function Backlog() {
                   <span className="pts pts-todo" title="To Do points">{pts.todo}</span>
                   <span className="pts pts-inprogress" title="In Progress points">{pts.inprogress}</span>
                   <span className="pts pts-done" title="Done points">{pts.done}</span>
-                  {c.sprint?.state === 'future' && (
+                  {canWork && c.sprint?.state === 'future' && (
                     <button className="btn" disabled={hasActive || !c.issues.length} title={hasActive ? 'Complete the active sprint first' : !c.issues.length ? 'Add issues to start this sprint' : ''}
                       onClick={() => setStarting(c.sprint)}>Start sprint</button>
                   )}
-                  {c.sprint?.state === 'active' && <button className="btn" onClick={() => setCompleting(c.sprint)}>Complete sprint</button>}
-                  {!c.sprint && <button className="btn" onClick={createSprint}>Create sprint</button>}
-                  {c.sprint && (
+                  {canWork && c.sprint?.state === 'active' && <button className="btn" onClick={() => setCompleting(c.sprint)}>Complete sprint</button>}
+                  {canWork && !c.sprint && <button className="btn" onClick={createSprint}>Create sprint</button>}
+                  {canWork && c.sprint && (
                     <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Sprint actions">•••</button>}>
                       <button data-close className="menu-item" onClick={() => setEditing(c.sprint)}>Edit sprint</button>
                       {c.sprint.state !== 'active' && <button data-close className="menu-item danger" onClick={async () => {
@@ -133,8 +135,8 @@ export default function Backlog() {
                   <>
                     <div className="issue-rows">
                       {list.map((i) => (
-                        <div key={i.key} className={`issue-row ${drag?.key === i.key ? 'dragging' : ''}`} draggable
-                          onDragStart={() => setDrag({ key: i.key, from: c.id })} onDragEnd={() => setDrag(null)}
+                        <div key={i.key} className={`issue-row ${drag?.key === i.key ? 'dragging' : ''}${canWork ? '' : ' no-drag'}`} draggable={canWork}
+                          onDragStart={() => canWork && setDrag({ key: i.key, from: c.id })} onDragEnd={() => setDrag(null)}
                           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); move(c.id, i.key); }}
                           onClick={() => select(i.key)}>
                           <IssueTypeIcon type={i.fields.issuetype.name} />
@@ -150,7 +152,7 @@ export default function Backlog() {
                       ))}
                       {!list.length && <div className="empty-drop muted small">{c.issues.length ? 'No issues match the filter.' : c.sprint ? 'Plan a sprint by dragging issues here.' : 'Your backlog is empty.'}</div>}
                     </div>
-                    <InlineCreate projectKey={projectKey} sprintId={c.sprint?.id} epicKey={epicFilter && epicFilter !== 'none' ? epicFilter : null} onCreated={load} />
+                    {canWork && <InlineCreate projectKey={projectKey} sprintId={c.sprint?.id} epicKey={epicFilter && epicFilter !== 'none' ? epicFilter : null} onCreated={load} />}
                   </>
                 )}
               </section>

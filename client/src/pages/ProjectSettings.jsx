@@ -7,6 +7,7 @@ import { ErrorBanner, Modal, Spinner, UserSelect, formatDate, IssueTypeIcon } fr
 import { fieldMetaChanged } from '../fieldsMeta.js';
 import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
+import { GroupIcon, KIND, flatTree, groupTree } from './Groups.jsx';
 
 const TABS = [['details', 'Details'], ['access', 'Access'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -79,7 +80,9 @@ function Access({ p, setP, canEdit }) {
   const { users, toast, loadMeta, user } = useApp();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [adding, setAdding] = useState({ accountId: null, role: 'member' });
+  const [adding, setAdding] = useState({ who: '', role: 'member' }); // who: u:<accountId> or g:<groupId>
+  const [allGroups, setAllGroups] = useState([]);
+  useEffect(() => { api.groups().then((d) => setAllGroups(flatTree(groupTree(d.groups)))).catch(() => {}); }, []);
   useEffect(() => { api.projectAccess(p.key).then(setData).catch(setError); }, [p.key]);
   if (!data) return error ? <ErrorBanner error={error} /> : <Spinner />;
   const act = async (fn, msg) => {
@@ -93,6 +96,9 @@ function Access({ p, setP, canEdit }) {
   };
   const memberIds = new Set([...data.members.map((m) => m.accountId), data.lead?.accountId]);
   const candidates = users.filter((u) => !memberIds.has(u.accountId) && u.active !== false);
+  const groupIds = new Set((data.groups ?? []).map((g) => g.id));
+  const groupCandidates = allGroups.filter((g) => !groupIds.has(g.id));
+  const roleWord = (r) => (r === 'admin' ? 'an admin' : `a ${r}`);
   const defaultRole = { open: 'Member', limited: 'Viewer', private: null }[data.access];
   return (
     <div className="narrow-col access-tab">
@@ -109,27 +115,36 @@ function Access({ p, setP, canEdit }) {
       <h2>Members</h2>
       <p className="muted small">
         {defaultRole ? `Everyone else counts as a ${defaultRole.toLowerCase()}. ` : 'Nobody else can see the project. '}
-        {ROLES.map(([, l, what]) => `${l} ${what}`).join('; ')}. The project lead and Trackr administrators are always admins.
+        {ROLES.map(([, l, what]) => `${l} ${what}`).join('; ')}. A group's role reaches everyone in it, including the teams and groups inside it. Someone in several gets the highest role. The project lead and Trackr administrators are always admins.
       </p>
       {canEdit && (
         <form className="add-member" onSubmit={async (e) => {
           e.preventDefault();
-          if (!adding.accountId) return;
-          const who = users.find((u) => u.accountId === adding.accountId);
-          if (await act(() => api.setProjectMember(p.key, adding.accountId, adding.role), `${who?.displayName} added.`)) setAdding({ accountId: null, role: adding.role });
+          if (!adding.who) return;
+          const [t, id] = adding.who.split(':');
+          const name = t === 'g' ? allGroups.find((g) => g.id === id)?.name : users.find((u) => u.accountId === id)?.displayName;
+          const done = await act(() => (t === 'g' ? api.setProjectGroup(p.key, id, adding.role) : api.setProjectMember(p.key, id, adding.role)), `${name} added as ${roleWord(adding.role)}.`);
+          if (done) setAdding({ who: '', role: adding.role });
         }}>
-          <Select value={adding.accountId ?? ''} onChange={(e) => setAdding({ ...adding, accountId: e.target.value || null })} searchable aria-label="Person to add">
-            <option value="">Add a person…</option>
-            {candidates.map((u) => <option key={u.accountId} value={u.accountId}>{u.displayName}</option>)}
+          <Select value={adding.who} onChange={(e) => setAdding({ ...adding, who: e.target.value })} searchable aria-label="Person or group to add">
+            <option value="">Add a person or group…</option>
+            {groupCandidates.length > 0 && (
+              <optgroup label="Organizations, teams and groups">
+                {groupCandidates.map((g) => <option key={g.id} value={`g:${g.id}`} icon={<GroupIcon kind={g.kind} />} hint={`${g.memberCount} ${g.memberCount === 1 ? 'person' : 'people'}`}>{g.name}</option>)}
+              </optgroup>
+            )}
+            <optgroup label="People">
+              {candidates.map((u) => <option key={u.accountId} value={`u:${u.accountId}`}>{u.displayName}</option>)}
+            </optgroup>
           </Select>
           <Select value={adding.role} onChange={(e) => setAdding({ ...adding, role: e.target.value })} aria-label="Role for the new member">
             {ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
-          <button className="btn btn-primary" disabled={!adding.accountId}>Add</button>
+          <button className="btn btn-primary" disabled={!adding.who}>Add</button>
         </form>
       )}
       <table className="table members-table">
-        <thead><tr><th>Person</th><th>Role</th><th /></tr></thead>
+        <thead><tr><th>Person or group</th><th>Role</th><th /></tr></thead>
         <tbody>
           {data.lead && <tr><td>{data.lead.displayName}</td><td>Admin <span className="muted small">(project lead)</span></td><td /></tr>}
           {data.members.filter((m) => m.accountId !== data.lead?.accountId).map((m) => (
@@ -143,7 +158,18 @@ function Access({ p, setP, canEdit }) {
               <td>{canEdit && <button className="link-btn danger" onClick={() => act(() => api.removeProjectMember(p.key, m.accountId), `${m.displayName} removed.`)}>Remove</button>}</td>
             </tr>
           ))}
-          {!data.members.length && <tr><td colSpan={3} className="muted empty">No members yet.</td></tr>}
+          {(data.groups ?? []).map((g) => (
+            <tr key={`g${g.id}`}>
+              <td><span className="cell-user"><GroupIcon kind={g.kind} /> <Link to={`/admin/groups?group=${g.id}`}>{g.name}</Link> <span className="muted small">{KIND[g.kind].label.toLowerCase()} · {g.memberCount} {g.memberCount === 1 ? 'person' : 'people'}</span></span></td>
+              <td>{canEdit ? (
+                <Select value={g.projectRole} onChange={(e) => act(() => api.setProjectGroup(p.key, g.id, e.target.value), `Everyone in ${g.name} is now ${roleWord(e.target.value)}.`)} aria-label={`Role of ${g.name}`}>
+                  {ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </Select>
+              ) : ROLES.find(([k]) => k === g.projectRole)?.[1]}</td>
+              <td>{canEdit && <button className="link-btn danger" onClick={() => act(() => api.removeProjectGroup(p.key, g.id), `${g.name} removed.`)}>Remove</button>}</td>
+            </tr>
+          ))}
+          {!data.members.length && !(data.groups ?? []).length && <tr><td colSpan={3} className="muted empty">No members yet.</td></tr>}
         </tbody>
       </table>
     </div>

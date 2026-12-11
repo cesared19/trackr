@@ -130,6 +130,18 @@ export const api = {
   setProjectAccess: (key, access) => request('PUT', `/rest/trackr/1.0/project/${key}/access`, { access }),
   setProjectMember: (key, accountId, role) => request('PUT', `/rest/trackr/1.0/project/${key}/access/members/${accountId}`, { role }),
   removeProjectMember: (key, accountId) => request('DELETE', `/rest/trackr/1.0/project/${key}/access/members/${accountId}`),
+  setProjectGroup: (key, groupId, role) => request('PUT', `/rest/trackr/1.0/project/${key}/access/groups/${groupId}`, { role }),
+  removeProjectGroup: (key, groupId) => request('DELETE', `/rest/trackr/1.0/project/${key}/access/groups/${groupId}`),
+  // people who can be given a project's issues (those who may work on them)
+  assignable: (projectKey) => request('GET', `/rest/api/3/user/assignable/search?project=${encodeURIComponent(projectKey)}&maxResults=1000`),
+  // orgs, teams and groups
+  groups: () => request('GET', '/rest/trackr/1.0/groups'),
+  group: (id) => request('GET', `/rest/trackr/1.0/groups/${id}`),
+  createGroup: (b) => request('POST', '/rest/trackr/1.0/groups', b),
+  updateGroup: (id, b) => request('PUT', `/rest/trackr/1.0/groups/${id}`, b),
+  deleteGroup: (id) => request('DELETE', `/rest/trackr/1.0/groups/${id}`),
+  addGroupMember: (id, accountId) => request('PUT', `/rest/trackr/1.0/groups/${id}/members/${accountId}`),
+  removeGroupMember: (id, accountId) => request('DELETE', `/rest/trackr/1.0/groups/${id}/members/${accountId}`),
   // agile
   boardIssues: (key, jql) => request('GET', `${G}/board/${enc(key)}/issue${jql ? `?jql=${enc(jql)}` : ''}`),
   backlog: (key, jql) => request('GET', `${G}/board/${enc(key)}/backlog${jql ? `?jql=${enc(jql)}` : ''}`),

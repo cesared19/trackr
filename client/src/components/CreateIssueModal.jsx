@@ -10,6 +10,7 @@ import { useFieldMeta, uses, isRequired, customFieldsFor, severityOptions, valid
 import { ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PRIORITIES, PriorityIcon, UserSelect } from './ui.jsx';
 import Select from './Select.jsx';
 import DatePicker from './DatePicker.jsx';
+import { useAssignable } from '../lib/assignable.js';
 
 export default function CreateIssueModal({ defaults, onClose, onCreated }) {
   const { projects: allProjects, user, toast, refresh } = useApp();
@@ -24,6 +25,9 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
     severity: null, components: [], fixVersions: [], versions: [], environment: '', startDate: '', originalEstimate: '', custom: {},
   });
   const [files, setFiles] = useState([]);
+  const assignable = useAssignable(f.project);
+  // someone picked before switching to a project they can't work in is let go
+  useEffect(() => { if (assignable && f.assignee && !assignable.has(f.assignee)) setF((s) => ({ ...s, assignee: null })); }, [assignable]);
   const [links, setLinks] = useState([]); // [{ choice, issue }] made once the issue exists
   const [linkChoice, setLinkChoice] = useState(0);
   const [over, setOver] = useState(false);
@@ -165,8 +169,8 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         </div>
         <div className="form-row-2">
           <label>Assignee
-            <UserSelect value={f.assignee} onChange={set('assignee')} />
-            <button type="button" className="link-btn" onClick={() => setF((s) => ({ ...s, assignee: user.accountId }))}>Assign to me</button>
+            <UserSelect value={f.assignee} onChange={set('assignee')} only={assignable} />
+            {(!assignable || assignable.has(user.accountId)) && <button type="button" className="link-btn" onClick={() => setF((s) => ({ ...s, assignee: user.accountId }))}>Assign to me</button>}
           </label>
           <label>Reporter <UserSelect value={f.reporter} onChange={set('reporter')} allowEmpty={false} /></label>
         </div>

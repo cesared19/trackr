@@ -213,11 +213,27 @@ db.exec(`CREATE TABLE IF NOT EXISTS filter_favourites (
 CREATE TABLE IF NOT EXISTS filter_shares (
   id         INTEGER PRIMARY KEY,
   filter_id  INTEGER NOT NULL REFERENCES filters(id) ON DELETE CASCADE,
-  type       TEXT NOT NULL CHECK (type IN ('project','user')),
+  type       TEXT NOT NULL CHECK (type IN ('project','user','group')),
   project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
-  user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE
+  user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  group_id   INTEGER REFERENCES groups(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_filter_shares ON filter_shares(filter_id);`);
+// groups of people, nested org > team > group, used to give project access and share filters (groups.js)
+db.exec(`CREATE TABLE IF NOT EXISTS groups (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('org','team','group')),
+  parent_id   INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_group_members_user ON group_members(user_id);`);
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (
@@ -225,7 +241,33 @@ db.exec(`CREATE TABLE IF NOT EXISTS project_members (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   role       TEXT NOT NULL CHECK (role IN ('viewer','member','admin')),
   PRIMARY KEY (project_id, user_id)
-)`); // 'app': the account a built-in app (SparkyTC) calls the API with
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS project_group_roles (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  group_id   INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  role       TEXT NOT NULL CHECK (role IN ('viewer','member','admin')),
+  PRIMARY KEY (project_id, group_id)
+)`);
+// filters can also be shared with a group: widen the type check of tables made before groups existed
+{
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'filter_shares'").get()?.sql ?? '';
+  if (!sql.includes("'group'")) {
+    db.exec(`BEGIN;
+      ALTER TABLE filter_shares RENAME TO filter_shares_old;
+      CREATE TABLE filter_shares (
+        id         INTEGER PRIMARY KEY,
+        filter_id  INTEGER NOT NULL REFERENCES filters(id) ON DELETE CASCADE,
+        type       TEXT NOT NULL CHECK (type IN ('project','user','group')),
+        project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+        user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        group_id   INTEGER REFERENCES groups(id) ON DELETE CASCADE
+      );
+      INSERT INTO filter_shares (id, filter_id, type, project_id, user_id) SELECT id, filter_id, type, project_id, user_id FROM filter_shares_old;
+      DROP TABLE filter_shares_old;
+      CREATE INDEX IF NOT EXISTS idx_filter_shares ON filter_shares(filter_id);
+      COMMIT;`);
+  }
+} // 'app': the account a built-in app (SparkyTC) calls the API with
 addColumn('sprints', 'completion_snapshot', 'TEXT'); // JSON of the sprint's issues at close
 addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was clicked (scope baseline)
 

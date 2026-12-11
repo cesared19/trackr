@@ -108,8 +108,10 @@ export function Dropdown({ trigger, children, align = 'left', className = '' }) 
 }
 
 /** `current` is the selected user's object, so a deactivated person (e.g. imported from Jira) still shows by name. */
-export function UserSelect({ value, onChange, allowEmpty = true, emptyLabel = 'Unassigned', id, current, 'aria-label': ariaLabel }) {
-  const { users } = useApp();
+/** `only` limits the choice to these people (say, those who can be assigned in a project); `current` still shows. */
+export function UserSelect({ value, onChange, allowEmpty = true, emptyLabel = 'Unassigned', id, current, 'aria-label': ariaLabel, only }) {
+  const { users: everyone } = useApp();
+  const users = only ? everyone.filter((u) => only.has(u.accountId)) : everyone;
   const missing = value && !users.some((u) => u.accountId === value);
   return (
     <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} searchable={users.length > 6} aria-label={ariaLabel}>

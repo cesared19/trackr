@@ -10,6 +10,8 @@ import Select from '../components/Select.jsx';
 export default function Board() {
   const { projectKey } = useParams();
   const { statuses, user, users, projects, toast, version } = useApp();
+  // people who may only view the project can open cards but not drag them
+  const canWork = projects.find((p) => p.key === projectKey)?.myPermissions?.work !== false;
   const project = projects.find((p) => p.key === projectKey);
   const select = useSelectIssue();
   const [data, setData] = useState(null);
@@ -83,7 +85,7 @@ export default function Board() {
         <h1>{project.projectTypeKey === 'scrum' ? (sprint ? sprint.name : 'Active sprint') : `${projectKey} board`}</h1>
         <div className="head-actions">
           {sprint && <span className="muted small">🕑 {daysLeft >= 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : `${-daysLeft} days overdue`}</span>}
-          {sprint && <button className="btn" onClick={() => setCompleting(true)}>Complete sprint</button>}
+          {canWork && sprint && <button className="btn" onClick={() => setCompleting(true)}>Complete sprint</button>}
         </div>
       </div>
       {sprint?.goal && <p className="sprint-goal"><strong>Sprint goal:</strong> {sprint.goal}</p>}
@@ -134,7 +136,7 @@ export default function Board() {
                     <div key={s.id} className={`board-col ${dragKey ? 'droppable' : ''}`}
                       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); drop(s.id); }}>
                       {lane.issues.filter((i) => i.fields.status.id === s.id).map((i) => (
-                        <Card key={i.key} issue={i} onOpen={() => select(i.key)} dragging={dragKey === i.key}
+                        <Card key={i.key} issue={i} onOpen={() => select(i.key)} dragging={dragKey === i.key} canDrag={canWork}
                           onDragStart={() => setDragKey(i.key)} onDragEnd={() => setDragKey(null)}
                           onDropBefore={() => drop(s.id, i.key)} />
                       ))}
@@ -153,11 +155,12 @@ export default function Board() {
   );
 }
 
-function Card({ issue, onOpen, onDragStart, onDragEnd, onDropBefore, dragging }) {
+function Card({ issue, onOpen, onDragStart, onDragEnd, onDropBefore, dragging, canDrag = true }) {
   const f = issue.fields;
   const done = catKey(f.status) === 'done';
   return (
-    <div className={`card ${dragging ? 'dragging' : ''}${f.flagged ? ' flagged' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }} onDragEnd={onDragEnd}
+    <div className={`card ${dragging ? 'dragging' : ''}${f.flagged ? ' flagged' : ''}${canDrag ? '' : ' no-drag'}`} draggable={canDrag}
+      onDragStart={(e) => { if (!canDrag) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = 'move'; onDragStart(); }} onDragEnd={onDragEnd}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropBefore(); }}
       onClick={onOpen} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
       <div className="card-summary">{f.summary}</div>

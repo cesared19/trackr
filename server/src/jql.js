@@ -15,7 +15,7 @@
  */
 import { HttpError, db } from './db.js';
 import { parseDuration, DEFAULT_SEVERITIES, CUSTOM_BASE } from './fields.js';
-import { browseSql } from './permissions.js';
+import { browseSql, USER_GROUPS } from './permissions.js';
 
 export class JqlError extends HttpError {
   constructor(msg) { super(400, `Error in the JQL query: ${msg}`); }
@@ -210,6 +210,16 @@ export function compileJql(src, { currentUserId, unrestricted = false, depth = 0
   const userVal = (v) => {
     if (v.kind === 'fn') {
       if (v.name === 'currentuser') return P(currentUserId ?? -1);
+      // membersOf("Platform team"): everyone in the org, team or group, including the teams and groups inside it
+      if (v.name === 'membersof') {
+        const ref = v.args[0]?.v;
+        if (ref == null) throw new JqlError('membersOf() needs the name of a group');
+        const g = db.prepare('SELECT id FROM groups WHERE name = ? COLLATE NOCASE OR CAST(id AS TEXT) = ? ORDER BY id LIMIT 1').get(String(ref), String(ref));
+        if (!g) throw new JqlError(`the group '${ref}' doesn't exist`);
+        const ids = db.prepare(`WITH RECURSIVE sub(id) AS (SELECT ? UNION SELECT x.id FROM groups x JOIN sub ON x.parent_id = sub.id)
+          SELECT DISTINCT user_id FROM group_members WHERE group_id IN sub`).all(g.id).map((r) => r.user_id);
+        return ids.length ? ids.map((id) => P(id)).join(', ') : 'NULL';
+      }
       throw new JqlError(`function ${v.name}() is not valid for user fields`);
     }
     return `(SELECT id FROM users WHERE lower(email) = lower(${P(v.v)}) OR lower(display_name) = lower(${P(v.v)}) OR CAST(id AS TEXT) = ${P(v.v)})`;
@@ -239,9 +249,9 @@ export function compileJql(src, { currentUserId, unrestricted = false, depth = 0
         const seen = browseSql(viewer, 's.project_id');
         const sf = db.prepare(`SELECT f.* FROM filters f WHERE (f.id = ? OR f.name = ? COLLATE NOCASE)
           AND (? IS NULL OR f.owner_id = ? OR f.shared = 1 OR EXISTS (SELECT 1 FROM filter_shares s WHERE s.filter_id = f.id
-            AND ((s.type = 'user' AND s.user_id = ?) OR (s.type = 'project' AND ${seen.sql}))))
+            AND ((s.type = 'user' AND s.user_id = ?) OR (s.type = 'group' AND s.group_id IN (${USER_GROUPS})) OR (s.type = 'project' AND ${seen.sql}))))
           ORDER BY (f.owner_id = ?) DESC, f.id LIMIT 1`)
-          .get(Number(v.v) || -1, String(v.v), currentUserId ?? null, currentUserId ?? -1, currentUserId ?? -1, ...seen.params, currentUserId ?? -1);
+          .get(Number(v.v) || -1, String(v.v), currentUserId ?? null, currentUserId ?? -1, currentUserId ?? -1, currentUserId ?? -1, ...seen.params, currentUserId ?? -1);
         if (!sf) throw new JqlError(`the saved filter '${v.v}' doesn't exist or isn't shared with you`);
         const sub = compileJql(sf.jql, { currentUserId, unrestricted: true, depth: depth + 1 });
         params.push(...sub.params);
@@ -291,7 +301,7 @@ export function compileJql(src, { currentUserId, unrestricted = false, depth = 0
 
     const eqIn = (colExpr, mapItem) => {
       const parts = items.map(mapItem);
-      const inner = parts.length === 1 && !multi ? `${colExpr} = ${parts[0]}` : `${colExpr} IN (${parts.join(', ')})`;
+      const inner = parts.length === 1 && !multi && !items.some((it) => it.name === 'membersof') ? `${colExpr} = ${parts[0]}` : `${colExpr} IN (${parts.join(', ')})`;
       return neg ? `(${colExpr} IS NULL OR NOT (${inner}))` : inner;
     };
     const lit = (it) => {

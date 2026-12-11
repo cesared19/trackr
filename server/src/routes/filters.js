@@ -5,7 +5,7 @@ import { db, tx, HttpError } from '../db.js';
 import { authenticate } from '../auth.js';
 import { serializeUser, publicUrl } from '../issues.js';
 import { compileJql } from '../jql.js';
-import { can, browseSql } from '../permissions.js';
+import { can, browseSql, USER_GROUPS } from '../permissions.js';
 
 export const filters = Router();
 filters.use('/filter', authenticate);
@@ -18,8 +18,8 @@ function visibleSql(user) {
   const seen = browseSql(user, 's.project_id');
   return {
     sql: `(f.owner_id = ? OR f.shared = 1 OR EXISTS (SELECT 1 FROM filter_shares s WHERE s.filter_id = f.id
-      AND ((s.type = 'user' AND s.user_id = ?) OR (s.type = 'project' AND ${seen.sql}))))`,
-    params: [user.id, user.id, ...seen.params],
+      AND ((s.type = 'user' AND s.user_id = ?) OR (s.type = 'group' AND s.group_id IN (${USER_GROUPS})) OR (s.type = 'project' AND ${seen.sql}))))`,
+    params: [user.id, user.id, user.id, ...seen.params],
   };
 }
 
@@ -33,6 +33,10 @@ function serializeFilter(f, user) {
         const p = projectRow(s.project_id);
         // someone who can't see the project only learns that it's shared with "a project"
         return p && can(user, p, 'browse') ? { id: s.id, type: 'project', project: { id: String(p.id), key: p.key, name: p.name } } : (mine ? null : { id: s.id, type: 'project' });
+      }
+      if (s.type === 'group') {
+        const g = db.prepare('SELECT * FROM groups WHERE id = ?').get(s.group_id);
+        return g && { id: s.id, type: 'group', group: { groupId: String(g.id), name: g.name, kind: g.kind } };
       }
       const u = db.prepare('SELECT * FROM users WHERE id = ?').get(s.user_id);
       return u && { id: s.id, type: 'user', user: serializeUser(u) };
@@ -106,8 +110,15 @@ function readBody(b, user, current) {
         const u = db.prepare("SELECT * FROM users WHERE id = ? AND active = 1 AND kind = 'person'").get(Number(ref) || -1);
         if (!u) throw new HttpError(400, '', { sharePermissions: 'That person could not be found.' });
         if (u.id !== (current?.owner_id ?? user.id)) out.shares.push({ type: 'user', userId: u.id });
+      } else if (type === 'group') {
+        // Jira names groups; Trackr also takes groupId
+        const ref = p.group?.groupId ?? p.groupId;
+        const g = ref != null ? db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(ref) || -1)
+          : db.prepare('SELECT * FROM groups WHERE name = ? COLLATE NOCASE ORDER BY id LIMIT 1').get(String(p.group?.name ?? p.groupname ?? ''));
+        if (!g) throw new HttpError(400, '', { sharePermissions: 'That group could not be found.' });
+        out.shares.push({ type: 'group', groupId: g.id });
       } else if (!['global', 'authenticated', 'loggedin'].includes(type)) {
-        throw new HttpError(400, '', { sharePermissions: `Filters can be shared with everyone, a project or a person, not '${p.type}'.` });
+        throw new HttpError(400, '', { sharePermissions: `Filters can be shared with everyone, a project, a group or a person, not '${p.type}'.` });
       }
     }
   }
@@ -115,13 +126,13 @@ function readBody(b, user, current) {
 }
 function writeShares(filterId, shares) {
   db.prepare('DELETE FROM filter_shares WHERE filter_id = ?').run(filterId);
-  const ins = db.prepare('INSERT INTO filter_shares (filter_id, type, project_id, user_id) VALUES (?, ?, ?, ?)');
+  const ins = db.prepare('INSERT INTO filter_shares (filter_id, type, project_id, user_id, group_id) VALUES (?, ?, ?, ?, ?)');
   const seen = new Set();
   for (const s of shares) {
-    const k = `${s.type}:${s.projectId ?? s.userId}`;
+    const k = `${s.type}:${s.projectId ?? s.userId ?? s.groupId}`;
     if (seen.has(k)) continue;
     seen.add(k);
-    ins.run(filterId, s.type, s.projectId ?? null, s.userId ?? null);
+    ins.run(filterId, s.type, s.projectId ?? null, s.userId ?? null, s.groupId ?? null);
   }
 }
 
@@ -214,7 +225,7 @@ filters.post('/filter/:id/permission', (req, res) => {
   const d = readBody({ sharePermissions: [req.body ?? {}] }, req.user, f);
   tx(() => {
     if (d.shared) db.prepare('UPDATE filters SET shared = 1 WHERE id = ?').run(f.id);
-    const current = db.prepare('SELECT type, project_id AS projectId, user_id AS userId FROM filter_shares WHERE filter_id = ?').all(f.id);
+    const current = db.prepare('SELECT type, project_id AS projectId, user_id AS userId, group_id AS groupId FROM filter_shares WHERE filter_id = ?').all(f.id);
     writeShares(f.id, [...current, ...d.shares]);
   });
   res.status(201).json(serializeFilter(db.prepare('SELECT * FROM filters WHERE id = ?').get(f.id), req.user).sharePermissions);

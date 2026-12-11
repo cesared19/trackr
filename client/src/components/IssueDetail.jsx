@@ -11,6 +11,7 @@ import {
 } from './IssueFields.jsx';
 import { useFieldMeta, uses, customFieldsFor, severityOptions } from '../fieldsMeta.js';
 import { Flag, Link2, Lock, Paperclip, Plus } from 'lucide-react';
+import { useAssignable } from '../lib/assignable.js';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
@@ -29,6 +30,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
   const [linking, setLinking] = useState(false);
   const attachRef = useRef(null);
   const meta = useFieldMeta(issue?.fields.project.key);
+  const assignable = useAssignable(issue?.fields.project.key);
 
   const load = useCallback(async () => {
     try {
@@ -192,8 +194,8 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           <div className="details">
             <h4>Details</h4>
             <Field label="Assignee">
-              <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} aria-label="Assignee" />
-              {f.assignee?.accountId !== user.accountId && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>Assign to me</button>}
+              <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} aria-label="Assignee" only={assignable} />
+              {f.assignee?.accountId !== user.accountId && (!assignable || assignable.has(user.accountId)) && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>Assign to me</button>}
             </Field>
             <Field label="Reporter">
               <UserSelect value={f.reporter?.accountId} current={f.reporter} onChange={(v) => save({ reporter: v })} allowEmpty={false} aria-label="Reporter" />

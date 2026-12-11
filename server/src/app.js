@@ -23,6 +23,7 @@ import { userTypesApi } from './userTypes.js';
 import { authenticate } from './auth.js';
 import { viewerScope } from './viewer.js';
 import { enforceProjectAccess, accessApi } from './permissions.js';
+import { groupsApi, jiraGroupsApi } from './groups.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 
@@ -46,10 +47,12 @@ export function createApp() {
   app.use('/rest/api/2', attachments);
   app.use('/rest/api/2', fieldsApi);
   app.use('/rest/api/2', filters);
+  app.use('/rest/api/2', jiraGroupsApi);
   app.use('/rest/api/2', api);
   app.use('/rest/api/3', attachments);
   app.use('/rest/api/3', fieldsApi);
   app.use('/rest/api/3', filters);
+  app.use('/rest/api/3', jiraGroupsApi);
   app.use('/rest/api/3', v3);
   app.use('/rest', integrations);
   app.use('/rest', dashboards);
@@ -57,12 +60,14 @@ export function createApp() {
   app.get('/rest/greenhopper/1.0/rapid/charts/sprintreport', authenticate, (req, res) => res.json(sprintReport(req.query.sprintId)));
   app.use('/rest/api/latest', fieldsApi);
   app.use('/rest/api/latest', filters);
+  app.use('/rest/api/latest', jiraGroupsApi);
   app.use('/rest/api/latest', api);
   app.use('/rest/agile/1.0', agile);
   app.use('/rest/insights/1.0', insights); // ProDash, built in
   app.use('/rest/cobord/1.0', cobordApi);   // co-bord sign-in
   app.use('/rest/sparkytc/1.0/import', sparkyImportApi);
   app.use('/rest/sparkytc/1.0', sparkyApi); // SparkyTC (test management) sign-in and import
+  app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
   app.use('/rest/trackr/1.0', accessApi); // project access level and members
   app.use('/rest/trackr/1.0/user-types', userTypesApi); // which parts of Trackr each kind of person sees
   app.use('/rest/docs/1.0', docsApi);      // Docs (Trackr's Confluence)

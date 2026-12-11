@@ -204,7 +204,7 @@ function JqlHelp() {
         <div className="jql-help-body small">
           <p><strong>Fields:</strong> filter (a saved filter's name or id), project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), "story points", resolution, created, updated, resolved, due, severity, component, fixVersion, affectedVersion, environment, startDate, flagged, originalEstimate, remainingEstimate, timeSpent, issueLinkType, and a project's own fields by name (<code>"Steps to reproduce" ~ login</code>)</p>
           <p><strong>Operators:</strong> = != ~ !~ &gt; &gt;= &lt; &lt;= IN, NOT IN, IS EMPTY, IS NOT EMPTY · combine with AND, OR, NOT and ( ) · sort with ORDER BY field ASC|DESC</p>
-          <p><strong>Functions:</strong> currentUser(), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(), linkedIssues(KEY, "blocks"), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h</p>
+          <p><strong>Functions:</strong> currentUser(), membersOf("team"), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(), linkedIssues(KEY, "blocks"), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h</p>
           <p><strong>Examples:</strong></p>
           <ul>{examples.map((e) => <li key={e}><Link to={`/issues?jql=${encodeURIComponent(e)}`}><code>{e}</code></Link></li>)}</ul>
         </div>

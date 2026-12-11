@@ -3,7 +3,9 @@
 //   limited  everyone sees its issues and comments; only members change them
 //   private  only members see it at all
 // Roles: viewer (sees, comments), member (also creates and changes issues), admin (also the project's settings and
-// members). The project lead is always an admin of it; site admins and built-in app accounts can do everything.
+// members). A role can be given to a person or to a group (groups.js): a group's role reaches everyone in it and in
+// the teams and groups inside it, so giving an org a role gives it to all its teams. Someone's role is the highest of
+// all of these. The project lead is always an admin of it; site admins and built-in app accounts can do everything.
 // A project someone may not see answers 404, as if it didn't exist, so private keys and titles don't leak.
 import { Router } from 'express';
 import { db, HttpError } from './db.js';
@@ -14,15 +16,22 @@ export const ACCESS_LEVELS = ['open', 'limited', 'private'];
 const RANK = { viewer: 1, member: 2, admin: 3 };
 const DEFAULT_ROLE = { open: 'member', limited: 'viewer', private: null };
 
+/** SQL for the ids of the groups someone is in (one ? = user id): directly, and every group those sit inside. */
+export const USER_GROUPS = `WITH RECURSIVE ug(id) AS (SELECT group_id FROM group_members WHERE user_id = ?
+  UNION SELECT g.parent_id FROM groups g JOIN ug ON g.id = ug.id WHERE g.parent_id IS NOT NULL) SELECT id FROM ug`;
+
 const isSuper = (user) => user && (user.role === 'admin' || user.kind === 'app');
 
 /** Someone's role in a project: admin, member, viewer, or null when they may not see it. */
 export function projectRole(user, project) {
   if (!user || !project) return null;
   if (isSuper(user) || project.lead_id === user.id) return 'admin';
-  const explicit = db.prepare('SELECT role FROM project_members WHERE project_id = ? AND user_id = ?').get(project.id, user.id)?.role ?? null;
-  const fallback = DEFAULT_ROLE[project.access ?? 'open'];
-  return (RANK[explicit] ?? 0) >= (RANK[fallback] ?? 0) ? explicit : fallback;
+  const roles = [
+    db.prepare('SELECT role FROM project_members WHERE project_id = ? AND user_id = ?').get(project.id, user.id)?.role,
+    ...db.prepare(`SELECT role FROM project_group_roles WHERE project_id = ? AND group_id IN (${USER_GROUPS})`).all(project.id, user.id).map((r) => r.role),
+    DEFAULT_ROLE[project.access ?? 'open'],
+  ];
+  return roles.reduce((best, r) => ((RANK[r] ?? 0) > (RANK[best] ?? 0) ? r : best), null);
 }
 
 /** browse: see it · comment · work: create and change issues · admin: settings and members */
@@ -44,8 +53,9 @@ export function browseSql(user, col = 'i.project_id') {
   if (isSuper(user)) return { sql: '1=1', params: [] };
   if (!user) return { sql: '1=0', params: [] };
   return {
-    sql: `${col} IN (SELECT id FROM projects WHERE access != 'private' OR lead_id = ? OR id IN (SELECT project_id FROM project_members WHERE user_id = ?))`,
-    params: [user.id, user.id],
+    sql: `${col} IN (SELECT id FROM projects WHERE access != 'private' OR lead_id = ? OR id IN (SELECT project_id FROM project_members WHERE user_id = ?)
+      OR id IN (SELECT project_id FROM project_group_roles WHERE group_id IN (${USER_GROUPS})))`,
+    params: [user.id, user.id, user.id],
   };
 }
 export function canBrowseIssueId(user, issueId) {
@@ -172,6 +182,9 @@ function serializeAccess(project, viewer) {
     access: project.access ?? 'open',
     lead: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(project.lead_id)),
     members: members.map((m) => ({ ...serializeUser(m), projectRole: m.project_role })),
+    groups: db.prepare(`SELECT g.*, r.role AS project_role FROM project_group_roles r JOIN groups g ON g.id = r.group_id
+      WHERE r.project_id = ? ORDER BY CASE g.kind WHEN 'org' THEN 0 WHEN 'team' THEN 1 ELSE 2 END, g.name COLLATE NOCASE`).all(project.id)
+      .map((g) => ({ id: String(g.id), name: g.name, kind: g.kind, projectRole: g.project_role, memberCount: groupMemberCount(g.id) })),
     myPermissions: permissionsIn(viewer, project),
   };
 }
@@ -203,3 +216,23 @@ accessApi.delete('/project/:key/access/members/:accountId', (req, res) => {
   db.prepare('DELETE FROM project_members WHERE project_id = ? AND user_id = ?').run(p.id, Number(req.params.accountId));
   res.json(serializeAccess(p, req.user));
 });
+
+accessApi.put('/project/:key/access/groups/:groupId', (req, res) => {
+  const p = getProjectOr404(req);
+  const g = db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(req.params.groupId));
+  if (!g) throw new HttpError(404, 'Group not found.');
+  db.prepare('INSERT INTO project_group_roles (project_id, group_id, role) VALUES (?, ?, ?) ON CONFLICT (project_id, group_id) DO UPDATE SET role = excluded.role')
+    .run(p.id, g.id, memberRole(req.body?.role));
+  res.json(serializeAccess(p, req.user));
+});
+accessApi.delete('/project/:key/access/groups/:groupId', (req, res) => {
+  const p = getProjectOr404(req);
+  db.prepare('DELETE FROM project_group_roles WHERE project_id = ? AND group_id = ?').run(p.id, Number(req.params.groupId));
+  res.json(serializeAccess(p, req.user));
+});
+
+/** People in a group, counting the teams and groups inside it. */
+export function groupMemberCount(groupId) {
+  return db.prepare(`WITH RECURSIVE sub(id) AS (SELECT ? UNION SELECT g.id FROM groups g JOIN sub ON g.parent_id = sub.id)
+    SELECT COUNT(DISTINCT m.user_id) AS n FROM group_members m JOIN users u ON u.id = m.user_id AND u.active = 1 WHERE m.group_id IN sub`).get(groupId).n;
+}

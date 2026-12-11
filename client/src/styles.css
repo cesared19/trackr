@@ -1298,3 +1298,25 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .add-member > .select + .select { flex: 0 0 150px; min-width: 150px; }
 .members-table .select { max-width: 180px; }
 .filter-actions { gap: 12px; }
+.card.no-drag, .issue-row.no-drag { cursor: pointer; }
+
+/* ---------- groups ---------- */
+.groups-layout { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: start; }
+.groups-tree ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.groups-tree-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.group-node { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 7px 8px; border-radius: var(--radius); font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.group-node:hover { background: var(--bg-hover); }
+.group-node.active { background: var(--primary-soft); color: var(--text-strong); }
+.group-icon-org { color: #6554c0; }
+.group-icon-team { color: #00875a; }
+.group-icon-group { color: #0065ff; }
+.group-card h2 { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.group-card h3 { margin: 20px 0 6px; font-size: 14px; }
+.group-card-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.group-children { display: flex; flex-wrap: wrap; gap: 6px; }
+.group-children .chip { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.group-projects { margin: 0; padding-left: 18px; }
+.btn-small { padding: 4px 10px; font-size: 13px; }
+.btn.danger { color: var(--danger, #de350b); }
+.ut-intro-text { max-width: 760px; }
+@media (max-width: 760px) { .groups-layout { grid-template-columns: 1fr; } }
