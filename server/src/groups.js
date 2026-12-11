@@ -34,6 +34,8 @@ export function serializeGroup(g, { members = false, viewer = null } = {}) {
     parentId: g.parent_id == null ? null : String(g.parent_id), path: path(g),
     directMemberCount: db.prepare('SELECT COUNT(*) AS n FROM group_members m JOIN users u ON u.id = m.user_id AND u.active = 1 WHERE m.group_id = ?').get(g.id).n,
     memberCount: groupMemberCount(g.id),
+    // kept in step with a directory: its name and people are changed there, not in Trackr
+    source: g.source ?? null, sourceEmail: g.source ? g.source_email : null,
   };
   if (members) {
     out.members = db.prepare(`SELECT u.* FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY u.display_name COLLATE NOCASE`)
@@ -105,6 +107,7 @@ groupsApi.put('/:id', requireAdmin, (req, res) => {
   if (kind !== g.kind && db.prepare('SELECT kind FROM groups WHERE parent_id = ?').all(g.id).some((c) => LEVEL[c.kind] <= LEVEL[kind])) {
     throw new HttpError(400, '', { kind: `Its ${kind === 'group' ? 'teams and groups' : 'teams'} would have to move out first.` });
   }
+  if (g.source && b.name !== undefined && b.name !== g.name) throw new HttpError(409, '', { name: `${g.name} gets its name from Google. Rename it there.` });
   const name = checkName(b.name ?? g.name, parentId, g.id);
   db.prepare('UPDATE groups SET name = ?, kind = ?, parent_id = ?, description = ? WHERE id = ?')
     .run(name, kind, parentId, b.description !== undefined ? String(b.description) : g.description, g.id);
@@ -121,8 +124,12 @@ groupsApi.delete('/:id', requireAdmin, (req, res) => {
   res.status(204).end();
 });
 
+const managed = (g) => {
+  if (g.source) throw new HttpError(409, `${g.name}'s people come from Google (${g.source_email}). Change them there; Trackr follows at the next sync.`);
+};
 groupsApi.put('/:id/members/:accountId', requireAdmin, (req, res) => {
   const g = getGroup(req.params.id);
+  managed(g);
   const u = db.prepare("SELECT id FROM users WHERE id = ? AND kind = 'person'").get(Number(req.params.accountId));
   if (!u) throw new HttpError(404, 'User not found.');
   db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)').run(g.id, u.id);
@@ -130,6 +137,7 @@ groupsApi.put('/:id/members/:accountId', requireAdmin, (req, res) => {
 });
 groupsApi.delete('/:id/members/:accountId', requireAdmin, (req, res) => {
   const g = getGroup(req.params.id);
+  managed(g);
   db.prepare('DELETE FROM group_members WHERE group_id = ? AND user_id = ?').run(g.id, Number(req.params.accountId));
   res.json(serializeGroup(g, { members: true, viewer: req.user }));
 });

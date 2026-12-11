@@ -279,6 +279,17 @@ CREATE TABLE IF NOT EXISTS sign_in_log (
   ip       TEXT
 );`);
 addColumn('sso_states', 'app_challenge', 'TEXT'); // an app's sign-in: SHA-256 of the verifier only that app holds
+// groups kept in step with a directory (directory.js): Google Workspace groups for now
+addColumn('groups', 'source', 'TEXT');        // 'google' when Google manages its name and members
+addColumn('groups', 'source_id', 'TEXT');     // the directory's id for the group
+addColumn('groups', 'source_email', 'TEXT');  // e.g. platform@acme.com
+db.exec(`CREATE TABLE IF NOT EXISTS directory_sync (
+  id           TEXT PRIMARY KEY,              -- google
+  config       TEXT NOT NULL DEFAULT '{}',    -- JSON: enabled, adminEmail, customer
+  key_enc      TEXT,                          -- the service account's JSON key, secretBox.seal()
+  last_sync_at TEXT,
+  last_result  TEXT                           -- JSON summary of the last run
+)`);
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (

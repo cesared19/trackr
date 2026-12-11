@@ -8,6 +8,7 @@ import { useApp } from '../App.jsx';
 import { ErrorBanner, Spinner, timeAgo } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
 import { GoogleMark } from './Login.jsx';
+import GoogleGroupsSync from './GoogleGroupsSync.jsx';
 
 const OUTCOME = { 'signed-in': 'Signed in', linked: 'Linked', created: 'Account created', refused: 'Refused', failed: 'Failed', tested: 'Test' };
 
@@ -44,6 +45,8 @@ export default function SignInSettings() {
       )}
       {testResult && <TestResult r={testResult} onClose={() => setTestResult(null)} />}
       {data.providers.map((p) => <ProviderCard key={p.id} p={p} types={types} onSaved={(d) => { setData(d); toast(`${p.id === 'google' ? 'Google' : 'Sign-in'} settings saved.`, 'success'); }} />)}
+
+      <GoogleGroupsSync />
 
       <section className="settings-card">
         <h2>Passwords</h2>

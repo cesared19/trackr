@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { createApp } from './app.js';
+import { startDirectorySchedule } from './directory.js';
 import { startOutboxWorker, smtpConfigured } from './notify.js';
 import { currentSetupCode } from './routes/setup.js';
 import { startBuiltinCobord, stopBuiltinCobord } from './builtinCobord.js';
@@ -11,6 +12,7 @@ await startBuiltinCobord().catch((e) => console.error('Whiteboards (co-bord) cou
 
 const port = Number(process.env.PORT) || 8080;
 const app = createApp();
+startDirectorySchedule(); // Google groups: synced daily when turned on
 const server = app.listen(port, () => {
   console.log(`Trackr API listening on http://localhost:${port}`);
   // test management (SparkyTC) starts in the background: Java takes a while, Trackr doesn't wait for it

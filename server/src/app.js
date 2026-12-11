@@ -25,6 +25,7 @@ import { viewerScope } from './viewer.js';
 import { enforceProjectAccess, accessApi } from './permissions.js';
 import { groupsApi, jiraGroupsApi } from './groups.js';
 import { ssoAuth, ssoCallback, ssoAppStart, signInAdmin } from './sso.js';
+import { directoryApi } from './directory.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 
@@ -70,6 +71,7 @@ export function createApp() {
   app.use('/rest/sparkytc/1.0/import', sparkyImportApi);
   app.use('/rest/sparkytc/1.0', sparkyApi); // SparkyTC (test management) sign-in and import
   app.use('/rest/trackr/1.0/sign-in', signInAdmin); // System settings → Sign-in
+  app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
   app.use('/rest/trackr/1.0', accessApi); // project access level and members
   app.use('/rest/trackr/1.0/user-types', userTypesApi); // which parts of Trackr each kind of person sees

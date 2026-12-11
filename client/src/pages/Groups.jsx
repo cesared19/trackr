@@ -108,7 +108,7 @@ function GroupDetail({ id, groups, onEdit, onNew, onChanged, onDeleted }) {
       <div className="group-card-head">
         <div>
           <div className="muted small">{[...g.path, ''].join(' › ')}{KIND[g.kind].label}</div>
-          <h2><GroupIcon kind={g.kind} size={20} /> {g.name}</h2>
+          <h2><GroupIcon kind={g.kind} size={20} /> {g.name} {g.source === 'google' && <span className="signin-chip" title={`Synced with ${g.sourceEmail}`}>From Google</span>}</h2>
           {g.description && <p className="muted">{g.description}</p>}
           <p className="small">{plural(g.memberCount, 'person', 'people')}{g.memberCount !== g.directMemberCount && ` (${g.directMemberCount} directly, the rest through the ${KIND[g.kind].inside} inside)`}</p>
         </div>
@@ -119,7 +119,8 @@ function GroupDetail({ id, groups, onEdit, onNew, onChanged, onDeleted }) {
       </div>
 
       <h3>People</h3>
-      <form className="add-member" onSubmit={(e) => {
+      {g.source === 'google' && <p className="muted small">Synced with the Google group {g.sourceEmail}: change its people in Google, Trackr follows at the next sync (<Link to="/admin/sign-in">Sign-in → Google groups</Link>).</p>}
+      {!g.source && <form className="add-member" onSubmit={(e) => {
         e.preventDefault();
         if (!adding) return;
         const who = users.find((u) => u.accountId === adding);
@@ -130,14 +131,14 @@ function GroupDetail({ id, groups, onEdit, onNew, onChanged, onDeleted }) {
           {candidates.map((u) => <option key={u.accountId} value={u.accountId} icon={<Avatar user={u} size={20} />}>{u.displayName}</option>)}
         </Select>
         <button className="btn btn-primary" disabled={!adding}>Add</button>
-      </form>
+      </form>}
       <table className="table members-table">
         <tbody>
           {g.members.map((m) => (
             <tr key={m.accountId}>
               <td><span className="cell-user"><Avatar user={m} size={22} /> {m.displayName}</span></td>
               <td className="muted small">{m.emailAddress}</td>
-              <td><button className="link-btn danger" onClick={() => act(() => api.removeGroupMember(g.id, m.accountId), `${m.displayName} removed from ${g.name}.`)}>Remove</button></td>
+              <td>{!g.source && <button className="link-btn danger" onClick={() => act(() => api.removeGroupMember(g.id, m.accountId), `${m.displayName} removed from ${g.name}.`)}>Remove</button>}</td>
             </tr>
           ))}
           {!g.members.length && <tr><td colSpan={3} className="muted empty">Nobody directly in {g.name} yet.</td></tr>}
@@ -205,7 +206,8 @@ function GroupForm({ group, draft, groups, onClose, onSaved }) {
             </label>
           ))}
         </div>
-        <label>Name <input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required maxLength={120} /></label>
+        <label>Name <input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required maxLength={120} disabled={!!group?.source} />
+          {group?.source && <span className="muted small">Comes from Google; rename it there.</span>}</label>
         {f.kind !== 'org' && (
           <label>Sits in
             <Select value={f.parentId ?? ''} onChange={(e) => setF({ ...f, parentId: e.target.value })} aria-label="Sits in">
