@@ -12,9 +12,11 @@ import Select from './Select.jsx';
 import DatePicker from './DatePicker.jsx';
 
 export default function CreateIssueModal({ defaults, onClose, onCreated }) {
-  const { projects, user, toast, refresh } = useApp();
+  const { projects: allProjects, user, toast, refresh } = useApp();
+  // only projects this person can create issues in
+  const projects = allProjects.filter((p) => p.myPermissions?.work !== false);
   const [f, setF] = useState({
-    project: defaults.project ?? projects[0]?.key ?? '',
+    project: (projects.some((p) => p.key === defaults.project) ? defaults.project : null) ?? projects[0]?.key ?? '',
     issuetype: defaults.issuetype ?? 'Story',
     summary: defaults.summary ?? '', description: defaults.description ?? '', priority: 'Medium',
     assignee: null, reporter: user.accountId, labels: [], storyPoints: '', duedate: '',

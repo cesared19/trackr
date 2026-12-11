@@ -1,5 +1,7 @@
 import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 import { getSetting } from './settings.js';
+import { currentViewer } from './viewer.js';
+import { assertProject, canBrowseIssueId, can } from './permissions.js';
 import {
   RESOLUTIONS, severityOptions, timetracking, parseDuration, formatDuration, issueComponents, issueVersions,
   serializeComponent, serializeVersion, resolveComponents, resolveVersions, setComponents, setVersions,
@@ -120,6 +122,9 @@ export function serializeIssues(rows) {
 
 /** The few fields Jira puts on the other end of a link. */
 function brief(id) {
+  // a link to an issue in a project the person may not see isn't shown at all
+  const viewer = currentViewer();
+  if (viewer && !canBrowseIssueId(viewer, id)) return null;
   const p = db.prepare('SELECT id, key, summary, type, status_id, priority FROM issues WHERE id = ?').get(id);
   if (!p) return null;
   return { id: String(p.id), key: p.key, fields: { summary: p.summary, issuetype: { name: p.type }, priority: { name: p.priority }, status: serializeStatus(db.prepare('SELECT * FROM statuses WHERE id = ?').get(p.status_id)) } };
@@ -141,6 +146,15 @@ function resolveUser(v) {
   const u = db.prepare('SELECT id FROM users WHERE id = ? OR email = ?').get(Number(id) || -1, String(id));
   if (!u) throw new HttpError(400, `User not found: ${id}`);
   return u.id;
+}
+
+/** An assignee has to be able to work on the project's issues, as in Jira's "assignable user". */
+function resolveAssignee(v, project) {
+  const id = resolveUser(v);
+  if (id != null && !can(db.prepare('SELECT * FROM users WHERE id = ?').get(id), project, 'work')) {
+    throw new HttpError(400, '', { assignee: `That person can't work on ${project.key}'s issues, so they can't be assigned this one.` });
+  }
+  return id;
 }
 
 function resolveStatus(v) {
@@ -175,6 +189,8 @@ export function createIssue(fields, reporterId) {
     const pRef = typeof fields.project === 'object' ? (fields.project.key ?? fields.project.id) : fields.project;
     const project = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(String(pRef ?? ''), Number(pRef) || -1);
     if (!project) throw new HttpError(400, 'A valid project is required.');
+    const viewer = currentViewer(); // the person asking, when there is one (not seeding or imports)
+    if (viewer) assertProject(viewer, project, 'work');
     if (!fields.summary || !String(fields.summary).trim()) throw new HttpError(400, 'Summary is required.');
     const type = enumField(fields.issuetype ?? 'Task', ISSUE_TYPES, 'issue type');
     const parent = resolveParent(fields.parent, project.id);
@@ -198,7 +214,7 @@ export function createIssue(fields, reporterId) {
       project.id, number, `${project.key}-${number}`, type, String(fields.summary).trim(),
       fields.description ?? '', status.id,
       fields.priority ? enumField(fields.priority, PRIORITIES, 'priority') : 'Medium',
-      resolveUser(fields.assignee), reporterId, parent?.id ?? null, sprintId ? Number(sprintId) : null,
+      resolveAssignee(fields.assignee, project), reporterId, parent?.id ?? null, sprintId ? Number(sprintId) : null,
       fields.storyPoints ?? null, JSON.stringify(normalizeLabels(fields.labels ?? [])),
       fields.duedate || null, maxRank + 1,
       status.category === 'done' ? 'Done' : null, status.category === 'done' ? ts : null, ts, ts,
@@ -244,7 +260,7 @@ export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
     }
     if ('priority' in fields) change('priority', 'priority', row.priority, enumField(fields.priority, PRIORITIES, 'priority'));
     if ('assignee' in fields) {
-      const id = resolveUser(fields.assignee);
+      const id = resolveAssignee(fields.assignee, db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id));
       change('assignee_id', 'assignee', row.assignee_id, id, nameOf(row.assignee_id), nameOf(id));
     }
     if ('reporter' in fields) {

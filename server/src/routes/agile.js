@@ -1,5 +1,6 @@
 // Agile API — mirrors Jira Software's /rest/agile/1.0 (boards, sprints, backlog, ranking).
 // Each project has exactly one board whose id is the project key.
+import { can } from '../permissions.js';
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus, afterCommit } from '../db.js';
 import { authenticate } from '../auth.js';
@@ -64,7 +65,7 @@ const serializeBoard = (p) => ({
 agile.get('/board', (req, res) => {
   const name = String(req.query.name ?? '').toLowerCase();
   const pk = req.query.projectKeyOrId ? String(req.query.projectKeyOrId) : null;
-  const all = db.prepare('SELECT * FROM projects ORDER BY name').all().map(serializeBoard)
+  const all = db.prepare('SELECT * FROM projects ORDER BY name').all().filter((p) => can(req.user, p, 'browse')).map(serializeBoard)
     .filter((b) => (!name || b.name.toLowerCase().includes(name) || b.location.projectName.toLowerCase().includes(name)) && (!req.query.type || req.query.type.split(',').includes(b.type))
       && (!pk || b.location.projectKey === pk || String(b.id) === pk));
   const startAt = Math.max(Number(req.query.startAt) || 0, 0);

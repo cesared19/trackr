@@ -1,6 +1,7 @@
 // Docs: Trackr's Confluence. Spaces hold a tree of pages; every publish is a version; pages have comments (on the page or on
 // a piece of its text), attachments, labels, likes, stars, watchers and restrictions, and know the Trackr issues they talk about.
 // Routes: routes/docs.js (Trackr's own API, /rest/docs/1.0) and routes/wiki.js (Confluence's REST API, /wiki).
+import { canBrowseIssueId } from './permissions.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, tx, now, HttpError, ATTACHMENTS_DIR, bus } from './db.js';
@@ -726,12 +727,14 @@ function removeFiles(names) {
 /** Pages that talk about an issue: it's mentioned in them, was created from them, or was linked to them. */
 export function pagesForIssue(keyOrId, user) {
   const issue = getIssueRow(keyOrId);
+  if (!canBrowseIssueId(user, issue.id)) throw new HttpError(404, `Issue does not exist: ${keyOrId}`);
   const rows = db.prepare("SELECT p.*, group_concat(pi.kind) AS kinds FROM doc_page_issues pi JOIN doc_pages p ON p.id = pi.page_id WHERE pi.issue_id = ? AND p.status = 'current' GROUP BY p.id ORDER BY p.updated_at DESC").all(issue.id);
   return rows.filter((p) => canView(user, p)).map((p) => ({ ...serializePage(p, user), relation: p.kinds.split(',') }));
 }
 export function linkIssue(pageId, issueKey, kind, user) {
   const p = viewablePage(pageId, user);
   const issue = getIssueRow(issueKey);
+  if (!canBrowseIssueId(user, issue.id)) throw new HttpError(404, `Issue does not exist: ${issueKey}`);
   if (!['created', 'link'].includes(kind)) throw new HttpError(400, 'Kind is created or link.');
   db.prepare('INSERT OR IGNORE INTO doc_page_issues (page_id, issue_id, kind) VALUES (?, ?, ?)').run(p.id, issue.id, kind);
 }
@@ -742,7 +745,8 @@ export function unlinkIssue(pageId, issueKey, user) {
 }
 export function issuesOfPage(id, user) {
   const p = viewablePage(id, user);
-  return db.prepare("SELECT i.key, i.summary, group_concat(pi.kind) kinds FROM doc_page_issues pi JOIN issues i ON i.id = pi.issue_id WHERE pi.page_id = ? GROUP BY i.id ORDER BY i.key").all(p.id)
+  return db.prepare("SELECT i.id, i.key, i.summary, group_concat(pi.kind) kinds FROM doc_page_issues pi JOIN issues i ON i.id = pi.issue_id WHERE pi.page_id = ? GROUP BY i.id ORDER BY i.key").all(p.id)
+    .filter((r) => canBrowseIssueId(user, r.id)) // issues in projects this reader can't see stay hidden
     .map((r) => ({ key: r.key, summary: r.summary, relation: r.kinds.split(',') }));
 }
 

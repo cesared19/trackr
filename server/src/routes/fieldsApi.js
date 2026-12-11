@@ -1,4 +1,5 @@
 // Field settings per project, components, versions, issue links and work logs — Jira's paths where it has them.
+import { assertProject } from '../permissions.js';
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus, afterCommit } from '../db.js';
 import { authenticate } from '../auth.js';
@@ -19,7 +20,7 @@ const getProject = (ref) => {
   return p;
 };
 const canAdmin = (req, p) => {
-  if (req.user.role !== 'admin' && p.lead_id !== req.user.id) throw new HttpError(403, 'Only the project lead or an admin can change project settings.');
+  assertProject(req.user, p, 'admin');
 };
 const users = () => {
   const m = new Map();

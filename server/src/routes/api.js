@@ -8,6 +8,8 @@ import {
   getIssueRow, createIssue, updateIssue, serializeComment, addComment,
 } from '../issues.js';
 import { compileJql } from '../jql.js';
+import { currentViewer } from '../viewer.js';
+import { can, permissionsIn, assertProject, assertIssue, browseSql, ACCESS_LEVELS } from '../permissions.js';
 import { removeStoredFiles } from './attachments.js';
 
 export const api = Router();
@@ -71,9 +73,10 @@ api.get('/issuetype', (_req, res) => res.json(ISSUE_TYPES.map((name, i) => ({ id
 // All labels in use. With ?project=KEY, that project's labels come first (most used first), then the rest.
 api.get('/label', (req, res) => {
   const projectId = req.query.project ? getProject(String(req.query.project)).id : null;
+  const seen = browseSql(req.user, 'issues.project_id');
   const rows = db.prepare(`SELECT j.value AS v, SUM(issues.project_id = ?) AS here, COUNT(*) AS n
-    FROM issues, json_each(issues.labels) j GROUP BY j.value
-    ORDER BY here > 0 DESC, here DESC, v COLLATE NOCASE`).all(projectId ?? -1);
+    FROM issues, json_each(issues.labels) j WHERE ${seen.sql} GROUP BY j.value
+    ORDER BY here > 0 DESC, here DESC, v COLLATE NOCASE`).all(projectId ?? -1, ...seen.params);
   const values = rows.map((r) => r.v);
   res.json({ maxResults: values.length, startAt: 0, total: values.length, isLast: true, values,
     ...(projectId != null && { inProject: rows.filter((r) => r.here > 0).length }) });
@@ -97,6 +100,8 @@ function serializeProject(p) {
     id: String(p.id), key: p.key, name: p.name, description: p.description, projectTypeKey: p.type,
     lead: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(p.lead_id)),
     issueCount: counts.total, openIssueCount: counts.open ?? 0, created: p.created_at,
+    access: p.access ?? 'open', // open | limited | private (permissions.js)
+    ...(currentViewer() && { myPermissions: permissionsIn(currentViewer(), p) }),
   };
 }
 const getProject = (key) => {
@@ -105,24 +110,27 @@ const getProject = (key) => {
   return p;
 };
 
-api.get('/project', (_req, res) => res.json(db.prepare('SELECT * FROM projects ORDER BY name').all().map(serializeProject)));
+api.get('/project', (req, res) => res.json(db.prepare('SELECT * FROM projects ORDER BY name').all().filter((p) => can(req.user, p, 'browse')).map(serializeProject)));
 api.get('/project/:key', (req, res) => res.json(serializeProject(getProject(req.params.key))));
 
 api.post('/project', (req, res) => {
-  const { key, name, description = '', projectTypeKey = 'scrum', leadAccountId } = req.body ?? {};
+  const { key, name, description = '', projectTypeKey = 'scrum', leadAccountId, access = 'open' } = req.body ?? {};
+  if (!ACCESS_LEVELS.includes(access)) throw new HttpError(400, 'access must be open, limited or private.');
   if (!key || !/^[A-Z][A-Z0-9]{1,9}$/.test(key)) throw new HttpError(400, 'Project key must be 2–10 uppercase letters/digits, starting with a letter.');
   if (!name) throw new HttpError(400, 'Project name is required.');
   if (db.prepare('SELECT 1 FROM projects WHERE key = ?').get(key)) throw new HttpError(400, `A project with key '${key}' already exists.`);
-  const info = db.prepare('INSERT INTO projects (key, name, description, type, lead_id) VALUES (?,?,?,?,?)')
-    .run(key, name, description, projectTypeKey === 'kanban' ? 'kanban' : 'scrum', Number(leadAccountId) || req.user.id);
+  const info = db.prepare('INSERT INTO projects (key, name, description, type, lead_id, access) VALUES (?,?,?,?,?,?)')
+    .run(key, name, description, projectTypeKey === 'kanban' ? 'kanban' : 'scrum', Number(leadAccountId) || req.user.id, access);
   const pid = Number(info.lastInsertRowid);
+  // whoever creates a project runs it, even when they make someone else its lead
+  if ((Number(leadAccountId) || req.user.id) !== req.user.id && req.user.role !== 'admin') db.prepare("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'admin')").run(pid, req.user.id);
   if (projectTypeKey !== 'kanban') db.prepare('INSERT INTO sprints (project_id, name) VALUES (?, ?)').run(pid, `${key} Sprint 1`);
   res.status(201).json(serializeProject(db.prepare('SELECT * FROM projects WHERE id = ?').get(pid)));
 });
 
 api.put('/project/:key', (req, res) => {
   const p = getProject(req.params.key);
-  if (req.user.role !== 'admin' && p.lead_id !== req.user.id) throw new HttpError(403, 'Only the project lead or an admin can edit project settings.');
+  assertProject(req.user, p, 'admin');
   const b = req.body ?? {};
   db.prepare('UPDATE projects SET name = ?, description = ?, lead_id = ?, type = ? WHERE id = ?').run(
     b.name ?? p.name, b.description ?? p.description,
@@ -163,7 +171,7 @@ api.put('/issue/:key', (req, res) => {
 
 api.delete('/issue/:key', (req, res) => {
   const row = getIssueRow(req.params.key);
-  if (req.user.role !== 'admin' && row.reporter_id !== req.user.id) throw new HttpError(403, 'Only the reporter or an admin can delete this issue.');
+  assertIssue(req.user, row, 'delete'); // project admins, or the reporter while they still work in it
   const snapshot = serializeIssue(row);
   const files = db.prepare("SELECT storage FROM attachments WHERE issue_id = ? OR issue_id IN (SELECT id FROM issues WHERE parent_id = ? AND type = 'Subtask')").all(row.id, row.id);
   tx(() => {
@@ -261,30 +269,4 @@ function runSearch(req, { jql, startAt = 0, maxResults = 50 }) {
 api.get('/search', (req, res) => res.json(runSearch(req, req.query)));
 api.post('/search', (req, res) => res.json(runSearch(req, req.body ?? {})));
 
-// ---------------- Saved filters ----------------
-const serializeFilter = (f) => ({
-  id: String(f.id), name: f.name, jql: f.jql, shared: !!f.shared,
-  owner: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(f.owner_id)),
-});
-api.get('/filter', (req, res) => {
-  res.json(db.prepare('SELECT * FROM filters WHERE owner_id = ? OR shared = 1 ORDER BY name').all(req.user.id).map(serializeFilter));
-});
-api.get('/filter/:id', (req, res) => {
-  const f = db.prepare('SELECT * FROM filters WHERE id = ? AND (owner_id = ? OR shared = 1)').get(Number(req.params.id), req.user.id);
-  if (!f) throw new HttpError(404, 'Filter not found.');
-  res.json(serializeFilter(f));
-});
-api.post('/filter', (req, res) => {
-  const { name, jql, shared = false } = req.body ?? {};
-  if (!name || !jql) throw new HttpError(400, 'name and jql are required.');
-  compileJql(jql, { currentUserId: req.user.id }); // validate
-  const info = db.prepare('INSERT INTO filters (owner_id, name, jql, shared) VALUES (?,?,?,?)').run(req.user.id, name, jql, shared ? 1 : 0);
-  res.status(201).json(serializeFilter(db.prepare('SELECT * FROM filters WHERE id = ?').get(info.lastInsertRowid)));
-});
-api.delete('/filter/:id', (req, res) => {
-  const f = db.prepare('SELECT * FROM filters WHERE id = ?').get(Number(req.params.id));
-  if (!f) throw new HttpError(404, 'Filter not found.');
-  if (f.owner_id !== req.user.id && req.user.role !== 'admin') throw new HttpError(403, 'Not your filter.');
-  db.prepare('DELETE FROM filters WHERE id = ?').run(f.id);
-  res.status(204).end();
-});
+// Saved filters live in filters.js

@@ -233,12 +233,10 @@ dashboards.get('/gadget/1.0/timeseries', (req, res) => {
 // Activity stream: issue creations, field changes and comments, newest first
 dashboards.get('/gadget/1.0/activity', (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 20, 100);
-  let scope = '1=1', params = [];
-  if (req.query.jql) {
-    const cq = compileJql(req.query.jql, { currentUserId: req.user.id });
-    scope = `issue_id IN (SELECT i.id FROM issues i WHERE ${cq.where})`;
-    params = cq.params;
-  }
+  // only what happened in projects this person may see (compileJql adds that limit)
+  const cq = compileJql(req.query.jql || '', { currentUserId: req.user.id });
+  const scope = `issue_id IN (SELECT i.id FROM issues i WHERE ${cq.where})`;
+  const params = cq.params;
   const rows = db.prepare(`
     SELECT * FROM (
       SELECT 'changed' AS kind, issue_id, author_id, created_at, field, from_value, to_value, NULL AS body FROM changelog WHERE field != 'description' AND ${scope}

@@ -1,6 +1,7 @@
 // Jira Cloud REST API v3 (/rest/api/3): the surface tools built for Jira Cloud call — SparkyTC, co-bord,
 // ProDash and other scripts. Rich text is Atlassian Document Format; search is the enhanced /search/jql
 // with nextPageToken paging; users carry accountType and avatarUrls; errors use { errorMessages, errors }.
+import { can, browseSql, permissionsIn, assertProject } from '../permissions.js';
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus } from '../db.js';
 import { authenticate } from '../auth.js';
@@ -121,11 +122,15 @@ v3.get('/user', (req, res) => {
 v3.get('/user/search', (req, res) => res.json(searchUsers(req.query.query ?? req.query.username, req.query.maxResults, true)));
 v3.get('/users/search', (req, res) => res.json(searchUsers('', req.query.maxResults, true)));
 v3.get('/users', (req, res) => res.json(searchUsers('', req.query.maxResults, true)));
-// Everyone active can be assigned anything (Trackr has no per-project permission schemes)
+// People who can be assigned: those who may work on the project's issues (permissions.js)
 v3.get('/user/assignable/search', (req, res) => {
-  if (req.query.issueKey) getIssueRow(req.query.issueKey);
-  else if (req.query.project) getProject(req.query.project);
-  res.json(searchUsers(req.query.query ?? req.query.username, req.query.maxResults));
+  let project = null;
+  if (req.query.issueKey) project = db.prepare('SELECT * FROM projects WHERE id = ?').get(getIssueRow(req.query.issueKey).project_id);
+  else if (req.query.project) project = getProject(req.query.project);
+  if (project && !can(req.user, project, 'browse')) throw new HttpError(404, 'No project could be found.');
+  const found = searchUsers(req.query.query ?? req.query.username, project ? 1000 : req.query.maxResults);
+  const max = Math.min(Number(req.query.maxResults) || 50, 1000);
+  res.json(project ? found.filter((u) => can(db.prepare('SELECT * FROM users WHERE id = ?').get(Number(u.accountId)), project, 'work')).slice(0, max) : found);
 });
 v3.get('/user/assignable/multiProjectSearch', (req, res) => res.json(searchUsers(req.query.query, req.query.maxResults)));
 v3.get('/user/picker', (req, res) => {
@@ -133,17 +138,28 @@ v3.get('/user/picker', (req, res) => {
   res.json({ users: users.map((u) => ({ accountId: u.accountId, displayName: u.displayName, html: u.displayName, avatarUrl: u.avatarUrls['24x24'] })), total: users.length, header: `Showing ${users.length} matching users` });
 });
 
-// Trackr has two roles: admins can do everything; members everything but administration
-const ADMIN_ONLY = new Set(['ADMINISTER', 'ADMINISTER_PROJECTS', 'SYSTEM_ADMIN']);
+// Site admins can do everything; elsewhere it depends on the person's role in the project (permissions.js)
+const GLOBAL_ONLY = new Set(['ADMINISTER', 'SYSTEM_ADMIN']);
+const NEEDS = (key) => {
+  if (['BROWSE_PROJECTS', 'ADD_COMMENTS', 'VIEW_READONLY_WORKFLOW', 'VIEW_VOTERS_AND_WATCHERS'].includes(key)) return 'browse';
+  if (['ADMINISTER_PROJECTS', 'DELETE_ALL_COMMENTS', 'EDIT_ALL_COMMENTS', 'DELETE_ALL_ATTACHMENTS', 'MANAGE_SPRINTS_PERMISSION'].includes(key)) return 'admin';
+  if (key === 'DELETE_ISSUES') return 'admin';
+  return 'work';
+};
 v3.get('/mypermissions', (req, res) => {
-  if (req.query.projectKey) getProject(req.query.projectKey);
-  if (req.query.issueKey) getIssueRow(req.query.issueKey);
+  let projects;
+  if (req.query.issueKey) projects = [db.prepare('SELECT * FROM projects WHERE id = ?').get(getIssueRow(req.query.issueKey).project_id)];
+  else if (req.query.projectKey || req.query.projectId) projects = [getProject(req.query.projectKey ?? req.query.projectId)];
+  else projects = db.prepare('SELECT * FROM projects').all(); // without a project: in any of them, as Jira answers
+  const perms = projects.map((p) => permissionsIn(req.user, p));
+  if (projects.length === 1 && !perms[0].browse) throw new HttpError(404, req.query.issueKey ? `Issue does not exist: ${req.query.issueKey}` : 'No project could be found.');
   const keys = String(req.query.permissions ?? '').split(',').map((k) => k.trim()).filter(Boolean);
   if (!keys.length) throw new HttpError(400, 'The permissions query parameter is required.');
   res.json({
     permissions: Object.fromEntries(keys.map((key, i) => [key, {
       id: String(i + 1), key, name: key.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()),
-      type: ADMIN_ONLY.has(key) ? 'GLOBAL' : 'PROJECT', description: '', havePermission: !ADMIN_ONLY.has(key) || req.user.role === 'admin',
+      type: GLOBAL_ONLY.has(key) ? 'GLOBAL' : 'PROJECT', description: '',
+      havePermission: GLOBAL_ONLY.has(key) ? req.user.role === 'admin' : perms.some((p) => p[NEEDS(key)]),
     }])),
   });
 });
@@ -172,11 +188,12 @@ v3.get('/label', (req, res) => {
 });
 
 // ---------------- Projects ----------------
-v3.get('/project', (_req, res) => res.json(db.prepare('SELECT * FROM projects ORDER BY name').all().map((p) => projectV3(p))));
+v3.get('/project', (req, res) => res.json(db.prepare('SELECT * FROM projects ORDER BY name').all().filter((p) => can(req.user, p, 'browse')).map((p) => projectV3(p))));
 v3.get('/project/search', (req, res) => {
   const q = String(req.query.query ?? '').toLowerCase();
   const keys = req.query.keys ? [].concat(req.query.keys).flatMap((k) => String(k).split(',')).map((k) => k.toUpperCase()) : null;
   let rows = db.prepare('SELECT * FROM projects').all()
+    .filter((p) => can(req.user, p, 'browse'))
     .filter((p) => (!q || p.name.toLowerCase().includes(q) || p.key.toLowerCase().includes(q)) && (!keys || keys.includes(p.key)));
   const order = String(req.query.orderBy ?? 'key');
   const desc = order.startsWith('-');
@@ -233,12 +250,13 @@ const createFields = (type, project) => {
   return Object.entries(f).map(([fieldId, v]) => ({ fieldId, ...v }));
 };
 v3.get('/issue/createmeta/:key/issuetypes', (req, res) => {
-  getProject(req.params.key);
+  assertProject(req.user, getProject(req.params.key), 'work');
   const p = page(allIssueTypes(), req);
   res.json({ maxResults: p.maxResults, startAt: p.startAt, total: p.total, issueTypes: p.values });
 });
 v3.get('/issue/createmeta/:key/issuetypes/:typeId', (req, res) => {
   const project = getProject(req.params.key);
+  assertProject(req.user, project, 'work');
   const type = ISSUE_TYPES[Number(req.params.typeId) - 1];
   if (!type) throw new HttpError(404, 'The issue type does not exist.');
   const p = page(createFields(type, project), req);
@@ -246,7 +264,8 @@ v3.get('/issue/createmeta/:key/issuetypes/:typeId', (req, res) => {
 });
 v3.get('/issue/createmeta', (req, res) => {
   const keys = req.query.projectKeys ? String(req.query.projectKeys).split(',') : null;
-  const projects = db.prepare('SELECT * FROM projects ORDER BY key').all().filter((p) => !keys || keys.includes(p.key));
+  // only projects this person may create issues in, as in Jira
+  const projects = db.prepare('SELECT * FROM projects ORDER BY key').all().filter((p) => (!keys || keys.includes(p.key)) && can(req.user, p, 'work'));
   const withFields = String(req.query.expand ?? '').includes('fields');
   res.json({
     expand: 'projects',
@@ -298,7 +317,8 @@ v3.post('/issue/bulk', (req, res) => {
 // Before /issue/:key, which would otherwise take "picker" as a key
 v3.get('/issue/picker', (req, res) => {
   const q = String(req.query.query ?? '').trim();
-  const rows = db.prepare('SELECT * FROM issues WHERE key LIKE ? OR summary LIKE ? ORDER BY updated_at DESC LIMIT 20').all(`${q.toUpperCase()}%`, `%${q}%`);
+  const seen = browseSql(req.user, 'project_id');
+  const rows = db.prepare(`SELECT * FROM issues WHERE (key LIKE ? OR summary LIKE ?) AND ${seen.sql} ORDER BY updated_at DESC LIMIT 20`).all(`${q.toUpperCase()}%`, `%${q}%`, ...seen.params);
   res.json({ sections: [{ label: 'History Search', id: 'hs', issues: rows.map((r) => ({ id: r.id, key: r.key, keyHtml: r.key, summary: r.summary, summaryText: r.summary, img: '' })) }] });
 });
 

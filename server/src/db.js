@@ -202,7 +202,30 @@ db.exec(`CREATE TABLE IF NOT EXISTS user_types (
   is_default   INTEGER NOT NULL DEFAULT 0,
   created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 )`);
-addColumn('users', 'user_type_id', 'INTEGER REFERENCES user_types(id) ON DELETE SET NULL'); // 'app': the account a built-in app (SparkyTC) calls the API with
+addColumn('users', 'user_type_id', 'INTEGER REFERENCES user_types(id) ON DELETE SET NULL');
+// saved filters: a description, stars (favourites) and sharing with projects or people; filters.shared = everyone
+addColumn('filters', 'description', "TEXT NOT NULL DEFAULT ''");
+db.exec(`CREATE TABLE IF NOT EXISTS filter_favourites (
+  filter_id INTEGER NOT NULL REFERENCES filters(id) ON DELETE CASCADE,
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (filter_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS filter_shares (
+  id         INTEGER PRIMARY KEY,
+  filter_id  INTEGER NOT NULL REFERENCES filters(id) ON DELETE CASCADE,
+  type       TEXT NOT NULL CHECK (type IN ('project','user')),
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_filter_shares ON filter_shares(filter_id);`);
+// per-project permissions: who may see and change a project's issues (permissions.js)
+addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
+db.exec(`CREATE TABLE IF NOT EXISTS project_members (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       TEXT NOT NULL CHECK (role IN ('viewer','member','admin')),
+  PRIMARY KEY (project_id, user_id)
+)`); // 'app': the account a built-in app (SparkyTC) calls the API with
 addColumn('sprints', 'completion_snapshot', 'TEXT'); // JSON of the sprint's issues at close
 addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was clicked (scope baseline)
 

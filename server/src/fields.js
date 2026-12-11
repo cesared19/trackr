@@ -1,6 +1,8 @@
 // Jira-style issue fields beyond the basics: severity, components, fix and affects versions, environment,
 // start date, time tracking, resolution, flag, linked issues and a project's own custom fields.
 // Each project chooses which ones it uses and for which issue types (`projects.field_config`).
+import { currentViewer } from './viewer.js';
+import { canBrowseIssueId } from './permissions.js';
 import { db, now, HttpError } from './db.js';
 
 export const ISSUE_TYPE_NAMES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -174,6 +176,10 @@ export function issueLinksOf(issueId, briefIssue) {
 /** `source <outward> target`, e.g. source blocks target. */
 export function addLink(type, sourceId, targetId, actorId) {
   if (sourceId === targetId) throw new HttpError(400, 'An issue cannot be linked to itself.');
+  const viewer = currentViewer();
+  for (const id of [sourceId, targetId]) {
+    if (viewer && !canBrowseIssueId(viewer, id)) throw new HttpError(404, 'Issue does not exist.');
+  }
   const t = linkType(type);
   // "relates to" goes both ways: keep one row
   if (t.name === 'Relates' && db.prepare('SELECT 1 FROM issue_links WHERE type = ? AND source_id = ? AND target_id = ?').get(t.name, targetId, sourceId)) return null;

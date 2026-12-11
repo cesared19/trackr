@@ -10,7 +10,7 @@ import {
   componentOptions, versionOptions,
 } from './IssueFields.jsx';
 import { useFieldMeta, uses, customFieldsFor, severityOptions } from '../fieldsMeta.js';
-import { Flag, Link2, Paperclip, Plus } from 'lucide-react';
+import { Flag, Link2, Lock, Paperclip, Plus } from 'lucide-react';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
@@ -19,7 +19,7 @@ import DatePicker from './DatePicker.jsx';
 
 /** Full issue view; used both on /browse/KEY and inside the board/backlog modal. */
 export default function IssueDetail({ issueKey, onClose, onChanged }) {
-  const { user, statuses, toast, openCreate, version, can } = useApp();
+  const { user, statuses, toast, openCreate: openCreateAny, version, can, projects } = useApp();
   const nav = useNavigate();
   const [issue, setIssue] = useState(null);
   const [error, setError] = useState(null);
@@ -61,6 +61,10 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
   if (error) return <div className="issue-detail"><ErrorBanner error={error} /></div>;
   if (!issue) return <div className="issue-detail"><Spinner /></div>;
   const f = issue.fields;
+  // someone who may only view this project's issues (Limited access, or the Viewer role) sees them read-only
+  const perms = projects.find((p) => p.key === f.project.key)?.myPermissions;
+  const readOnly = perms ? !perms.work : false;
+  const openCreate = readOnly ? null : openCreateAny;
   const type = f.issuetype.name;
   const on = (id) => uses(meta, id, type);
   const customs = customFieldsFor(meta, type);
@@ -97,24 +101,29 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             {openCreate && f.issuetype.name !== 'Subtask' && f.issuetype.name !== 'Epic' && (
               <button data-close className="menu-item" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}>Create sub-task</button>
             )}
-            {on('flagged') && (
+            {!readOnly && on('flagged') && (
               <button data-close className="menu-item" onClick={() => save({ flagged: !f.flagged })}><Flag size={16} /> {f.flagged ? 'Remove flag' : 'Add flag'}</button>
             )}
-            <button data-close className="menu-item danger" onClick={del}>Delete</button>
+            {(perms?.admin || (!readOnly && f.reporter?.accountId === user.accountId) || !perms) && <button data-close className="menu-item danger" onClick={del}>Delete</button>}
+            {readOnly && <div className="menu-item muted small">You can view and comment only</div>}
           </Dropdown>
           {onClose && <button className="btn btn-subtle" onClick={onClose} aria-label="Close">✕</button>}
         </div>
       </div>
 
-      <div className="issue-columns">
+      {readOnly && (
+        <div className="readonly-banner" role="note"><Lock size={14} /> You can view and comment on {f.project.name}'s issues. To change them, ask a project admin to make you a member.</div>
+      )}
+      <div className={`issue-columns ${readOnly ? 'readonly' : ''}`}>
         <div className="issue-main">
+          <fieldset className="ro-fieldset" disabled={readOnly}>
           <InlineText className="issue-summary" value={f.summary} onSave={(v) => save({ summary: v })} />
-          <div className="quick-actions">
+          {!readOnly && <div className="quick-actions">
             <button className="btn btn-subtle" onClick={() => attachRef.current?.()}><Paperclip size={16} /> Attach</button>
             {openCreate && type === 'Epic' && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key })}><Plus size={16} /> Add child issue</button>}
             {openCreate && !['Epic', 'Subtask'].includes(type) && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}><Plus size={16} /> Add sub-task</button>}
             {on('issuelinks') && <button className="btn btn-subtle" onClick={() => setLinking(true)}><Link2 size={16} /> Link issue</button>}
-          </div>
+          </div>}
           <section>
             <h3>Description</h3>
             <InlineTextarea value={f.description} placeholder="Add a description…" onSave={(v) => save({ description: v })} />
@@ -146,6 +155,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
               onAdd={openCreate && (() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key }))} />
           )}
 
+          </fieldset>
           <section className="activity">
             <h3>Activity</h3>
             <div className="tabs">
@@ -160,6 +170,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
         </div>
 
         <div className="issue-side">
+          <fieldset className="ro-fieldset" disabled={readOnly}>
           <Dropdown trigger={({ toggle }) => (
             <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle}>{f.status.name} ▾</button>
           )}>
@@ -282,6 +293,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             <div>Updated {timeAgo(f.updated)}</div>
             {f.resolutiondate && <div>Resolved {formatDate(f.resolutiondate)}</div>}
           </div>
+          </fieldset>
         </div>
       </div>
     </div>

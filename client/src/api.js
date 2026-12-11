@@ -119,8 +119,17 @@ export const api = {
   search: (jql, startAt = 0, maxResults = 50) => request('POST', `${A}/search`, { jql, startAt, maxResults }),
   // filters
   filters: () => request('GET', `${A}/filter`),
+  filter: (id) => request('GET', `${A}/filter/${id}`),
+  starredFilters: () => request('GET', `${A}/filter/favourite`),
   createFilter: (b) => request('POST', `${A}/filter`, b),
+  updateFilter: (id, b) => request('PUT', `${A}/filter/${id}`, b),
+  starFilter: (id, on) => request(on ? 'PUT' : 'DELETE', `${A}/filter/${id}/favourite`),
   deleteFilter: (id) => request('DELETE', `${A}/filter/${id}`),
+  // project access: open / limited / private, and members with a role
+  projectAccess: (key) => request('GET', `/rest/trackr/1.0/project/${key}/access`),
+  setProjectAccess: (key, access) => request('PUT', `/rest/trackr/1.0/project/${key}/access`, { access }),
+  setProjectMember: (key, accountId, role) => request('PUT', `/rest/trackr/1.0/project/${key}/access/members/${accountId}`, { role }),
+  removeProjectMember: (key, accountId) => request('DELETE', `/rest/trackr/1.0/project/${key}/access/members/${accountId}`),
   // agile
   boardIssues: (key, jql) => request('GET', `${G}/board/${enc(key)}/issue${jql ? `?jql=${enc(jql)}` : ''}`),
   backlog: (key, jql) => request('GET', `${G}/board/${enc(key)}/backlog${jql ? `?jql=${enc(jql)}` : ''}`),

@@ -9,6 +9,7 @@
  *                      APP_URL=https://trackr.example.com   (used for links in emails)
  * Without SMTP_URL emails are rendered and logged to the console instead of sent (handy in development).
  */
+import { can } from './permissions.js';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { db, bus, now } from './db.js';
@@ -44,7 +45,9 @@ function recipients(issue, actorId, extraIds = []) {
   ids.delete(actorId);
   ids.delete(null);
   ids.delete(undefined);
-  return [...ids].map(user).filter((u) => u && u.active && u.email_notifications);
+  const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(issue.project_id);
+  // nobody hears about an issue in a project they can't see (say, a watcher removed from a private project)
+  return [...ids].map(user).filter((u) => u && u.active && u.email_notifications && (!project || can(u, project, 'browse')));
 }
 
 // ---------------- Email rendering ----------------
@@ -87,7 +90,7 @@ function queueWebhooks(event, { issueId = null, actorId = null, data = {} }) {
   for (const h of hooks) {
     if (h.jql && issueId != null) {
       try {
-        const q = compileJql(h.jql, { currentUserId: actorId });
+        const q = compileJql(h.jql, { currentUserId: actorId, unrestricted: true });
         if (!db.prepare(`SELECT 1 FROM issues i WHERE i.id = ? AND (${q.where})`).get(issueId, ...q.params)) continue;
       } catch { continue; }
     }

@@ -1259,3 +1259,42 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .ut-feature > span, .ut-all > span { display: flex; flex-direction: column; gap: 1px; }
 .ut-sub { margin-left: 26px; }
 @media (max-width: 760px) { .ut-intro { flex-direction: column; } .ut-list { grid-template-columns: 1fr; } }
+
+/* ---------- saved filters: stars, sharing ---------- */
+.star-btn { border: 0; background: none; padding: 4px; border-radius: var(--radius); color: var(--gray-500); cursor: pointer; display: inline-flex; }
+.star-btn:hover { background: var(--bg-hover); color: var(--text-strong); }
+.star-btn.on, .star-icon { color: #f5a623; }
+.filter-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.filter-title h1 { margin: 0; }
+.edited-mark { font-size: 15px; font-weight: 400; }
+.filter-tabs { align-items: center; }
+.filter-search { max-width: 220px; }
+.filters-table td { vertical-align: top; }
+.share-choice { display: flex; flex-direction: column; gap: 6px !important; }
+.share-choice legend { font-weight: 600; margin-bottom: 4px; }
+.share-choice .radio { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-weight: 400 !important; }
+.share-some { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0 24px; }
+.link-btn.danger { color: var(--danger, #de350b); }
+
+/* ---------- project access ---------- */
+.access-levels { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+.access-levels .radio-card small { display: block; color: var(--gray-600); }
+.members-table { max-width: 720px; margin-top: 8px; }
+.add-member { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; max-width: 720px; }
+.add-member > :first-child { flex: 1; min-width: 200px; }
+.lock-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--gray-600); }
+.readonly-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius); background: var(--bg-hover); color: var(--gray-700, inherit); font-size: 13px; margin-bottom: 12px; }
+.ro-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: contents; }
+.issue-columns.readonly .ro-fieldset .inline-view { pointer-events: none; }
+.issue-columns.readonly .ro-fieldset .status-btn { opacity: .8; }
+/* read-only issue: controls that would change it go away; values stay, with their links */
+.issue-columns.readonly .ro-fieldset button:disabled:not(.select):not(.status-btn) { display: none; }
+.issue-columns.readonly .ro-fieldset .drop-hint { display: none; }
+.issue-columns.readonly .ro-fieldset .select:disabled { opacity: 1; cursor: default; }
+.issue-columns.readonly .ro-fieldset .select:disabled .select-chevron { visibility: hidden; }
+.access-tab h2 { margin: 20px 0 8px; font-size: 16px; }
+.access-tab h2:first-of-type { margin-top: 4px; }
+.add-member > .select { flex: 1; min-width: 200px; width: auto; }
+.add-member > .select + .select { flex: 0 0 150px; min-width: 150px; }
+.members-table .select { max-width: 180px; }
+.filter-actions { gap: 12px; }

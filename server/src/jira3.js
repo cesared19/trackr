@@ -8,6 +8,8 @@ import {
   projectCustomFields, customKey, RESOLUTIONS, serializeWorklog,
 } from './fields.js';
 import { compileJql } from './jql.js';
+import { currentViewer } from './viewer.js';
+import { canBrowseIssueId } from './permissions.js';
 
 export const STORY_POINTS_FIELD = 'customfield_10016';
 export const SPRINT_FIELD = 'customfield_10020';
@@ -68,7 +70,7 @@ export function projectV3(p, { withIssueTypes = true } = {}) {
     projectTypeKey: 'software',
     simplified: false,
     style: 'classic',
-    isPrivate: false,
+    isPrivate: p.access === 'private',
     lead: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(p.lead_id)),
     avatarUrls: Object.fromEntries(['16x16', '24x24', '32x32', '48x48'].map((k) => [k, `${publicUrl()}/project-avatar/${p.key}.svg`])),
     ...(withIssueTypes ? { issueTypes: allIssueTypes() } : {}),
@@ -174,7 +176,9 @@ export function serializeIssuesV3(rows, { fields, expand = '' } = {}) {
     if (has('fixVersions')) f.fixVersions = issueVersions(r.id, 'fix').map(ver);
     if (has('versions')) f.versions = issueVersions(r.id, 'affects').map(ver);
     if (has('issuelinks')) {
+      const viewer = currentViewer();
       f.issuelinks = issueLinksOf(r.id, (id) => {
+        if (viewer && !canBrowseIssueId(viewer, id)) return null; // hidden project: leave the link out
         const p = issueRow.get(id);
         return p && { id: String(p.id), key: p.key, self: `${publicUrl()}/rest/api/3/issue/${p.id}`, fields: { summary: p.summary, status: statusV3(statuses.get(p.status_id)), priority: priorityV3(p.priority), issuetype: issueTypeV3(p.type) } };
       }).map((l) => ({ ...l, self: `${publicUrl()}/rest/api/3/issueLink/${l.id}`, type: { ...l.type, self: `${publicUrl()}/rest/api/3/issueLinkType/${l.type.id}` } }));

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { db, HttpError } from './db.js';
+import { setViewer } from './viewer.js';
 
 export function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -57,6 +58,7 @@ export function authenticate(req, _res, next) {
   }
   if (!user) throw new HttpError(401, 'You are not authenticated.');
   req.user = user;
+  setViewer(user);
   req.token = header.startsWith('Bearer ') ? header.slice(7) : null;
   next();
 }

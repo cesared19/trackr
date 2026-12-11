@@ -8,7 +8,7 @@ import { fieldMetaChanged } from '../fieldsMeta.js';
 import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 
-const TABS = [['details', 'Details'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
+const TABS = [['details', 'Details'], ['access', 'Access'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 const typeLabel = (t) => (t === 'Subtask' ? 'Sub-task' : t);
 const CUSTOM_TYPES = {
@@ -42,7 +42,8 @@ export default function ProjectSettings() {
   useEffect(() => { api.project(projectKey).then(setP).catch(setError); }, [projectKey]);
   if (error && !p) return <div className="page"><ErrorBanner error={error} /></div>;
   if (!p) return <div className="page"><Spinner /></div>;
-  const canEdit = user.role === 'admin' || p.lead?.accountId === user.accountId;
+  // project admins: the lead, members with the admin role, and site admins
+  const canEdit = p.myPermissions?.admin ?? (user.role === 'admin' || p.lead?.accountId === user.accountId);
 
   return (
     <div className="page project-settings">
@@ -52,11 +53,99 @@ export default function ProjectSettings() {
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setParams(k === 'details' ? {} : { tab: k })}>{label}</button>
         ))}
       </div>
-      {!canEdit && <div className="banner">Only the project lead or an administrator can change these settings.</div>}
+      {!canEdit && <div className="banner">Only this project's admins can change these settings.</div>}
       {tab === 'details' && <Details p={p} setP={setP} canEdit={canEdit} />}
+      {tab === 'access' && <Access p={p} setP={setP} canEdit={canEdit} />}
       {tab === 'fields' && <Fields projectKey={p.key} canEdit={canEdit} />}
       {tab === 'components' && <Components projectKey={p.key} canEdit={canEdit} />}
       {tab === 'versions' && <Versions projectKey={p.key} canEdit={canEdit} />}
+    </div>
+  );
+}
+
+const ACCESS = [
+  ['open', 'Open', 'Everyone in Trackr can see the project and work on its issues.'],
+  ['limited', 'Limited', 'Everyone can see the issues and comment; only members create and change them.'],
+  ['private', 'Private', 'Only members see the project. To everyone else it doesn\'t exist.'],
+];
+const ROLES = [
+  ['viewer', 'Viewer', 'sees the issues and comments'],
+  ['member', 'Member', 'also creates and changes issues'],
+  ['admin', 'Admin', 'also changes the settings and members'],
+];
+
+/** Who can see and change the project: an access level, and members with a role. */
+function Access({ p, setP, canEdit }) {
+  const { users, toast, loadMeta, user } = useApp();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [adding, setAdding] = useState({ accountId: null, role: 'member' });
+  useEffect(() => { api.projectAccess(p.key).then(setData).catch(setError); }, [p.key]);
+  if (!data) return error ? <ErrorBanner error={error} /> : <Spinner />;
+  const act = async (fn, msg) => {
+    try { const d = await fn(); setData(d); setError(null); if (msg) toast(msg, 'success'); return d; } catch (e) { setError(e); return null; }
+  };
+  const setLevel = async (level) => {
+    if (level === data.access) return;
+    if (level === 'private' && !confirm(`Make ${p.name} private? Only its members${data.members.length ? '' : ' (none yet besides the lead)'} and administrators will see it.`)) return;
+    const d = await act(() => api.setProjectAccess(p.key, level), `${p.name} is now ${level}.`);
+    if (d) { setP({ ...p, access: d.access }); loadMeta(); }
+  };
+  const memberIds = new Set([...data.members.map((m) => m.accountId), data.lead?.accountId]);
+  const candidates = users.filter((u) => !memberIds.has(u.accountId) && u.active !== false);
+  const defaultRole = { open: 'Member', limited: 'Viewer', private: null }[data.access];
+  return (
+    <div className="narrow-col access-tab">
+      <ErrorBanner error={error} />
+      <h2>Who can see it</h2>
+      <div className="access-levels" role="radiogroup" aria-label="Access">
+        {ACCESS.map(([k, label, about]) => (
+          <label key={k} className={`radio-card ${data.access === k ? 'active' : ''}`}>
+            <input type="radio" name="access" value={k} checked={data.access === k} disabled={!canEdit} onChange={() => setLevel(k)} />
+            <span><strong>{label}</strong><small>{about}</small></span>
+          </label>
+        ))}
+      </div>
+      <h2>Members</h2>
+      <p className="muted small">
+        {defaultRole ? `Everyone else counts as a ${defaultRole.toLowerCase()}. ` : 'Nobody else can see the project. '}
+        {ROLES.map(([, l, what]) => `${l} ${what}`).join('; ')}. The project lead and Trackr administrators are always admins.
+      </p>
+      {canEdit && (
+        <form className="add-member" onSubmit={async (e) => {
+          e.preventDefault();
+          if (!adding.accountId) return;
+          const who = users.find((u) => u.accountId === adding.accountId);
+          if (await act(() => api.setProjectMember(p.key, adding.accountId, adding.role), `${who?.displayName} added.`)) setAdding({ accountId: null, role: adding.role });
+        }}>
+          <Select value={adding.accountId ?? ''} onChange={(e) => setAdding({ ...adding, accountId: e.target.value || null })} searchable aria-label="Person to add">
+            <option value="">Add a person…</option>
+            {candidates.map((u) => <option key={u.accountId} value={u.accountId}>{u.displayName}</option>)}
+          </Select>
+          <Select value={adding.role} onChange={(e) => setAdding({ ...adding, role: e.target.value })} aria-label="Role for the new member">
+            {ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </Select>
+          <button className="btn btn-primary" disabled={!adding.accountId}>Add</button>
+        </form>
+      )}
+      <table className="table members-table">
+        <thead><tr><th>Person</th><th>Role</th><th /></tr></thead>
+        <tbody>
+          {data.lead && <tr><td>{data.lead.displayName}</td><td>Admin <span className="muted small">(project lead)</span></td><td /></tr>}
+          {data.members.filter((m) => m.accountId !== data.lead?.accountId).map((m) => (
+            <tr key={m.accountId}>
+              <td>{m.displayName}{m.accountId === user.accountId && <span className="muted small"> (you)</span>}</td>
+              <td>{canEdit ? (
+                <Select value={m.projectRole} onChange={(e) => act(() => api.setProjectMember(p.key, m.accountId, e.target.value), `${m.displayName} is now ${e.target.value === 'admin' ? 'an admin' : `a ${e.target.value}`}.`)} aria-label={`Role of ${m.displayName}`}>
+                  {ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </Select>
+              ) : ROLES.find(([k]) => k === m.projectRole)?.[1]}</td>
+              <td>{canEdit && <button className="link-btn danger" onClick={() => act(() => api.removeProjectMember(p.key, m.accountId), `${m.displayName} removed.`)}>Remove</button>}</td>
+            </tr>
+          ))}
+          {!data.members.length && <tr><td colSpan={3} className="muted empty">No members yet.</td></tr>}
+        </tbody>
+      </table>
     </div>
   );
 }

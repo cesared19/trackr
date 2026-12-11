@@ -18,7 +18,7 @@ A self-hosted issue and project tracker for software teams. It works the way Jir
 | Kanban board | Continuous-flow board for non-sprint projects |
 | Issue view | `/browse/WEB-12` or the `?selectedIssue=` modal on boards, with inline editing, sub-tasks/child issues, comments, History tab |
 | JQL | Advanced search with `AND/OR/NOT`, `=, !=, ~, IN, IS EMPTY, >, <`, `ORDER BY`, `currentUser()`, `openSprints()`, `startOfWeek()`, relative dates (`-7d`)… plus a Basic mode |
-| Filters | Saved filters (private or shared), CSV export |
+| Filters | Save a search as a filter, star it (starred filters are in the **Filters** menu), edit it or **Save as** a copy, and share it with everyone, with projects or with particular people. `filter = "name"` in JQL. CSV export |
 | Your work | Assigned to me / Worked on / Watching |
 | Attachments | **Attach** under the issue title, drag-and-drop or paste onto any issue, on Create issue and on comments, image thumbnails and preview, download, delete (25 MB default limit) |
 | Email notifications | Assignee, reporter and watchers are emailed on create, edit, transition, assign, comment and attachment. @mention by email (`@sam@example.com`) notifies and adds a watcher. Users can opt out. |
@@ -81,7 +81,21 @@ Admins decide what each kind of person sees in ⚙ → **System settings → Use
 
 Only what someone's type includes is loaded: the menus, the start page (the first of Your work, Projects, Docs, Whiteboards, Tests, Dashboards and People they have), and the code itself, since each part of the web app is downloaded the first time it's opened. A link to a part someone doesn't have says so instead of opening it. Changes apply when they next come back to Trackr's tab, without signing out. The iOS, Android, macOS and Windows apps show the same web app, so they follow the same types.
 
-Docs, Whiteboards, Tests, Insights and Dashboards are also refused by the server for people whose type leaves them out, including through the Confluence API. The issue-tracking parts (boards, filters, reports, Create) are taken out of the interface; issues themselves stay readable through the API for anyone signed in.
+Docs, Whiteboards, Tests, Insights and Dashboards are also refused by the server for people whose type leaves them out, including through the Confluence API. The issue-tracking parts (boards, filters, reports, Create) are taken out of the interface; who may see and change issues is decided per project, below.
+
+## Project access
+
+Each project has an access level, in **Project settings → Access** (and when creating a project):
+
+| Access | Who sees it | Who creates and changes issues |
+|---|---|---|
+| **Open** (the default, and what projects from earlier versions keep) | Everyone | Everyone |
+| **Limited** | Everyone (and can comment) | Members |
+| **Private** | Members only; to anyone else the project and its issue keys don't exist | Members |
+
+Members have a role: **Viewer** (sees the issues and comments), **Member** (also creates and changes issues) or **Admin** (also the project's settings, fields, components, versions and members). The project lead is always an admin, and Trackr administrators and built-in app accounts can do everything. Issues are deleted by project admins, or by their reporter while they still work in the project.
+
+The server enforces this everywhere issues show up: issue pages and the v2, v3 and Agile APIs, search and JQL, boards, backlogs and sprints, Insights, dashboard gadgets, labels and the issue picker, attachments, issue links (a link to an issue someone can't see is left out), Docs pages that mention issues, and email notifications. Someone who may only view gets the issue read-only, with a note saying so; Create only offers projects they can work in, and only people who can work in a project can be assigned its issues. Admin-made webhooks still see every project.
 
 ## Moving from Jira
 
@@ -371,8 +385,8 @@ curl -u admin@example.com:password123 -X POST http://localhost:8080/rest/api/2/i
 
 Also: `POST /rest/api/2/issue/{key}/attachments` (multipart field `file`), `GET /rest/api/2/attachment/content/{id}`, `GET /rest/agile/1.0/sprint/{id}/report` (alias `/rest/greenhopper/1.0/rapid/charts/sprintreport?sprintId=`), `/rest/api/2/dashboard`, `/rest/gadget/1.0/{stats,twodimensional,createdvsresolved,timeseries,activity}`, `/rest/webhooks/1.0/webhook`.
 
-Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/issue/{key}/transitions`, `/issue/{key}/comment`, `/issue/{key}/changelog`, `/issue/{key}/watchers`, `GET/POST /search`, `/project`, `/user/search`, `/filter`, `/status`, `/priority`, `/issuetype`; `GET /rest/agile/1.0/board/{projectKey}/backlog|issue|sprint|epic|velocity`, `POST /sprint`, `POST /sprint/{id}` (start/complete), `POST /sprint/{id}/issue`, `POST /backlog/issue`, `PUT /issue/rank`.
+Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/issue/{key}/transitions`, `/issue/{key}/comment`, `/issue/{key}/changelog`, `/issue/{key}/watchers`, `GET/POST /search`, `/project`, `/user/search`, `/filter` (also `/filter/favourite`, `/filter/my`, `/filter/search`, `PUT /filter/{id}`, `PUT|DELETE /filter/{id}/favourite`, `/filter/{id}/permission`), `/status`, `/priority`, `/issuetype`; `GET /rest/agile/1.0/board/{projectKey}/backlog|issue|sprint|epic|velocity`, `POST /sprint`, `POST /sprint/{id}` (start/complete), `POST /sprint/{id}/issue`, `POST /backlog/issue`, `PUT /issue/rank`. Project access: `GET|PUT /rest/trackr/1.0/project/{key}/access`, `PUT|DELETE /rest/trackr/1.0/project/{key}/access/members/{accountId}` (`{"role": "viewer|member|admin"}`).
 
 ## Not built yet
 
-Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), per-project permission schemes, field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), permission schemes beyond the three access levels and roles (no groups, no issue-level security), field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

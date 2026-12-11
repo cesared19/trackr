@@ -15,6 +15,7 @@
  */
 import { HttpError, db } from './db.js';
 import { parseDuration, DEFAULT_SEVERITIES, CUSTOM_BASE } from './fields.js';
+import { browseSql } from './permissions.js';
 
 export class JqlError extends HttpError {
   constructor(msg) { super(400, `Error in the JQL query: ${msg}`); }
@@ -146,6 +147,7 @@ const PRIORITY_ORDER = `CASE i.priority WHEN 'Highest' THEN 1 WHEN 'High' THEN 2
 const CATEGORY_ALIASES = { 'to do': 'todo', todo: 'todo', new: 'todo', 'in progress': 'inprogress', inprogress: 'inprogress', indeterminate: 'inprogress', done: 'done', complete: 'done' };
 
 const FIELD_ALIASES = {
+  filter: 'filter', request: 'filter', savedfilter: 'filter', searchrequest: 'filter',
   project: 'project', key: 'key', issuekey: 'key', id: 'key', summary: 'summary', description: 'description',
   text: 'text', status: 'status', statuscategory: 'statuscategory', priority: 'priority',
   type: 'type', issuetype: 'type', assignee: 'assignee', reporter: 'reporter', labels: 'labels', label: 'labels',
@@ -198,7 +200,9 @@ function dateValue(v, fn) {
   throw new JqlError(`invalid date '${v}'. Use "yyyy-mm-dd", "yyyy-mm-dd hh:mm" or a relative value like -7d`);
 }
 
-export function compileJql(src, { currentUserId } = {}) {
+// With currentUserId the results are limited to the projects that person may see (permissions.js); pass
+// unrestricted for searches that aren't a person's own, such as webhooks an administrator set up.
+export function compileJql(src, { currentUserId, unrestricted = false, depth = 0 } = {}) {
   const { where, order } = parse(String(src ?? '').trim());
   const params = [];
   const P = (v) => { params.push(v); return '?'; };
@@ -224,6 +228,28 @@ export function compileJql(src, { currentUserId } = {}) {
       return `(${defs.map((d) => customClause(d, op, val)).join(' OR ')})`;
     }
     const neg = op === '!=' || op === 'NOT IN' || op === 'IS NOT' || op === '!~';
+
+    // filter = "My open bugs" / filter in (12, 13): the issues a saved filter finds (one the person may see)
+    if (f === 'filter') {
+      if (!['=', '!=', 'IN', 'NOT IN'].includes(op)) throw new JqlError(`'${op}' can't be used with filter`);
+      if (depth > 4) throw new JqlError('saved filters refer to each other too deeply');
+      const viewer = currentUserId != null ? db.prepare('SELECT * FROM users WHERE id = ?').get(currentUserId) : null;
+      const parts = listOf(val).map((v) => {
+        if (v.kind === 'fn') throw new JqlError(`function ${v.name}() is not valid for filter`);
+        const seen = browseSql(viewer, 's.project_id');
+        const sf = db.prepare(`SELECT f.* FROM filters f WHERE (f.id = ? OR f.name = ? COLLATE NOCASE)
+          AND (? IS NULL OR f.owner_id = ? OR f.shared = 1 OR EXISTS (SELECT 1 FROM filter_shares s WHERE s.filter_id = f.id
+            AND ((s.type = 'user' AND s.user_id = ?) OR (s.type = 'project' AND ${seen.sql}))))
+          ORDER BY (f.owner_id = ?) DESC, f.id LIMIT 1`)
+          .get(Number(v.v) || -1, String(v.v), currentUserId ?? null, currentUserId ?? -1, currentUserId ?? -1, ...seen.params, currentUserId ?? -1);
+        if (!sf) throw new JqlError(`the saved filter '${v.v}' doesn't exist or isn't shared with you`);
+        const sub = compileJql(sf.jql, { currentUserId, unrestricted: true, depth: depth + 1 });
+        params.push(...sub.params);
+        return `i.id IN (SELECT i.id FROM issues i WHERE ${sub.where})`;
+      });
+      const any = `(${parts.join(' OR ')})`;
+      return neg ? `NOT ${any}` : any;
+    }
 
     // IS EMPTY / IS NOT EMPTY
     if (op === 'IS' || op === 'IS NOT' || val.kind === 'empty') {
@@ -488,5 +514,11 @@ export function compileJql(src, { currentUserId } = {}) {
     return col.split(', ').map((c) => `${c} ${d}`).join(', ');
   });
   orderSql.push('i.id DESC');
-  return { where: whereSql, orderBy: orderSql.join(', '), params };
+  let restricted = whereSql;
+  if (currentUserId != null && !unrestricted) {
+    const b = browseSql(db.prepare('SELECT * FROM users WHERE id = ?').get(currentUserId));
+    restricted = `(${whereSql}) AND ${b.sql}`;
+    params.push(...b.params);
+  }
+  return { where: restricted, orderBy: orderSql.join(', '), params };
 }

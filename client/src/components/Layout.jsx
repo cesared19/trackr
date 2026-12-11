@@ -2,12 +2,30 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
-  BookOpen, FlaskConical, PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
+  BookOpen, FlaskConical, PenTool, Search, Settings, Star, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
 } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import { api, docsApi } from '../api.js';
 import { useTheme } from '../lib/theme.js';
 import { Avatar, Dropdown } from './ui.jsx';
+
+/** Your starred filters, at the top of the Filters menu (loaded each time it opens). */
+function StarredFilters() {
+  const [list, setList] = useState(null);
+  useEffect(() => { api.starredFilters().then(setList).catch(() => setList([])); }, []);
+  if (!list?.length) return null;
+  return (
+    <>
+      <div className="menu-heading">Starred filters</div>
+      {list.slice(0, 12).map((f) => (
+        <Link key={f.id} data-close to={`/issues?jql=${encodeURIComponent(f.jql)}&filter=${f.id}`} className="menu-item">
+          <Star size={14} fill="currentColor" className="star-icon" /> {f.name}
+        </Link>
+      ))}
+      <div className="menu-sep" />
+    </>
+  );
+}
 
 export function Logo() {
   return (
@@ -122,6 +140,8 @@ export default function Layout() {
               Filters <ChevronDown size={14} />
             </button>
           )}>
+            <StarredFilters />
+            <div className="menu-heading">Default filters</div>
             {FILTERS.map(([label, jql]) => <Link key={label} data-close to={jqlLink(jql)} className="menu-item">{label}</Link>)}
             <div className="menu-sep" />
             <Link data-close to="/issues" className="menu-item">Advanced issue search</Link>

@@ -5,6 +5,7 @@ import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
+import FilterForm, { FilterStar, sharingText } from '../components/FilterForm.jsx';
 
 const PAGE = 50;
 const quote = (v) => (/^[\w.@-]+$/.test(v) ? v : `"${v.replace(/"/g, '\\"')}"`);
@@ -29,29 +30,40 @@ export default function IssueNavigator({ scoped }) {
   const select = useSelectIssue();
   const [params, setParams] = useSearchParams();
   const defaultJql = scoped ? `project = ${projectKey} ORDER BY created DESC` : 'resolution = Unresolved ORDER BY updated DESC';
-  const jql = params.get('jql') ?? defaultJql;
   const filterId = params.get('filter');
-  const [draft, setDraft] = useState(jql);
   const [mode, setMode] = useState('advanced');
   const [basic, setBasic] = useState({ project: scoped ? projectKey : '', type: '', status: '', assignee: '', text: '' });
   const [page, setPage] = useState(0);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [filterName, setFilterName] = useState(null);
+  const [filter, setFilter] = useState(null); // the saved filter open, when there is one
+  // /issues?filter=12 opens a saved filter's own search (empty until it has loaded)
+  const jql = params.get('jql') ?? (filterId ? (filter?.id === filterId ? filter.jql : '') : defaultJql);
+  const [draft, setDraft] = useState(jql);
 
   useEffect(() => setDraft(jql), [jql]);
   useEffect(() => { setPage(0); }, [jql]);
   useEffect(() => {
-    if (!filterId) { setFilterName(null); return; }
-    api.filters().then((fs) => setFilterName(fs.find((f) => f.id === filterId)?.name ?? null));
+    if (!filterId) { setFilter(null); return; }
+    api.filter(filterId).then(setFilter).catch((e) => { setFilter(null); setError(e); setData({ issues: [], total: 0 }); });
   }, [filterId]);
   useEffect(() => {
     setData(null);
+    if (filterId && !params.get('jql') && filter?.id !== filterId) return; // waiting for the filter
     api.search(jql, page * PAGE, PAGE).then((d) => { setData(d); setError(null); }).catch((e) => { setError(e); setData({ issues: [], total: 0 }); });
-  }, [jql, page, version]);
+  }, [jql, page, version, filterId, filter?.id]);
 
-  const run = (q) => { const p = new URLSearchParams(params); p.set('jql', q); p.delete('filter'); setParams(p); };
+  // a search changed from an open filter stays tied to it, so its owner can save the change
+  const run = (q) => { const p = new URLSearchParams(params); p.set('jql', q); setParams(p); };
+  const changed = filter && jql.trim() !== filter.jql.trim();
+  const saveChanges = async () => {
+    try {
+      const f = await api.updateFilter(filter.id, { jql });
+      setFilter(f);
+      toast(`Filter "${f.name}" updated.`, 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  };
 
   const runBasic = (b = basic) => {
     const parts = [];
@@ -94,9 +106,15 @@ export default function IssueNavigator({ scoped }) {
     <div className="page page-wide">
       {scoped && project && <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>}
       <div className="page-head">
-        <h1>{filterName ?? (scoped ? 'Issues' : 'Search')}</h1>
+        <div className="filter-title">
+          <h1>{filter?.name ?? (scoped ? 'Issues' : 'Search')}{changed && <span className="muted edited-mark"> (edited)</span>}</h1>
+          {filter && <FilterStar filter={filter} onChange={setFilter} />}
+          {filter && <span className="muted small">{filter.owner?.displayName} · {sharingText(filter)}</span>}
+        </div>
         <div className="head-actions">
-          <button className="btn" onClick={() => setSaving(true)}>Save filter</button>
+          {filter?.editable && changed && <button className="btn btn-primary" onClick={saveChanges}>Save changes</button>}
+          {filter?.editable && !changed && <button className="btn" onClick={() => setSaving('edit')}>Edit filter</button>}
+          {filter ? <button className="btn" onClick={() => setSaving('copy')}>Save as</button> : <button className="btn" onClick={() => setSaving('new')}>Save filter</button>}
           <button className="btn" onClick={exportCsv} disabled={!data?.total}>Export CSV</button>
         </div>
       </div>
@@ -161,29 +179,10 @@ export default function IssueNavigator({ scoped }) {
           )}
         </>
       )}
-      {saving && <SaveFilter jql={jql} onClose={() => setSaving(false)} onSaved={(f) => { setSaving(false); toast(`Filter "${f.name}" saved.`, 'success'); setParams({ jql, filter: f.id }); }} />}
+      {saving && <FilterForm jql={jql} filter={saving === 'edit' ? filter : null} copyOf={saving === 'copy' ? filter : null} onClose={() => setSaving(false)}
+        onSaved={(f) => { setSaving(false); setFilter(f); toast(`Filter "${f.name}" saved.`, 'success'); if (saving !== 'edit') setParams({ jql, filter: f.id }); }} />}
       <IssueModal />
     </div>
-  );
-}
-
-function SaveFilter({ jql, onClose, onSaved }) {
-  const [name, setName] = useState('');
-  const [shared, setShared] = useState(false);
-  const [error, setError] = useState(null);
-  const submit = async (e) => {
-    e.preventDefault();
-    try { onSaved(await api.createFilter({ name, jql, shared })); } catch (err) { setError(err); }
-  };
-  return (
-    <Modal title="Save filter" onClose={onClose} width={460} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="sf">Save</button></>}>
-      <form id="sf" className="form" onSubmit={submit}>
-        <ErrorBanner error={error} />
-        <label>Name <input autoFocus value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label className="checkbox"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> Share with everyone</label>
-        <code className="small">{jql}</code>
-      </form>
-    </Modal>
   );
 }
 
@@ -203,7 +202,7 @@ function JqlHelp() {
       <button className="link-btn small" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'} JQL syntax help</button>
       {open && (
         <div className="jql-help-body small">
-          <p><strong>Fields:</strong> project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), "story points", resolution, created, updated, resolved, due, severity, component, fixVersion, affectedVersion, environment, startDate, flagged, originalEstimate, remainingEstimate, timeSpent, issueLinkType, and a project's own fields by name (<code>"Steps to reproduce" ~ login</code>)</p>
+          <p><strong>Fields:</strong> filter (a saved filter's name or id), project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), "story points", resolution, created, updated, resolved, due, severity, component, fixVersion, affectedVersion, environment, startDate, flagged, originalEstimate, remainingEstimate, timeSpent, issueLinkType, and a project's own fields by name (<code>"Steps to reproduce" ~ login</code>)</p>
           <p><strong>Operators:</strong> = != ~ !~ &gt; &gt;= &lt; &lt;= IN, NOT IN, IS EMPTY, IS NOT EMPTY · combine with AND, OR, NOT and ( ) · sort with ORDER BY field ASC|DESC</p>
           <p><strong>Functions:</strong> currentUser(), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(), linkedIssues(KEY, "blocks"), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h</p>
           <p><strong>Examples:</strong></p>

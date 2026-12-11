@@ -1,0 +1,205 @@
+// Per-project permissions. Each project has an access level and members with a role:
+//   open     everyone signed in works on its issues (Trackr's behaviour before permissions existed)
+//   limited  everyone sees its issues and comments; only members change them
+//   private  only members see it at all
+// Roles: viewer (sees, comments), member (also creates and changes issues), admin (also the project's settings and
+// members). The project lead is always an admin of it; site admins and built-in app accounts can do everything.
+// A project someone may not see answers 404, as if it didn't exist, so private keys and titles don't leak.
+import { Router } from 'express';
+import { db, HttpError } from './db.js';
+import { authenticate } from './auth.js';
+import { serializeUser } from './issues.js';
+
+export const ACCESS_LEVELS = ['open', 'limited', 'private'];
+const RANK = { viewer: 1, member: 2, admin: 3 };
+const DEFAULT_ROLE = { open: 'member', limited: 'viewer', private: null };
+
+const isSuper = (user) => user && (user.role === 'admin' || user.kind === 'app');
+
+/** Someone's role in a project: admin, member, viewer, or null when they may not see it. */
+export function projectRole(user, project) {
+  if (!user || !project) return null;
+  if (isSuper(user) || project.lead_id === user.id) return 'admin';
+  const explicit = db.prepare('SELECT role FROM project_members WHERE project_id = ? AND user_id = ?').get(project.id, user.id)?.role ?? null;
+  const fallback = DEFAULT_ROLE[project.access ?? 'open'];
+  return (RANK[explicit] ?? 0) >= (RANK[fallback] ?? 0) ? explicit : fallback;
+}
+
+/** browse: see it · comment · work: create and change issues · admin: settings and members */
+export function can(user, project, action) {
+  const role = projectRole(user, project);
+  if (!role) return false;
+  if (action === 'browse' || action === 'comment') return true;
+  if (action === 'work') return RANK[role] >= RANK.member;
+  if (action === 'admin') return role === 'admin';
+  return false;
+}
+export const permissionsIn = (user, project) => {
+  const role = projectRole(user, project);
+  return { role, browse: !!role, comment: !!role, work: (RANK[role] ?? 0) >= RANK.member, admin: role === 'admin' };
+};
+
+/** SQL limiting a project id column to the projects someone may see: { sql, params }. */
+export function browseSql(user, col = 'i.project_id') {
+  if (isSuper(user)) return { sql: '1=1', params: [] };
+  if (!user) return { sql: '1=0', params: [] };
+  return {
+    sql: `${col} IN (SELECT id FROM projects WHERE access != 'private' OR lead_id = ? OR id IN (SELECT project_id FROM project_members WHERE user_id = ?))`,
+    params: [user.id, user.id],
+  };
+}
+export function canBrowseIssueId(user, issueId) {
+  const row = db.prepare('SELECT project_id FROM issues WHERE id = ?').get(issueId);
+  return !!row && can(user, projectById(row.project_id), 'browse');
+}
+
+const projectById = (id) => db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
+const projectByKeyOrId = (v) => (v == null ? null : db.prepare('SELECT * FROM projects WHERE key = ? COLLATE NOCASE OR id = ?').get(String(v), /^\d+$/.test(String(v)) ? Number(v) : -1));
+const issueByKeyOrId = (v) => (v == null ? null : /^\d+$/.test(String(v))
+  ? db.prepare('SELECT * FROM issues WHERE id = ?').get(Number(v))
+  : db.prepare('SELECT * FROM issues WHERE key = ? COLLATE NOCASE').get(String(v)));
+
+const ACTION_TEXT = { work: 'change issues in', admin: 'change the settings of', comment: 'comment in' };
+/** Throws unless someone may do this in the project: 404 when they may not even see it. */
+export function assertProject(user, project, action, notFound) {
+  if (!project) return;
+  if (!can(user, project, 'browse')) throw new HttpError(404, notFound ?? `No project could be found with key '${project.key}'.`);
+  if (!can(user, project, action)) throw new HttpError(403, `You don't have permission to ${ACTION_TEXT[action] ?? 'do this in'} ${project.key}. A project admin can give you a role in it.`);
+}
+export function assertIssue(user, issue, action) {
+  if (!issue) return;
+  const project = projectById(issue.project_id);
+  if (action === 'delete') {
+    assertProject(user, project, 'browse', `Issue does not exist: ${issue.key}`);
+    if (!can(user, project, 'admin') && !(issue.reporter_id === user.id && can(user, project, 'work'))) {
+      throw new HttpError(403, `Only ${project.key}'s admins and the person who reported it can delete ${issue.key}.`);
+    }
+    return;
+  }
+  assertProject(user, project, action, `Issue does not exist: ${issue.key}`);
+}
+
+// ---------------- the one place requests are checked ----------------
+const API = '(?:api/(?:2|3|latest))';
+const ISSUE_KEY = /^(?:[A-Za-z][A-Za-z0-9_]*-\d+|\d+)$/;
+const ROUTES = [
+  // /rest/api/2/issue/WEB-1[/...] (and v3, latest, agile)
+  [new RegExp(`^/(?:${API}|agile/1\\.0)/issue/([^/]+)(?:/(.*))?$`), (req, [key, sub = '']) => {
+    if (!ISSUE_KEY.test(key)) return;
+    const issue = issueByKeyOrId(key);
+    let action = 'work';
+    if (req.method === 'GET') action = 'browse';
+    else if (/^comment/.test(sub)) action = 'comment';
+    else if (/^watchers/.test(sub)) action = 'browse';
+    else if (!sub && req.method === 'DELETE') action = 'delete';
+    assertIssue(req.user, issue, action);
+  }],
+  [new RegExp(`^/(?:${API}|trackr/1\\.0)/project/([^/]+)(?:/(.*))?$`), (req, [key]) => {
+    assertProject(req.user, projectByKeyOrId(key), req.method === 'GET' ? 'browse' : 'admin');
+  }],
+  [/^\/agile\/1\.0\/board\/([^/]+)/, (req, [key]) => assertProject(req.user, projectByKeyOrId(key), 'browse', `Board not found: ${key}`)],
+  [/^\/agile\/1\.0\/sprint\/(\d+)/, (req, [id]) => {
+    const s = db.prepare('SELECT project_id FROM sprints WHERE id = ?').get(Number(id));
+    if (s) assertProject(req.user, projectById(s.project_id), req.method === 'GET' ? 'browse' : 'work', 'Sprint not found.');
+  }],
+  [/^\/greenhopper\/1\.0\/rapid\/charts\/sprintreport$/, (req) => {
+    const s = db.prepare('SELECT project_id FROM sprints WHERE id = ?').get(Number(req.query.sprintId));
+    if (s) assertProject(req.user, projectById(s.project_id), 'browse', 'Sprint not found.');
+  }],
+  [/^\/insights\/1\.0\/projects\/([^/]+)/, (req, [key]) => assertProject(req.user, projectByKeyOrId(key), 'browse')],
+  [new RegExp(`^/${API}/attachment/(?:content/)?(\\d+)`), (req, [id]) => {
+    const a = db.prepare('SELECT issue_id FROM attachments WHERE id = ?').get(Number(id));
+    if (a) assertIssue(req.user, issueByKeyOrId(a.issue_id), req.method === 'GET' ? 'browse' : 'work');
+  }],
+  [new RegExp(`^/${API}/(component|version)/(\\d+)`), (req, [kind, id]) => {
+    const row = db.prepare(`SELECT project_id FROM ${kind}s WHERE id = ?`).get(Number(id));
+    if (row) assertProject(req.user, projectById(row.project_id), req.method === 'GET' ? 'browse' : 'admin', `No ${kind} with id ${id}.`);
+  }],
+  [new RegExp(`^/${API}/(component|version)$`), (req) => {
+    if (req.method === 'POST') assertProject(req.user, projectByKeyOrId(req.body?.project ?? req.body?.projectId), 'admin');
+  }],
+  [new RegExp(`^/${API}/issueLink(?:/(\\d+))?$`), (req, [id]) => {
+    let ends;
+    if (id) {
+      const l = db.prepare('SELECT * FROM issue_links WHERE id = ?').get(Number(id));
+      if (!l) return;
+      ends = [issueByKeyOrId(l.inward_id ?? l.source_id), issueByKeyOrId(l.outward_id ?? l.target_id)];
+    } else if (req.method === 'POST') {
+      const b = req.body ?? {};
+      ends = [issueByKeyOrId(b.inwardIssue?.key ?? b.inwardIssue?.id), issueByKeyOrId(b.outwardIssue?.key ?? b.outwardIssue?.id)];
+    } else return;
+    for (const i of ends) assertIssue(req.user, i, 'browse');
+    if (req.method !== 'GET' && !ends.some((i) => i && can(req.user, projectById(i.project_id), 'work'))) {
+      throw new HttpError(403, "You can only link or unlink issues in a project you work in.");
+    }
+  }],
+  // creating issues is checked in createIssue (issues.js), one issue at a time so bulk creates report each
+  // the backlog, ranking and new sprints name their issues and boards in the body
+  [/^\/agile\/1\.0\/(sprint|backlog\/issue|issue\/rank)$/, (req, [what]) => {
+    if (req.method === 'GET') return;
+    const b = req.body ?? {};
+    if (what === 'sprint') return assertProject(req.user, projectByKeyOrId(b.originBoardId), 'work', 'Board not found.');
+    for (const k of [...(b.issues ?? []), b.rankBeforeIssue, b.rankAfterIssue].filter(Boolean)) assertIssue(req.user, issueByKeyOrId(k), 'work');
+  }],
+  [/^\/agile\/1\.0\/sprint\/\d+\/issue$/, (req) => {
+    if (req.method === 'POST') for (const k of req.body?.issues ?? []) assertIssue(req.user, issueByKeyOrId(k), 'work');
+  }],
+];
+
+/** Mounted on /rest before the API routers: checks project permissions for every issue, project and board path. */
+export function enforceProjectAccess(req, res, next) {
+  const path = req.path;
+  const hits = ROUTES.map(([re, check]) => [re.exec(path), check]).filter(([m]) => m);
+  if (!hits.length) return next();
+  authenticate(req, res, () => {});
+  for (const [m, check] of hits) check(req, m.slice(1).map((x) => (x == null ? x : decodeURIComponent(x))));
+  next();
+}
+
+// ---------------- project access and members (Project settings → Access) ----------------
+export const accessApi = Router();
+accessApi.use('/project', authenticate);
+
+const getProjectOr404 = (req) => {
+  const p = projectByKeyOrId(req.params.key);
+  if (!p) throw new HttpError(404, `No project could be found with key '${req.params.key}'.`);
+  return p;
+};
+function serializeAccess(project, viewer) {
+  const members = db.prepare(`SELECT u.*, m.role AS project_role FROM project_members m JOIN users u ON u.id = m.user_id
+    WHERE m.project_id = ? AND u.kind = 'person' ORDER BY u.display_name COLLATE NOCASE`).all(project.id);
+  return {
+    access: project.access ?? 'open',
+    lead: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(project.lead_id)),
+    members: members.map((m) => ({ ...serializeUser(m), projectRole: m.project_role })),
+    myPermissions: permissionsIn(viewer, project),
+  };
+}
+// anyone who sees the project may see who's in it
+accessApi.get('/project/:key/access', (req, res) => res.json(serializeAccess(getProjectOr404(req), req.user)));
+
+accessApi.put('/project/:key/access', (req, res) => {
+  const p = getProjectOr404(req);
+  const access = req.body?.access;
+  if (!ACCESS_LEVELS.includes(access)) throw new HttpError(400, 'access must be open, limited or private.');
+  db.prepare('UPDATE projects SET access = ? WHERE id = ?').run(access, p.id);
+  res.json(serializeAccess(projectById(p.id), req.user));
+});
+
+const memberRole = (r) => {
+  if (!RANK[r]) throw new HttpError(400, 'role must be viewer, member or admin.');
+  return r;
+};
+accessApi.put('/project/:key/access/members/:accountId', (req, res) => {
+  const p = getProjectOr404(req);
+  const u = db.prepare("SELECT * FROM users WHERE id = ? AND kind = 'person'").get(Number(req.params.accountId));
+  if (!u) throw new HttpError(404, 'User not found.');
+  db.prepare('INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role')
+    .run(p.id, u.id, memberRole(req.body?.role));
+  res.json(serializeAccess(p, req.user));
+});
+accessApi.delete('/project/:key/access/members/:accountId', (req, res) => {
+  const p = getProjectOr404(req);
+  db.prepare('DELETE FROM project_members WHERE project_id = ? AND user_id = ?').run(p.id, Number(req.params.accountId));
+  res.json(serializeAccess(p, req.user));
+});

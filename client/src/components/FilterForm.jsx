@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { Star } from 'lucide-react';
+import { api } from '../api.js';
+import { useApp } from '../App.jsx';
+import { ErrorBanner, Modal } from './ui.jsx';
+import ChipPicker from './ChipPicker.jsx';
+
+/** A filter's sharing, in words: "Private", "Everyone", "WEB, Ada Lovelace"… */
+export function sharingText(f) {
+  const perms = f.sharePermissions ?? [];
+  if (perms.some((p) => p.type === 'global')) return 'Everyone';
+  if (!perms.length) return 'Private';
+  return perms.map((p) => (p.type === 'project' ? (p.project ? `${p.project.key} project` : 'A project') : p.user?.displayName ?? 'Someone')).join(', ');
+}
+
+/** The star that adds a filter to your Filters menu. */
+export function FilterStar({ filter, onChange }) {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const on = filter.favourite;
+  return (
+    <button type="button" className={`star-btn ${on ? 'on' : ''}`} disabled={busy} aria-pressed={on}
+      aria-label={on ? `Unstar ${filter.name}` : `Star ${filter.name}`} title={on ? 'Starred: in your Filters menu' : 'Star to add it to your Filters menu'}
+      onClick={async (e) => {
+        e.stopPropagation();
+        setBusy(true);
+        try { onChange(await api.starFilter(filter.id, !on)); } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+      }}>
+      <Star size={16} fill={on ? 'currentColor' : 'none'} />
+    </button>
+  );
+}
+
+/**
+ * Save a new filter (filter = null), "Save as" a copy (copyOf), or edit one you own: name, description, and who it's
+ * shared with: just you, everyone, or chosen projects and people.
+ */
+export default function FilterForm({ filter, jql, copyOf, onClose, onSaved }) {
+  const { projects, users, user } = useApp();
+  const src = filter ?? copyOf;
+  const perms = src?.sharePermissions ?? [];
+  const [name, setName] = useState(copyOf ? `Copy of ${copyOf.name}` : filter?.name ?? '');
+  const [description, setDescription] = useState(src?.description ?? '');
+  const [mode, setMode] = useState(perms.some((p) => p.type === 'global') ? 'everyone' : perms.length ? 'some' : 'private');
+  const [shareProjects, setShareProjects] = useState(perms.filter((p) => p.type === 'project' && p.project).map((p) => p.project.key));
+  const [sharePeople, setSharePeople] = useState(perms.filter((p) => p.type === 'user').map((p) => p.user.accountId));
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const sharePermissions = mode === 'everyone' ? [{ type: 'global' }] : mode === 'some'
+      ? [...shareProjects.map((key) => ({ type: 'project', project: { key } })), ...sharePeople.map((accountId) => ({ type: 'user', user: { accountId } }))]
+      : [];
+    const body = { name, description, sharePermissions, ...(filter ? {} : { jql }) };
+    setBusy(true);
+    try { onSaved(filter ? await api.updateFilter(filter.id, body) : await api.createFilter(body)); } catch (err) { setError(err); setBusy(false); }
+  };
+  const title = filter ? 'Edit filter' : copyOf ? 'Save as a new filter' : 'Save filter';
+  return (
+    <Modal title={title} onClose={onClose} width={520} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="filter-form" disabled={busy}>Save</button></>}>
+      <form id="filter-form" className="form" onSubmit={submit}>
+        <ErrorBanner error={error} />
+        <label>Name <input autoFocus value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} /></label>
+        <label>Description <span className="muted small">(optional)</span>
+          <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <fieldset className="share-choice">
+          <legend>Shared with</legend>
+          <label className="radio"><input type="radio" name="share" checked={mode === 'private'} onChange={() => setMode('private')} /> Only me</label>
+          <label className="radio"><input type="radio" name="share" checked={mode === 'everyone'} onChange={() => setMode('everyone')} /> Everyone in Trackr</label>
+          <label className="radio"><input type="radio" name="share" checked={mode === 'some'} onChange={() => setMode('some')} /> Projects and people I choose</label>
+          {mode === 'some' && (
+            <div className="share-some">
+              <label htmlFor="share-projects" className="small">Projects <span className="muted">(everyone who can see the project)</span></label>
+              <ChipPicker id="share-projects" placeholder="Add a project…" value={shareProjects} onChange={setShareProjects}
+                options={projects.map((p) => ({ value: p.key, label: `${p.name} (${p.key})` }))} />
+              <label htmlFor="share-people" className="small">People</label>
+              <ChipPicker id="share-people" placeholder="Add a person…" value={sharePeople} onChange={setSharePeople}
+                options={users.filter((u) => u.accountId !== (src?.owner?.accountId ?? user.accountId) && u.active !== false).map((u) => ({ value: u.accountId, label: u.displayName }))} />
+            </div>
+          )}
+        </fieldset>
+        {!filter && <code className="small">{jql}</code>}
+        {!filter && <p className="muted small">It will be starred, so it shows in your Filters menu.</p>}
+      </form>
+    </Modal>
+  );
+}

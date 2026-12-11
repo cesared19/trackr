@@ -96,6 +96,7 @@ export default function App() {
     const check = () => {
       if (document.visibilityState !== 'visible') return;
       api.myself().then((me) => { if (JSON.stringify(me.features) !== JSON.stringify(user.features)) setUser(me); }).catch(() => {});
+      loadMeta?.().catch?.(() => {}); // project access may have changed too
     };
     document.addEventListener('visibilitychange', check);
     return () => document.removeEventListener('visibilitychange', check);
@@ -105,7 +106,9 @@ export default function App() {
     user, setUser, ...meta, loadMeta, toast, version, can, home,
     refresh: () => setVersion((v) => v + 1),
     // null when this person may not create issues: callers hide their Create buttons
-    openCreate: can('createIssues') ? (defaults = {}) => setCreateDefaults(defaults) : null,
+    // (and in no project where they can work, per its access and their role)
+    openCreate: can('createIssues') && (meta.projects ?? []).some((p) => p.myPermissions?.work !== false)
+      ? (defaults = {}) => setCreateDefaults(defaults) : null,
     logout: async () => {
       try { await api.logout(); } catch { /* ignore */ }
       // also end the co-bord session (whiteboards share this origin)
