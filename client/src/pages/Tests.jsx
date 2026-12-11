@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { api } from '../api.js';
+import { ErrorBanner, Spinner } from '../components/ui.jsx';
+
+/**
+ * Test management: SparkyTC, built in. Its own web client (served at /sparkytc/) in a frame inside Trackr's shell,
+ * signed in with the Trackr session through a one-minute ticket. /tests/<path> opens that SparkyTC page.
+ */
+export default function Tests() {
+  const location = useLocation();
+  const [state, setState] = useState({ loading: true });
+  const rest = location.pathname.replace(/^\/tests/, '') || '/';
+  const next = `/sparkytc${rest}${location.search}${location.hash}`;
+
+  useEffect(() => {
+    let alive = true;
+    let timer;
+    const go = async () => {
+      try {
+        const config = await api.sparkyConfig();
+        if (!alive) return;
+        if (config.status === 'starting' || config.status === 'importing') {
+          setState({ starting: config.status });
+          timer = setTimeout(go, 3000);
+          return;
+        }
+        if (!config.enabled) { setState({ off: config }); return; }
+        const { url } = await api.sparkySession(next);
+        if (alive) setState({ url });
+      } catch (e) {
+        if (alive) setState({ error: e });
+      }
+    };
+    go();
+    return () => { alive = false; clearTimeout(timer); };
+    // the frame keeps its own navigation; only a new deep link signs in again
+  }, [next]);
+
+  if (state.off) {
+    return (
+      <div className="page">
+        <h1>Tests</h1>
+        <div className="empty-state">
+          <p>Test management (SparkyTC) isn't running on this server.</p>
+          <p className="muted">{state.off.error ? `It could not start: ${state.off.error}` : state.off.reason}</p>
+        </div>
+      </div>
+    );
+  }
+  if (state.error) return <div className="page"><ErrorBanner error={state.error} /></div>;
+  return (
+    <div className="whiteboards">
+      {state.starting && (
+        <div className="page empty-state" role="status">
+          <Spinner />
+          <p>{state.starting === 'importing' ? 'Copying in the data from your SparkyTC server…' : 'Test management is starting (about half a minute after Trackr starts)…'}</p>
+        </div>
+      )}
+      {!state.url && !state.starting && <Spinner />}
+      {state.url && <iframe title="Tests (SparkyTC)" src={state.url} allow="clipboard-read; clipboard-write; fullscreen" />}
+    </div>
+  );
+}

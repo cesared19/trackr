@@ -3,7 +3,7 @@
 // Routes: routes/docs.js (Trackr's own API, /rest/docs/1.0) and routes/wiki.js (Confluence's REST API, /wiki).
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, tx, now, HttpError, ATTACHMENTS_DIR } from './db.js';
+import { db, tx, now, HttpError, ATTACHMENTS_DIR, bus } from './db.js';
 import { serializeUser, publicUrl, getIssueRow } from './issues.js';
 import { sanitizeBody, plainText, excerpt, issueKeysIn, mentionsIn, fileUrl } from './docsHtml.js';
 import { BUILTIN_TEMPLATES, homeBody } from './docsTemplates.js';
@@ -167,7 +167,7 @@ export function serializePage(p, user, { body = false } = {}) {
     title: p.title, status: p.status, version: p.version, emoji: p.emoji, fullWidth: !!p.full_width,
     createdBy: userOf(p.created_by), created: p.created_at, updatedBy: userOf(p.updated_by), updated: p.updated_at,
     ...(p.status === 'trashed' ? { trashed: p.trashed_at } : {}),
-    ...(body ? { body: p.body } : { excerpt: excerpt(p.body, 200) }),
+    ...(body ? { body: p.body, liveEditors: liveEditors(p.id).filter((u) => u.id !== user?.id).map(serializeUser) } : { excerpt: excerpt(p.body, 200) }),
     labels: db.prepare('SELECT label FROM doc_labels WHERE page_id = ? ORDER BY label').all(p.id).map((r) => r.label),
     likes: { count: likes.length, mine: likes.includes(user?.id), people: likes.slice(0, 10).map(userOf) },
     starred: !!db.prepare('SELECT 1 FROM doc_stars WHERE page_id = ? AND user_id = ?').get(p.id, user?.id ?? -1),
@@ -300,7 +300,7 @@ export function updatePage(id, patch, user) {
     if (!title) throw new HttpError(400, 'Give the page a title.', { title: 'Required' });
     if (titleTaken(p.space_id, title, p.id)) throw new HttpError(400, `A page with this title already exists: a page already exists with the same TITLE in this space (${title}).`, { title: 'Taken' });
   }
-  return tx(() => {
+  const result = tx(() => {
     const ts = now();
     const publishing = p.status === 'draft' && status === 'current';
     const contentChanged = title !== p.title || body !== p.body;
@@ -316,12 +316,19 @@ export function updatePage(id, patch, user) {
     if (status === 'current') db.prepare('DELETE FROM doc_drafts WHERE page_id = ? AND user_id = ?').run(p.id, user.id);
     return serializePage(fresh, user, { body: true });
   });
+  // the live editing session follows: published from it, or changed some other way (API, restore, a ticked task)
+  if (contentChangedOrPublished(p, result)) bus.emit('doc_page_changed', { pageId: p.id, version: result.version, fromEditor: !!patch.fromEditor, by: user.display_name });
+  return result;
 }
+const contentChangedOrPublished = (before, after) => after.version !== before.version || before.status !== after.status || before.body !== after.body;
+/** Who is in a page's live editing session right now (docsCollab.js fills this in when the server runs). */
+let liveEditors = () => [];
+export const setLiveEditors = (fn) => { liveEditors = fn; };
 
 /** Unpublished edits, saved while typing. */
 export function saveDraft(id, { title, body, baseVersion }, user) {
   const p = editablePage(id, user);
-  if (p.status === 'draft') return updatePage(id, { title, body, status: 'draft' }, user);
+  if (p.status === 'draft') return updatePage(id, { title, body, status: 'draft', fromEditor: true }, user);
   db.prepare('INSERT OR REPLACE INTO doc_drafts (page_id, user_id, title, body, base_version, updated_at) VALUES (?,?,?,?,?,?)')
     .run(p.id, user.id, cleanTitle(title ?? p.title), sanitizeBody(body ?? p.body), Number(baseVersion ?? p.version), now());
   return getDraft(id, user);

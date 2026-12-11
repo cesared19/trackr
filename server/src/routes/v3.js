@@ -110,7 +110,7 @@ v3.get('/serverInfo', (_req, res) => res.json({
 v3.get('/myself', (req, res) => res.json({ self: `${publicUrl()}/rest/api/3/user?accountId=${req.user.id}`, ...serializeUser(req.user), locale: 'en_US', groups: { size: 1, items: [] } }));
 
 const searchUsers = (query, max, includeInactive = false) => db.prepare(
-  `SELECT * FROM users WHERE (display_name LIKE ? OR email LIKE ?) ${includeInactive ? '' : 'AND active = 1'} ORDER BY display_name LIMIT ?`,
+  `SELECT * FROM users WHERE kind = 'person' AND (display_name LIKE ? OR email LIKE ?) ${includeInactive ? '' : 'AND active = 1'} ORDER BY display_name LIMIT ?`,
 ).all(`%${query ?? ''}%`, `%${query ?? ''}%`, Math.min(Number(max) || 50, 1000)).map(serializeUser);
 
 v3.get('/user', (req, res) => {

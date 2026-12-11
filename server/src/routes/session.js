@@ -9,10 +9,10 @@ import { setupRequiredFor } from './setup.js';
 export const session = Router();
 
 const signupAllowed = () =>
-  getSetting('allowSignup') || db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0;
+  getSetting('allowSignup') || db.prepare("SELECT COUNT(*) AS n FROM users WHERE kind = 'person'").get().n === 0;
 
 session.get('/config', (_req, res) => {
-  const hasUsers = db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0;
+  const hasUsers = db.prepare("SELECT COUNT(*) AS n FROM users WHERE kind = 'person'").get().n > 0;
   res.json({ signupAllowed: signupAllowed(), hasUsers, needsSetup: !hasUsers, siteName: getSetting('siteName') });
 });
 
@@ -33,7 +33,7 @@ session.post('/register', (req, res) => {
   if (!displayName?.trim()) throw new HttpError(400, 'Full name is required.');
   if (!password || password.length < 8) throw new HttpError(400, 'Password must be at least 8 characters.');
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) throw new HttpError(400, 'An account with that email already exists.');
-  const isFirst = db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0;
+  const isFirst = db.prepare("SELECT COUNT(*) AS n FROM users WHERE kind = 'person'").get().n === 0;
   const info = db.prepare('INSERT INTO users (email, display_name, password_hash, role, avatar_color) VALUES (?,?,?,?,?)')
     .run(email, displayName.trim(), hashPassword(password), isFirst ? 'admin' : 'member', pickColor(email));
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);

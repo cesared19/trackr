@@ -338,7 +338,7 @@ export default function PageView({ home }) {
         </nav>
         <div className="doc-actions">
           {restricted ? <button type="button" className="icon-btn" title="Restricted" aria-label="Restrictions" onClick={() => setDialog('restrict')}><Lock size={17} /></button> : null}
-          {page.canEdit && <Link className="btn btn-primary" to={editPath(space.key, page.id)}><Pencil size={15} /> Edit</Link>}
+          {page.canEdit && <Link className="btn btn-primary" to={editPath(space.key, page.id)}><Pencil size={15} /> {page.liveEditors?.length ? 'Join editing' : 'Edit'}</Link>}
           <button type="button" className={`icon-btn${page.starred ? ' on' : ''}`} aria-pressed={page.starred} aria-label={page.starred ? 'Unstar' : 'Star'} title={page.starred ? 'Starred' : 'Star'} onClick={() => toggle('star')}><Star size={17} fill={page.starred ? 'currentColor' : 'none'} /></button>
           <button type="button" className="icon-btn" aria-pressed={page.watching} aria-label={page.watching ? 'Stop watching' : 'Watch'} title={page.watching ? 'Watching: you get emails about changes' : 'Watch'} onClick={() => toggle('watch')}>{page.watching ? <Eye size={17} /> : <EyeOff size={17} />}</button>
           <button type="button" className="icon-btn" aria-label="Copy link" title="Copy link" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Link copied.'))}><Link2 size={17} /></button>
@@ -360,6 +360,12 @@ export default function PageView({ home }) {
         </div>
       </div>
 
+      {page.liveEditors?.length > 0 && (
+        <div className="banner doc-banner" role="status">
+          {page.liveEditors.map((u) => u.displayName).join(', ')} {page.liveEditors.length === 1 ? 'is' : 'are'} editing this page right now.
+          {page.canEdit && <Link to={editPath(space.key, page.id)}> Join them</Link>}
+        </div>
+      )}
       <article className="doc-article">
         <h1 className="doc-title">{page.emoji && <span className="doc-emoji" aria-hidden="true">{page.emoji}</span>}{page.title}</h1>
         <div className="doc-byline">

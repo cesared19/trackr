@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
-  BookOpen, PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
+  BookOpen, FlaskConical, PenTool, Search, Settings, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
 } from 'lucide-react';
 import { useApp } from '../App.jsx';
-import { docsApi } from '../api.js';
+import { api, docsApi } from '../api.js';
 import { useTheme } from '../lib/theme.js';
 import { Avatar, Dropdown } from './ui.jsx';
 
@@ -66,6 +66,9 @@ export default function Layout() {
   const project = projects.find((p) => p.key === projectKey);
   const [q, setQ] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  // Tests (SparkyTC) shows when this server runs it (or is starting it)
+  const [hasTests, setHasTests] = useState(false);
+  useEffect(() => { api.sparkyConfig().then((c) => setHasTests(c.status !== 'off'), () => {}); }, []);
   const isAdmin = user.role === 'admin';
   const changeServer = nativeChangeServer();
 
@@ -127,6 +130,7 @@ export default function Layout() {
           <NavLink to="/dashboards">Dashboards</NavLink>
           <NavLink to="/wiki">Docs</NavLink>
           <NavLink to="/whiteboards">Whiteboards</NavLink>
+          {hasTests && <NavLink to="/tests">Tests</NavLink>}
           <NavLink to="/people">People</NavLink>
           <button className="btn btn-primary" onClick={create}>Create</button>
         </nav>
@@ -166,6 +170,7 @@ export default function Layout() {
             <NavLink to="/dashboards"><LayoutDashboard size={17} /> Dashboards</NavLink>
             <NavLink to="/wiki"><BookOpen size={17} /> Docs</NavLink>
             <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>
+            {hasTests && <NavLink to="/tests"><FlaskConical size={17} /> Tests</NavLink>}
             <NavLink to="/people"><Users size={17} /> People</NavLink>
             {isAdmin && <NavLink to="/admin/server"><Settings size={17} /> Settings</NavLink>}
             <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>

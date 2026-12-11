@@ -21,6 +21,7 @@ import Admin from './pages/Admin.jsx';
 import Profile from './pages/Profile.jsx';
 import Insights from './pages/Insights.jsx';
 import Whiteboards from './pages/Whiteboards.jsx';
+import Tests from './pages/Tests.jsx';
 const Docs = lazy(() => import('./pages/Docs.jsx')); // the editor is big: loaded when Docs opens
 
 const AppCtx = createContext(null);
@@ -64,6 +65,8 @@ export default function App() {
       try { await api.logout(); } catch { /* ignore */ }
       // also end the co-bord session (whiteboards share this origin)
       fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      // and the test management one (SparkyTC, at /sparkytc)
+      fetch('/sparkytc/logout', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' } }).catch(() => {});
       setToken(null); setUser(null);
     },
   };
@@ -93,6 +96,7 @@ export default function App() {
             <Route path="/projects/:projectKey/reports" element={<Reports />} />
             <Route path="/projects/:projectKey/reports/sprint" element={<SprintReport />} />
             <Route path="/whiteboards/*" element={<Whiteboards />} />
+            <Route path="/tests/*" element={<Tests />} />
             <Route path="/wiki/*" element={<Suspense fallback={<div className="page"><div className="spinner" aria-label="Loading" /></div>}><Docs /></Suspense>} />
             <Route path="/insights" element={<Navigate to="/projects" replace />} />
             <Route path="/projects/:projectKey/insights" element={<Insights />} />

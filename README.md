@@ -2,7 +2,7 @@
 
 A self-hosted issue and project tracker for software teams. It works the way Jira does, so anyone who has used Jira can find their way around: same concepts, same screens, same URLs, same query language, same REST API layout. **There is no seat limit.**
 
-**Docs** (Trackr's Confluence: spaces of pages, linked both ways with issues), co-bord (**Whiteboards**) and ProDash (**Insights**) are built in. Tools written for Jira Cloud, such as SparkyTC, co-bord's Jira features and ProDash, connect to Trackr the same way they connect to Jira. The interface follows co-bord's look and feel on Trackr's indigo palette, with light, dark and system themes. Trackr runs in the browser as an installable web app, and as Android, iOS, macOS and Windows apps.
+**Docs** (Trackr's Confluence: spaces of pages, linked both ways with issues, edited live by several people at once), co-bord (**Whiteboards**), SparkyTC (**Tests**, test management) and ProDash (**Insights**) are built in. Tools written for Jira Cloud, such as co-bord's Jira features, ProDash and a SparkyTC running on its own, connect to Trackr the same way they connect to Jira. The interface follows co-bord's look and feel on Trackr's indigo palette, with light, dark and system themes. Trackr runs in the browser as an installable web app, and as Android, iOS, macOS and Windows apps.
 
 ## What's included
 
@@ -26,8 +26,9 @@ A self-hosted issue and project tracker for software teams. It works the way Jir
 | Dashboards | Multiple dashboards per user, 5 layouts, share or copy. Gadgets: Filter results, Assigned to me, Watched issues, Activity stream, Pie chart, Issue statistics, Two-dimensional filter statistics, Created vs. resolved, Recently created, Average age, Resolution time, Sprint burndown, Sprint health, Days remaining, Text |
 | Reports | Sprint report, velocity (committed vs completed), sprint progress, team workload |
 | Integrations | Outgoing webhooks (signed with HMAC-SHA256, event and JQL filters, retries with backoff, delivery log) and personal API tokens for scripts |
-| Docs (Confluence) | **Docs** in the top bar (`/wiki`): spaces with a page tree (drag to move or reorder), templates (meeting notes, requirements, decision, retrospective, how-to, troubleshooting, project plan, release notes, plus your own), a rich editor (type `/` for headings, tables, action items, info/note/success/warning/error panels, status lozenges, dates, expand sections, code with highlighting, table of contents, child pages, images and files, `@` mentions), live Trackr issues and JQL issue tables on pages, drafts saved as you type, a warning when someone else is editing or published first, version history with compare and restore, page and inline comments (select text → **Comment**, resolve), **Create issue** from selected text, labels, likes, stars, watching (emails), view and edit restrictions, copy and move, trash, search with highlights, and export to PDF, Word, HTML and Markdown. Issues list the pages that mention them, were created from them or are linked to them. Spaces can be linked to a project, which then shows **Docs** in its sidebar |
-| Whiteboards (co-bord) | co-bord's real-time boards inside Trackr at `/whiteboards`, running in Trackr's own server (nothing extra to install or run): one sign-in, same theme, boards copied over from another co-bord server in one step, and co-bord's Jira features (Kanban block, cards that create issues, dailies) pointed at this Trackr with one click (**Use this Trackr**) |
+| Docs (Confluence) | **Docs** in the top bar (`/wiki`): spaces with a page tree (drag to move or reorder), templates (meeting notes, requirements, decision, retrospective, how-to, troubleshooting, project plan, release notes, plus your own), a rich editor (type `/` for headings, tables, action items, info/note/success/warning/error panels, status lozenges, dates, expand sections, code with highlighting, table of contents, child pages, images and files, `@` mentions), live Trackr issues and JQL issue tables on pages, **live co-editing** (several people type on the same page at once and see each other's cursors with names; **Edit** becomes **Join editing** while someone is on it; unpublished changes are kept for everyone until someone publishes), drafts saved as you type, version history with compare and restore, page and inline comments (select text → **Comment**, resolve), **Create issue** from selected text, labels, likes, stars, watching (emails), view and edit restrictions, copy and move, trash, search with highlights, and export to PDF, Word, HTML and Markdown. Issues list the pages that mention them, were created from them or are linked to them. Spaces can be linked to a project, which then shows **Docs** in its sidebar |
+| Whiteboards (co-bord) | co-bord's real-time boards inside Trackr at `/whiteboards` (everyone on a board edits it at once, with live cursors), running in Trackr's own server (nothing extra to install or run): one sign-in, same theme, boards copied over from another co-bord server in one step, and co-bord's Jira features (Kanban block, cards that create issues, dailies) pointed at this Trackr with one click (**Use this Trackr**) |
+| Tests (SparkyTC) | SparkyTC's test management inside Trackr at `/tests`: projects of test cases with steps, test plans, test runs with pass/fail per step, images and videos as evidence, builds, time tracking and reports. Same sign-in and theme as Trackr, and **Create bug in Jira** on a failed result creates the bug in this Trackr, reported by the person testing. Data from a SparkyTC server that ran on its own is copied in from ⚙ → **System settings → Import from SparkyTC** |
 | Insights (ProDash) | ProDash's dashboard in every project's sidebar: open/closed, forecast to close everything, open by status, stuck tickets, epics, bug report, saved views, PNG export |
 | Confluence REST API | `/wiki/rest/api` (v1: `content`, `content/{id}/child/attachment`, `label`, `space`, `search?cql=` with `type`, `space`, `title ~`, `text ~`, `label`, `ancestor`, `parent`, `creator`, `lastmodified`, `AND/OR/NOT`, `ORDER BY`) and `/wiki/api/v2` (`pages`, `spaces`, `children`, `attachments`, `labels`, `versions`, comments). Bodies in Confluence storage format, converted both ways (panels, status, Jira issue and JQL macros, code, expand, task lists, images, page links). Sign in with the email and a Trackr API token, as for Jira, so co-bord's Confluence export and other Confluence tools work with Trackr's address |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
@@ -42,7 +43,7 @@ A self-hosted issue and project tracker for software teams. It works the way Jir
 3. In Finder, open the `mac` folder and double-click **Start Trackr**.
    If macOS says it's from an unidentified developer (it does this for downloaded ZIPs), right-click it, choose **Open**, then **Open** again.
 
-The first time, it creates this server's secrets in `.env`, builds and starts everything (a few minutes), and opens the setup screen in your browser with the setup code already filled in. Teammates on the same network use `http://<this-mac's-name>.local:8080`. The Terminal window shows the exact address.
+The first time, it creates this server's secrets in `.env`, builds and starts everything (several minutes the first time), and opens the setup screen in your browser with the setup code already filled in. Teammates on the same network use `http://<this-mac's-name>.local:8080`. The Terminal window shows the exact address.
 
 To keep it running:
 
@@ -126,7 +127,7 @@ docker compose logs trackr | grep "Setup code"
 
 A browser on the server itself doesn't need it. `TRACKR_SETUP_CODE` sets your own code instead.
 
-It's one container with one volume, `trackr-data` (`/data`): `trackr.db`, `attachments/`, Insights' `views.json`, and `cobord/` for Whiteboards (its database and board files). Back up that volume, ideally with Trackr stopped for a moment (`mac/Back Up Trackr` does this).
+It's one container with one volume, `trackr-data` (`/data`): `trackr.db`, `attachments/`, Insights' `views.json`, `cobord/` for Whiteboards (its database and board files) and `sparkytc/` for Tests (its PostgreSQL database, images and videos included). Back up that volume, ideally with Trackr stopped for a moment (`mac/Back Up Trackr` does this).
 
 ## Moving boards from co-bord
 
@@ -139,6 +140,19 @@ Whiteboards are co-bord, running inside Trackr's own server with its database em
 Nothing changes on the other server (a saved version is made to read each board, then removed). Copying again later only adds boards that are new. Project templates, dailies, rules and version history stay behind.
 
 **Servers set up before Whiteboards were built in** ran co-bord as two extra containers (`cobord` and `db`). Their data is kept. `mac/Start Trackr` starts them again until their boards are copied, and the import page then shows **Copy them now** (one click, everyone keeps their access). Without the Mac launcher, run `docker compose --profile previous-whiteboards up -d`, copy the boards, then `docker compose --profile previous-whiteboards stop`. Once you're happy with the copies, `docker compose --profile previous-whiteboards down` and `docker volume rm trackr_db-data trackr_cobord-data` free the space.
+
+## Moving from a SparkyTC server
+
+Tests is SparkyTC, run by Trackr inside its own container: its backend (Java), its web client and a PostgreSQL 16 of its own, all started and stopped with Trackr. To bring over the data of a SparkyTC server you already run, go to ⚙ → **System settings → Import from SparkyTC** and either:
+
+- **Copy from a SparkyTC database**: enter the values from that server's `.env` (`DATABASE_URL` is `jdbc:postgresql://host:port/database`, plus `DATABASE_USERNAME` and `DATABASE_PASSWORD`). If it runs in Docker on the same computer as Trackr, the host is `host.docker.internal`. Its PostgreSQL must accept connections from Trackr's server.
+- **Upload a backup**: one of the `.dump` files in its `backups/` folder. `docker compose run --rm database-backup now` on that server makes a fresh one.
+
+Everything is copied: projects, test cases, plans, runs, results, builds, and their images and videos. The copy **replaces** what Tests has; the data it replaces is kept aside in the same database server until the next copy, and if anything fails the previous data comes back by itself. Data from an older SparkyTC version is upgraded on the way in. Nothing changes on the old server.
+
+People sign in to Tests with their Trackr account. Someone whose Trackr email starts with their SparkyTC username (`ana` and `ana@example.com`) becomes that SparkyTC user the first time they open Tests, and keeps their history and role; the import page lists which usernames will match. Trackr admins are SparkyTC admins; others start as testers.
+
+Bug links copied from the old server keep their issue keys and now open in this Trackr, so they work if those issues were moved here too (System settings → Import from Jira keeps keys).
 
 ## Local development
 
@@ -158,6 +172,13 @@ Whiteboards need co-bord's server and client built once:
 ```bash
 (cd cobord/server && npm ci && npm run build)
 (cd cobord/client && npm ci && COBORD_BASE=/cobord/ npm run build)
+```
+
+Tests (SparkyTC) needs Java 21 and PostgreSQL 16 installed (`initdb` and `postgres` in `/usr/lib/postgresql/16/bin`, or set `SPARKYTC_PG_BIN`), and its two parts built once. Without them Trackr runs without Tests:
+
+```bash
+(cd sparkytc/service && ./gradlew bootJar -x test)
+(cd sparkytc/client && npm ci && SPARKYTC_BASE=/sparkytc/ npm run build)
 ```
 
 Production without Docker:
@@ -187,6 +208,10 @@ The site name, public address, sign-up, email and time zone are set in the web U
 | `TRACKR_COBORD` | on | `off` turns Whiteboards off |
 | `COBORD_URL`, `COBORD_SSO_SECRET` | none | Use a separate co-bord server instead of the built-in one (its `TRACKR_SSO_SECRET` must equal `COBORD_SSO_SECRET`) |
 | `TIMEZONE` | `America/Mexico_City` | Time zone of the Insights bug report |
+| `TRACKR_SPARKYTC` | on | `off` turns Tests (SparkyTC) off |
+| `SPARKYTC_DATA_DIR` | `<data dir>/sparkytc` | Where Tests keeps its database and keys |
+| `SPARKYTC_JAVA_OPTS` | `-Xms64m -Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1` | Java options of Tests' backend (raise `-Xmx` for very large projects) |
+| `SPARKYTC_JIRA_BASE_URL`, `SPARKYTC_JIRA_EMAIL`, `SPARKYTC_JIRA_API_TOKEN` | this Trackr | Point Tests' bug creation at a real Jira instead |
 
 
 Put it behind HTTPS (nginx, Caddy, or a cloud load balancer) before exposing it outside your network.
@@ -212,6 +237,9 @@ trackr/
 │   ├── src/insights/       ProDash's metrics, forecast, stuck and bug report, on an in-process Jira client
 │   ├── src/builtinCobord.js Whiteboards: starts co-bord in this process (embedded database in /data/cobord)
 │   ├── src/cobord.js       Whiteboards: sign-in tickets, /cobord client, proxy for /api and /collab, board import
+│   ├── src/docsCollab.js   Docs live co-editing: Yjs documents over WebSocket (Hocuspocus), saved per page
+│   ├── src/builtinSparky.js Tests: runs SparkyTC's PostgreSQL, backend and web client as child processes
+│   ├── src/sparky.js, sparkyImport.js  Tests: sign-in tickets, /sparkytc proxy, copying a SparkyTC server's data
 │   └── test/               node:test suite (Trackr, Jira v3 clients, ProDash)
 ├── client/                 React 18 + React Router + Vite, co-bord look (Google Sans Flex, lucide icons)
 │   └── src/
@@ -221,6 +249,7 @@ trackr/
 │       ├── insights/       ProDash's dashboard UI
 │       └── components/     Layout (header + project sidebar), IssueDetail, CreateIssueModal, UI kit
 ├── cobord/                 co-bord (server: Fastify + Yjs on Postgres or embedded PGlite; client built for /cobord/)
+├── sparkytc/               SparkyTC (service: Spring Boot + Kotlin on PostgreSQL; client: React Router, built for /sparkytc/)
 └── apps/
     ├── shared/connect.html "Connect to your team's Trackr" page used by every app
     ├── mobile/             Capacitor: android/ and ios/ projects
@@ -336,4 +365,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), per-project permission schemes, field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, typing on the same page at the same time as someone else (Trackr shows who else is editing and stops one person overwriting another's published changes, but doesn't merge two people's typing live), page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), per-project permission schemes, field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

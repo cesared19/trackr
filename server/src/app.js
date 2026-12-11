@@ -16,6 +16,8 @@ import { insights } from './insights/router.js';
 import { docsApi } from './routes/docs.js';
 import { wikiV1, wikiV2, wikiDownloads, wikiErrors } from './routes/wiki.js';
 import { cobordApi, mountCobord } from './cobord.js';
+import { sparkyApi, mountSparky } from './sparky.js';
+import { sparkyImportApi } from './sparkyImport.js';
 import { authenticate } from './auth.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
@@ -26,6 +28,7 @@ export function createApp() {
   app.disable('x-powered-by');
   // co-bord's API and real-time socket go straight through (before the body is parsed)
   app.cobordProxy = mountCobord(app);
+  mountSparky(app); // SparkyTC's web client at /sparkytc, likewise
   app.use('/rest/import/1.0', importer); // Jira CSV import (its own, larger body limit)
   // strict: false accepts bare JSON strings, which some Jira endpoints take (e.g. POST .../watchers)
   app.use(express.json({ limit: '2mb', strict: false }));
@@ -49,6 +52,8 @@ export function createApp() {
   app.use('/rest/agile/1.0', agile);
   app.use('/rest/insights/1.0', insights); // ProDash, built in
   app.use('/rest/cobord/1.0', cobordApi);   // co-bord sign-in
+  app.use('/rest/sparkytc/1.0/import', sparkyImportApi);
+  app.use('/rest/sparkytc/1.0', sparkyApi); // SparkyTC (test management) sign-in and import
   app.use('/rest/docs/1.0', docsApi);      // Docs (Trackr's Confluence)
   // Confluence's own REST API on the same data, at Confluence Cloud's paths, with Confluence's error shapes
   app.use('/wiki/rest/api', wikiV1, (_req, res) => res.status(404).json({ statusCode: 404, message: 'Not found' }), wikiErrors(1));

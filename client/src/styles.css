@@ -603,10 +603,18 @@ pre.secret { background: var(--bg-sunken); padding: 10px 12px; border-radius: va
 .whiteboards iframe { display: block; width: 100%; height: 100%; border: 0; }
 
 /* Responsive: header collapses into a menu (co-bord at md), project sidebar becomes a pill strip */
-@media (max-width: 1100px) {
-  .topnav-search { width: 180px; }
+@media (max-width: 1440px) {
+  .topnav-links > a, .navbtn { padding: 8px 9px; }
+  .topnav-search { width: 190px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1240px) {
+  .topnav { gap: 8px; }
+  .topnav-links > a, .navbtn { padding: 8px 7px; }
+  .topnav-search { width: 150px; }
+  .topnav .logo span { display: none; }
+}
+/* the header's links stop fitting below 1100px: they go into the menu */
+@media (max-width: 1099px) {
   .topnav-links, .topnav-search, .topnav-right .theme-switch, .topnav-right .gear-menu { display: none; }
   .menu-toggle { display: inline-flex; }
   .mobile-menu { display: flex; flex-direction: column; gap: 2px; position: absolute; top: var(--topbar-h); left: 0; right: 0; background: var(--bg); border-bottom: 1px solid var(--border); padding: 12px 16px 16px; box-shadow: var(--shadow-pop); z-index: 60; max-height: calc(100dvh - var(--topbar-h)); overflow-y: auto; }
@@ -615,6 +623,8 @@ pre.secret { background: var(--bg-sunken); padding: 10px 12px; border-radius: va
   .mobile-menu a:hover { text-decoration: none; background: var(--bg-hover); }
   .mobile-menu .topnav-search { display: block; width: auto; margin: 0 0 8px; }
   .mobile-menu .mobile-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; margin-top: 6px; border-top: 1px solid var(--border); }
+}
+@media (max-width: 900px) {
   .body { flex-direction: column; }
   .sidebar { width: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 12px; gap: 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; scrollbar-width: none; }
   .sidebar-project, .sidebar-heading { display: none; }
@@ -640,7 +650,7 @@ pre.secret { background: var(--bg-sunken); padding: 10px 12px; border-radius: va
 /* Notches and home indicators (installed web app, iOS and Android apps) */
 .topnav { padding-top: env(safe-area-inset-top); height: calc(var(--topbar-h) + env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 .main { padding-bottom: env(safe-area-inset-bottom); }
-@media (max-width: 900px) { .mobile-menu { top: calc(var(--topbar-h) + env(safe-area-inset-top)); } }
+@media (max-width: 1099px) { .mobile-menu { top: calc(var(--topbar-h) + env(safe-area-inset-top)); } }
 
 /* Setup screen and server settings */
 .setup-page { min-height: 100vh; min-height: 100dvh; background: var(--bg); display: flex; flex-direction: column; padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); }
@@ -1215,3 +1225,16 @@ a.doc-issue:hover { background: var(--bg-hover); }
   .doc-page { padding: 0; }
   .inline-comment { background: none; border: 0; }
 }
+
+/* Docs live co-editing: the others' cursors and selections */
+.doc-content .collaboration-carets__caret {
+  position: relative; margin: 0 -1px; border-left: 2px solid var(--caret); word-break: normal; pointer-events: none; user-select: none;
+}
+.doc-content .collaboration-carets__caret::after {
+  content: attr(data-name); position: absolute; top: -1.5em; left: -2px; padding: 1px 6px; border-radius: 4px 4px 4px 0; background: var(--caret);
+  color: #fff; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; font-style: normal; text-decoration: none;
+}
+.doc-content .collaboration-carets__selection { border-radius: 2px; }
+.live-avatar { font-size: 10px; margin-right: 4px; }
+.prose-small { display: flex; flex-direction: column; gap: 6px; }
+.prose-small p { margin: 0; }

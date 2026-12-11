@@ -1,4 +1,4 @@
-# Trackr, with Whiteboards (co-bord) and Insights built in: one container, one volume.
+# Trackr, with Docs, Whiteboards (co-bord), Tests (SparkyTC) and Insights built in: one container, one volume.
 #   docker compose up -d --build
 # On a Mac, double-click mac/Start Trackr instead.
 services:
@@ -24,7 +24,13 @@ services:
       # Boards from before Whiteboards were built in (the "previous-whiteboards" services below)
       PREVIOUS_COBORD_URL: http://cobord:8080
       PREVIOUS_COBORD_SSO_SECRET: ${SSO_SECRET:-}
-    stop_grace_period: 30s # boards being edited are saved before it stops
+      # Tests (SparkyTC) runs inside this container with its own PostgreSQL 16, data in /data/sparkytc.
+      # TRACKR_SPARKYTC=off turns it off; SPARKYTC_JAVA_OPTS changes its memory (-Xmx512m by default).
+      TRACKR_SPARKYTC: ${TRACKR_SPARKYTC:-}
+      SPARKYTC_JAVA_OPTS: ${SPARKYTC_JAVA_OPTS:-}
+    # lets System settings → Import from SparkyTC reach a SparkyTC database on this same computer
+    extra_hosts: ['host.docker.internal:host-gateway']
+    stop_grace_period: 30s # boards and pages being edited are saved, and Tests' database stops cleanly
     restart: unless-stopped
 
   # ---- Only for servers set up before Whiteboards were built in ----

@@ -18,7 +18,7 @@ api.get('/myself', (req, res) => res.json({ ...serializeUser(req.user), emailNot
 api.get('/user/search', (req, res) => {
   const q = `%${req.query.query ?? ''}%`;
   const rows = db.prepare(
-    `SELECT * FROM users WHERE (display_name LIKE ? OR email LIKE ?) ${req.query.includeInactive ? '' : 'AND active = 1'}
+    `SELECT * FROM users WHERE kind = 'person' AND (display_name LIKE ? OR email LIKE ?) ${req.query.includeInactive ? '' : 'AND active = 1'}
      ORDER BY display_name LIMIT ?`
   ).all(q, q, Math.min(Number(req.query.maxResults) || 50, 1000));
   res.json(rows.map(serializeUser));

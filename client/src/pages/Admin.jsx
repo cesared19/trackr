@@ -5,6 +5,7 @@ import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, timeAgo } from '../components/ui.jsx';
 import JiraImport from './JiraImport.jsx';
 import CobordImport from './CobordImport.jsx';
+import SparkyImport from './SparkyImport.jsx';
 import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
 import Select from '../components/Select.jsx';
 
@@ -19,6 +20,7 @@ export default function Admin() {
         <NavLink to="/admin/server" className={({ isActive }) => (isActive ? 'active' : '')}>Server</NavLink>
         <NavLink to="/admin/import" className={({ isActive }) => (isActive ? 'active' : '')}>Import from Jira</NavLink>
         <NavLink to="/admin/import-boards" className={({ isActive }) => (isActive ? 'active' : '')}>Import from co-bord</NavLink>
+        <NavLink to="/admin/import-tests" className={({ isActive }) => (isActive ? 'active' : '')}>Import from SparkyTC</NavLink>
         <NavLink to="/admin/webhooks" className={({ isActive }) => (isActive ? 'active' : '')}>Webhooks</NavLink>
         <NavLink to="/admin/email" className={({ isActive }) => (isActive ? 'active' : '')}>Email notifications</NavLink>
         <NavLink to="/admin/delivery" className={({ isActive }) => (isActive ? 'active' : '')}>Delivery log</NavLink>
@@ -26,6 +28,7 @@ export default function Admin() {
       {section === 'server' && <ServerSettings />}
       {section === 'import' && <JiraImport />}
       {section === 'import-boards' && <CobordImport />}
+      {section === 'import-tests' && <SparkyImport />}
       {section === 'webhooks' && <Webhooks />}
       {section === 'email' && <Email />}
       {section === 'delivery' && <DeliveryLog />}

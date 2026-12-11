@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as Y from 'yjs';
+import { HocuspocusProvider } from '@hocuspocus/provider';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Check, Cloud, SmilePlus, X } from 'lucide-react';
-import { docsApi } from '../api.js';
+import { docsApi, getToken } from '../api.js';
 import { useApp } from '../App.jsx';
-import { Avatar, ErrorBanner, Modal, Spinner, timeAgo } from '../components/ui.jsx';
+import { ErrorBanner, Modal, Spinner } from '../components/ui.jsx';
 import { DocContent, Toolbar, useDocEditor } from './DocEditor.jsx';
 import { IssuePickerDialog } from './dialogs.jsx';
 import Popover from './Popover.jsx';
@@ -53,26 +55,55 @@ function PublishButton({ isNew, onPublish, busy }) {
   );
 }
 
+/** Applies the change from `before` to `after` to a Y.Text as one splice, so two people typing in the title don't clobber each other. */
+function spliceText(ytext, before, after) {
+  let a = 0;
+  while (a < before.length && a < after.length && before[a] === after[a]) a += 1;
+  let b = 0;
+  while (b < before.length - a && b < after.length - a && before[before.length - 1 - b] === after[after.length - 1 - b]) b += 1;
+  ytext.doc.transact(() => {
+    if (before.length - a - b > 0) ytext.delete(a, before.length - a - b);
+    if (after.length - a - b > 0) ytext.insert(a, after.slice(a, after.length - b));
+  });
+}
+
+const collabUrl = () => `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/rest/docs/1.0/collab`;
+
+/** Joins the page's live editing session (one per page, shared by everyone editing it). */
 function Editing({ page, draft }) {
+  const [session, setSession] = useState(null);
+  useEffect(() => {
+    const doc = new Y.Doc();
+    const provider = new HocuspocusProvider({ url: collabUrl(), name: `page.${page.id}`, document: doc, token: getToken() });
+    setSession({ doc, provider });
+    return () => { provider.destroy(); doc.destroy(); };
+  }, [page.id]);
+  if (!session) return <div className="page"><Spinner /></div>;
+  return <LiveEditor key={session.doc.guid} page={page} draft={draft} {...session} />;
+}
+
+function LiveEditor({ page, draft, doc, provider }) {
   const { space, reloadTree } = useSpace();
-  const { toast } = useApp();
+  const { toast, user } = useApp();
   const nav = useNavigate();
   const isNew = page.status === 'draft';
-  const [title, setTitle] = useState(draft?.title ?? page.title);
+  const ytitle = useMemo(() => doc.getText('title'), [doc]);
+  const meta = useMemo(() => doc.getMap('meta'), [doc]);
+  const [title, setTitleState] = useState('');
   const [emoji, setEmoji] = useState(page.emoji ?? '');
-  const [save, setSave] = useState({ state: 'saved', at: draft?.updated ?? null });
-  const [editors, setEditors] = useState([]);
+  const [seeded, setSeeded] = useState(false);
+  const [conn, setConn] = useState({ status: 'connecting', unsynced: 0 });
+  const [others, setOthers] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [conflict, setConflict] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [restored, setRestored] = useState(!!draft && !isNew);
-  const baseVersion = useRef(draft?.baseVersion ?? page.version);
-  const dirty = useRef(false);
-  const timer = useRef(null);
+  const [denied, setDenied] = useState(null);
+  const baseVersion = useRef(page.version);
   const fileInput = useRef(null);
   const titleRef = useRef(title);
   titleRef.current = title;
-  const done = useRef(false);
+  const publishing = useRef(false);
+  const me = useMemo(() => ({ id: user?.accountId, name: user?.displayName ?? 'Someone', color: user?.avatarColor || '#0052cc' }), [user]);
 
   const actions = {
     issue: () => setDialog('issue'),
@@ -81,45 +112,76 @@ function Editing({ page, draft }) {
   };
   const editorRef = useRef(null);
   const { editor, popups } = useDocEditor({
-    content: draft?.body ?? page.body,
-    editable: true,
+    collab: { doc, provider, user: me },
+    editable: false,
     context: { pageId: page.id, spaceKey: space.key, actions },
-    onUpdate: () => schedule(),
   });
   editorRef.current = editor;
+  useEffect(() => { if (editor && seeded && !denied) editor.setEditable(true); }, [editor, seeded, denied]);
 
-  const flush = useCallback(async () => {
-    clearTimeout(timer.current);
-    if (!dirty.current || done.current || !editorRef.current) return;
-    dirty.current = false;
-    setSave({ state: 'saving' });
-    try {
-      const d = await docsApi.saveDraft(page.id, { title: titleRef.current, body: editorRef.current.getHTML(), baseVersion: baseVersion.current });
-      setSave({ state: 'saved', at: d?.updated ?? new Date().toISOString() });
-      if (isNew) reloadTree();
-    } catch (e) { dirty.current = true; setSave({ state: 'error', error: e.message }); }
-  }, [page.id, isNew, reloadTree]);
-  const schedule = useCallback(() => {
-    dirty.current = true;
-    setSave((s) => (s.state === 'unsaved' ? s : { state: 'unsaved' }));
-    clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 1200);
-  }, [flush]);
+  // the session: who's in it, whether it's saved, the title, which version it's based on
+  useEffect(() => {
+    const onStatus = ({ status }) => setConn((c) => ({ ...c, status }));
+    const onUnsynced = ({ number }) => setConn((c) => ({ ...c, unsynced: number }));
+    const onAuthFailed = ({ reason }) => setDenied(reason || 'You can\'t edit this page.');
+    const onAwareness = () => {
+      const seen = new Map();
+      provider.awareness?.getStates().forEach((st, clientId) => {
+        if (clientId !== provider.awareness.clientID && st.user?.name) seen.set(st.user.id ?? st.user.name, st.user);
+      });
+      setOthers([...seen.values()].filter((u) => u.id !== me.id));
+    };
+    const onTitle = () => setTitleState(ytitle.toString());
+    const onMeta = (e) => {
+      if (meta.get('seeded')) setSeeded(true);
+      if (e?.keysChanged?.has('version')) {
+        baseVersion.current = Number(meta.get('version')) || baseVersion.current;
+        const by = meta.get('publishedBy');
+        if (!publishing.current && by && e.transaction && !e.transaction.local) toast(`${by} published these changes (version ${meta.get('version')}).`, 'success');
+      }
+    };
+    // an empty session is filled with the page by one of the people opening it (the server picks who)
+    const onStateless = ({ payload }) => {
+      let msg;
+      try { msg = JSON.parse(payload); } catch { return; }
+      if (msg.type !== 'seed' || meta.get('seeded') || !editorRef.current) return;
+      editorRef.current.commands.setContent(draft?.body ?? page.body ?? '', { emitUpdate: true });
+      doc.transact(() => {
+        if (!ytitle.length) ytitle.insert(0, draft?.title ?? page.title ?? '');
+        meta.set('seeded', true);
+        meta.set('version', page.version);
+      });
+      if (draft) docsApi.discardDraft(page.id).catch(() => {});
+    };
+    const claim = () => { if (provider.isSynced && !meta.get('seeded')) provider.sendStateless(JSON.stringify({ type: 'claim-seed' })); };
+    const onSynced = () => { onTitle(); onMeta(); claim(); };
+    provider.on('status', onStatus);
+    provider.on('unsyncedChanges', onUnsynced);
+    provider.on('authenticationFailed', onAuthFailed);
+    provider.on('stateless', onStateless);
+    provider.on('synced', onSynced);
+    provider.awareness?.on('change', onAwareness);
+    ytitle.observe(onTitle);
+    meta.observe(onMeta);
+    if (provider.isSynced) onSynced();
+    const retry = setInterval(claim, 3000); // if the one filling it left first
+    return () => {
+      clearInterval(retry);
+      provider.off('status', onStatus); provider.off('unsyncedChanges', onUnsynced); provider.off('authenticationFailed', onAuthFailed);
+      provider.off('stateless', onStateless); provider.off('synced', onSynced);
+      provider.awareness?.off('change', onAwareness);
+      ytitle.unobserve(onTitle); meta.unobserve(onMeta);
+    };
+  }, [provider, doc, ytitle, meta, page, draft, me.id, toast]);
 
-  // who else is here; keep the draft when leaving
+  // a new page's title shows in the space tree as it's typed (the server saves it a moment later)
   useEffect(() => {
-    const beat = () => docsApi.editing(page.id).then(setEditors).catch(() => {});
-    beat();
-    const t = setInterval(beat, 15000);
-    const beforeUnload = (e) => { if (dirty.current) { flush(); e.preventDefault(); } };
-    window.addEventListener('beforeunload', beforeUnload);
-    return () => { clearInterval(t); window.removeEventListener('beforeunload', beforeUnload); docsApi.stopEditing(page.id).catch(() => {}); flush(); };
-  }, [page.id, flush]);
-  useEffect(() => {
-    const onKey = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); flush(); } };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [flush]);
+    if (!isNew || !seeded) return undefined;
+    const t = setTimeout(reloadTree, 2500);
+    return () => clearTimeout(t);
+  }, [title, isNew, seeded, reloadTree]);
+
+  const setTitle = (v) => { spliceText(ytitle, ytitle.toString(), v); setTitleState(v); };
 
   // files dropped or pasted into the page are stored on it; images show where they were dropped
   const uploadFiles = useCallback(async (files, pos) => {
@@ -153,88 +215,94 @@ function Editing({ page, draft }) {
 
   const publish = async ({ message, minorEdit, force }) => {
     if (!titleRef.current.trim()) { toast('Give the page a title first.', 'error'); document.querySelector('.doc-title-input')?.focus(); return; }
-    clearTimeout(timer.current);
     setBusy(true);
+    publishing.current = true;
     try {
       const p = await docsApi.updatePage(page.id, {
-        title: titleRef.current, body: editor.getHTML(), emoji, message, minorEdit,
+        title: titleRef.current, body: editor.getHTML(), emoji, message, minorEdit, fromEditor: true,
         ...(isNew ? { publish: true } : { baseVersion: baseVersion.current }), force,
       });
-      done.current = true;
-      dirty.current = false;
       reloadTree();
       toast(isNew ? 'Published.' : 'Updated.', 'success');
       nav(pagePath(space.key, p.id, p.title));
     } catch (e) {
       setBusy(false);
+      publishing.current = false;
       if (e.status === 409 && e.fields?.conflict) setConflict({ by: e.fields.updatedBy, version: e.fields.version, message, minorEdit });
       else toast(e.message, 'error');
     }
   };
-  const close = async () => {
-    await flush();
-    done.current = true;
-    nav(isNew ? (page.parentId && page.parentId !== space.homePageId ? pagePath(space.key, page.parentId) : spacePath(space.key)) : pagePath(space.key, page.id, page.title));
-  };
+  const close = () => nav(isNew ? (page.parentId && page.parentId !== space.homePageId ? pagePath(space.key, page.parentId) : spacePath(space.key)) : pagePath(space.key, page.id, page.title));
   const discard = async () => {
-    if (!window.confirm(isNew ? 'Delete this draft?' : 'Throw away your unpublished changes?')) return;
-    done.current = true;
-    clearTimeout(timer.current);
-    if (isNew) { await docsApi.deletePage(page.id); reloadTree(); nav(spacePath(space.key)); } else { await docsApi.discardDraft(page.id); nav(pagePath(space.key, page.id, page.title)); }
+    if (isNew) {
+      if (!window.confirm(others.length ? 'Delete this draft? The others editing it lose it too.' : 'Delete this draft?')) return;
+      await docsApi.deletePage(page.id); reloadTree(); nav(spacePath(space.key)); return;
+    }
+    if (!window.confirm(others.length ? 'Throw away the unpublished changes? Everyone editing this page loses them.' : 'Throw away the unpublished changes?')) return;
+    try {
+      const fresh = await docsApi.page(page.id, false);
+      editor.commands.setContent(fresh.body ?? '', { emitUpdate: true });
+      setTitle(fresh.title);
+      doc.transact(() => meta.set('version', fresh.version));
+      nav(pagePath(space.key, page.id, fresh.title));
+    } catch (e) { toast(e.message, 'error'); }
   };
 
-  const saveLabel = save.state === 'saving' ? 'Saving…' : save.state === 'unsaved' ? 'Unsaved changes' : save.state === 'error' ? `Not saved: ${save.error}` : save.at ? `Draft saved ${timeAgo(save.at)}` : isNew ? 'Draft' : 'No changes';
+  const offline = conn.status !== 'connected';
+  const saveState = denied ? 'error' : offline ? 'unsaved' : conn.unsynced > 0 ? 'saving' : 'saved';
+  const saveLabel = denied ? `Can't edit: ${denied}`
+    : conn.status === 'connecting' && !seeded ? 'Connecting…'
+    : offline ? 'Offline: your changes are kept here and sent when the connection is back'
+    : conn.unsynced > 0 ? 'Saving…' : isNew ? 'Draft saved' : 'Changes saved, not yet published';
   return (
     <div className="doc-editing">
       <div className="doc-edit-bar">
         <div className="doc-edit-row">
           <span className="muted small ellipsis grow">
             <Link to={spacePath(space.key)}>{space.name}</Link> · {isNew ? 'New page' : 'Editing'}
-            <span className={`save-state ${save.state}`} role="status"> · {save.state === 'saved' ? <Check size={12} /> : <Cloud size={12} />} {saveLabel}</span>
+            <span className={`save-state ${saveState}`} role="status"> · {saveState === 'saved' ? <Check size={12} /> : <Cloud size={12} />} {saveLabel}</span>
           </span>
-          {editors.length > 0 && (
-            <span className="editors" title={`${editors.map((u) => u.displayName).join(', ')} ${editors.length === 1 ? 'is' : 'are'} also editing`}>
-              {editors.map((u) => <Avatar key={u.accountId} user={u} size={24} />)} <span className="small muted">also editing</span>
+          {others.length > 0 && (
+            <span className="editors" title={`${others.map((u) => u.name).join(', ')} ${others.length === 1 ? 'is' : 'are'} editing with you`} aria-label="Editing with you">
+              {others.map((u) => <span key={u.id ?? u.name} className="avatar live-avatar" style={{ width: 24, height: 24, background: u.color }} title={u.name}>{initials(u.name)}</span>)}
+              <span className="small muted">editing with you</span>
             </span>
           )}
           <button type="button" className="btn btn-subtle" onClick={discard}>{isNew ? 'Delete draft' : 'Discard changes'}</button>
           <button type="button" className="btn btn-subtle" onClick={close}>Close</button>
-          <PublishButton isNew={isNew} busy={busy} onPublish={publish} />
+          <PublishButton isNew={isNew} busy={busy || !seeded} onPublish={publish} />
         </div>
         {editor && <Toolbar editor={editor} />}
       </div>
-      {restored && (
-        <div className="banner doc-banner">
-          You have unpublished changes from {timeAgo(draft.updated)}. They're in the editor.
-          <button type="button" className="link-btn" onClick={async () => { await docsApi.discardDraft(page.id); editor.commands.setContent(page.body); setTitle(page.title); setRestored(false); baseVersion.current = page.version; }}>Start over from the published page</button>
-        </div>
-      )}
       <article className={`doc-article editing${page.fullWidth ? ' full-width' : ''}`}>
         <EmojiButton value={emoji} onChange={(e) => { setEmoji(e); docsApi.updatePage(page.id, { emoji: e }).catch(() => {}); }} />
-        <textarea className="doc-title-input" rows={1} value={title} placeholder="Give this page a title" aria-label="Title" maxLength={255}
-          onChange={(e) => { setTitle(e.target.value.replace(/\n/g, '')); schedule(); }}
+        <textarea className="doc-title-input" rows={1} value={title} placeholder="Give this page a title" aria-label="Title" maxLength={255} disabled={!seeded || !!denied}
+          onChange={(e) => setTitle(e.target.value.replace(/\n/g, ''))}
           onKeyDown={(e) => { if (e.key === 'Enter' || (e.key === 'ArrowDown' && e.target.selectionStart === e.target.value.length)) { e.preventDefault(); editor?.commands.focus('start'); } }}
           ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }} />
+        {!seeded && !denied && <div className="muted small"><Spinner /> Opening the page…</div>}
         <DocContent editor={editor} className="editable" />
         {popups}
       </article>
       <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const f = [...e.target.files]; e.target.value = ''; uploadFiles(f); }} />
       {dialog === 'issue' && <IssuePickerDialog onClose={() => setDialog(null)} onPick={(key) => { setDialog(null); editor.chain().focus().insertIssue(key).run(); }} />}
       {conflict && (
-        <Modal title="Someone else published first" onClose={() => setConflict(null)} width={520}
+        <Modal title="The page changed while you were editing" onClose={() => setConflict(null)} width={520}
           footer={(
             <>
               <button className="btn btn-subtle" onClick={() => setConflict(null)}>Keep editing</button>
               <a className="btn btn-subtle" href={pagePath(space.key, page.id, page.title)} target="_blank" rel="noreferrer">See their version</a>
-              <button className="btn btn-danger" onClick={() => { const c = conflict; setConflict(null); publish({ message: c.message, minorEdit: c.minorEdit, force: true }); }}>Publish mine anyway</button>
+              <button className="btn btn-danger" onClick={() => { const c = conflict; setConflict(null); publish({ message: c.message, minorEdit: c.minorEdit, force: true }); }}>Publish this anyway</button>
             </>
           )}>
-          <p>{conflict.by || 'Someone'} published version {conflict.version} while you were editing. Publishing yours replaces it (theirs stays in the page history, where you can compare and restore it).</p>
+          <p>{conflict.by || 'Someone'} published version {conflict.version} outside this editing session. Publishing replaces it (theirs stays in the page history, where you can compare and restore it).</p>
         </Modal>
       )}
     </div>
   );
 }
+
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
 export default function PageEdit() {
   const { pageId } = useParams();

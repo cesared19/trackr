@@ -16,7 +16,7 @@ import { builtinCobord } from '../builtinCobord.js';
 
 export const setup = Router();
 
-const hasUsers = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0;
+const hasUsers = () => db.prepare("SELECT COUNT(*) AS n FROM users WHERE kind = 'person'").get().n > 0;
 let setupCode = null;
 /** The current setup code (made on first use), or null once the server is set up. */
 export function currentSetupCode() {

@@ -5,3 +5,8 @@ data
 apps
 cobord/documentation
 *.db
+sparkytc/documentation
+sparkytc/service/build
+sparkytc/service/.gradle
+sparkytc/client/build
+sparkytc/client/.react-router

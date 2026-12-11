@@ -13,6 +13,8 @@ import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { Mention } from '@tiptap/extension-mention';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { Placeholder } from '@tiptap/extensions';
+import { Collaboration } from '@tiptap/extension-collaboration';
+import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
 import Suggestion from '@tiptap/suggestion';
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, CalendarDays, ChevronRight, Code, Columns3, FileCode2, Heading1, Heading2, Heading3,
@@ -101,11 +103,24 @@ function SuggestionPopup({ store, renderItem, label }) {
   );
 }
 
+/** Another person's cursor. The name is drawn by CSS (::after), so your own cursor can't wander into it with the arrow keys. */
+function renderCaret(u) {
+  const caret = document.createElement('span');
+  caret.className = 'collaboration-carets__caret';
+  caret.setAttribute('contenteditable', 'false');
+  caret.setAttribute('data-name', u.name ?? '');
+  caret.style.setProperty('--caret', u.color ?? '#0052cc');
+  caret.append(document.createTextNode('\u2060'));
+  return caret;
+}
+
 /**
  * The editor. `content` is the page HTML (read once; later changes go through `editor.commands.setContent`).
  * `context` = { pageId, spaceKey, actions: { issue, jql, file } } for the blocks that need the page or a dialog.
+ * `collab` = { doc, provider, user: { name, color } } edits a shared Yjs document instead (live co-editing): the
+ * content then comes from it, undo only takes back your own changes, and the others' cursors show.
  */
-export function useDocEditor({ content, editable, onUpdate, onTaskToggle, context, placeholder = 'Type / to add tables, panels, issues and more, or @ to mention someone' }) {
+export function useDocEditor({ content, collab, editable, onUpdate, onTaskToggle, context, placeholder = 'Type / to add tables, panels, issues and more, or @ to mention someone' }) {
   const { users } = useApp();
   const usersRef = useRef(users);
   usersRef.current = users;
@@ -117,12 +132,13 @@ export function useDocEditor({ content, editable, onUpdate, onTaskToggle, contex
   onTaskRef.current = onTaskToggle;
   const editor = useEditor({
     editable,
-    content,
+    content: collab ? undefined : content,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
     extensions: [
       StarterKit.configure({
         codeBlock: false,
+        ...(collab ? { undoRedo: false } : {}),
         heading: { levels: [1, 2, 3, 4, 5, 6] },
         link: { openOnClick: !editable, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } },
       }),
@@ -149,6 +165,10 @@ export function useDocEditor({ content, editable, onUpdate, onTaskToggle, contex
       }),
       SlashCommands.configure({ store: slash }),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'paragraph' ? placeholder : node.type.name === 'heading' ? 'Heading' : '') }),
+      ...(collab ? [
+        Collaboration.configure({ document: collab.doc, field: 'default' }),
+        CollaborationCaret.configure({ provider: collab.provider, user: collab.user, render: renderCaret }),
+      ] : []),
     ],
     onUpdate: ({ editor: e }) => onUpdateRef.current?.(e),
   }, []);

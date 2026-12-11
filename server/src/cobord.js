@@ -78,7 +78,7 @@ cobordApi.post('/import', authenticate, requireAdmin, (req, res) => {
     if (Object.keys(errors).length) throw new HttpError(400, '', errors);
     source = { url: String(b.url).trim(), username: String(b.username), password: String(b.password) };
   }
-  const people = db.prepare('SELECT * FROM users').all().map(person);
+  const people = db.prepare("SELECT * FROM users WHERE kind = 'person'").all().map(person);
   job = { state: 'running', source: b.source === 'previous' ? 'previous' : source.url, progress: null, error: null, startedAt: new Date().toISOString() };
   const current = job;
   cobord.importBoards(source, { actor: person(req.user), people, onProgress: (p) => { current.progress = p; } })

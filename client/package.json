@@ -10,7 +10,10 @@
   },
   "dependencies": {
     "@fontsource-variable/google-sans-flex": "^5.3.5",
+    "@hocuspocus/provider": "^4.10.0",
     "@tiptap/extension-code-block-lowlight": "^3.35.2",
+    "@tiptap/extension-collaboration": "^3.35.2",
+    "@tiptap/extension-collaboration-caret": "^3.35.2",
     "@tiptap/extension-details": "^3.35.2",
     "@tiptap/extension-highlight": "^3.35.2",
     "@tiptap/extension-image": "^3.35.2",
@@ -24,12 +27,14 @@
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "@tiptap/suggestion": "^3.35.2",
+    "@tiptap/y-tiptap": "^3.3.2",
     "html-to-image": "^1.11.11",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.89.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0"
+    "react-router-dom": "^6.28.0",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

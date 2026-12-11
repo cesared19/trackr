@@ -191,6 +191,7 @@ function addColumn(table, column, ddl) {
 addColumn('changelog', 'from_id', 'TEXT');           // machine ids for sprint/status changes (reports)
 addColumn('changelog', 'to_id', 'TEXT');
 addColumn('users', 'email_notifications', 'INTEGER NOT NULL DEFAULT 1');
+addColumn('users', 'kind', "TEXT NOT NULL DEFAULT 'person'"); // 'app': the account a built-in app (SparkyTC) calls the API with
 addColumn('sprints', 'completion_snapshot', 'TEXT'); // JSON of the sprint's issues at close
 addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was clicked (scope baseline)
 
@@ -343,6 +344,13 @@ CREATE TABLE IF NOT EXISTS doc_drafts (
   base_version INTEGER NOT NULL,
   updated_at   TEXT NOT NULL,
   PRIMARY KEY (page_id, user_id)
+);
+-- the shared editing session of a page (a Yjs document): everyone editing the page types into it at once
+CREATE TABLE IF NOT EXISTS doc_collab (
+  page_id      INTEGER PRIMARY KEY REFERENCES doc_pages(id) ON DELETE CASCADE,
+  state        BLOB NOT NULL,
+  base_version INTEGER NOT NULL,
+  updated_at   TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS doc_comments (
   id           INTEGER PRIMARY KEY,

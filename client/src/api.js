@@ -49,6 +49,11 @@ export const api = {
   cobordImport: (b) => request('POST', '/rest/cobord/1.0/import', b),
   cobordConfig: () => request('GET', '/rest/cobord/1.0/config'),
   cobordSession: (next) => request('POST', '/rest/cobord/1.0/session', { next }),
+  sparkyConfig: () => request('GET', '/rest/sparkytc/1.0/config'),
+  sparkySession: (next) => request('POST', '/rest/sparkytc/1.0/session', { next }),
+  sparkyImportStatus: () => request('GET', '/rest/sparkytc/1.0/import'),
+  sparkyImport: (b) => request('POST', '/rest/sparkytc/1.0/import', b),
+  sparkyImportFile: (file) => { const fd = new FormData(); fd.append('backup', file); return request('POST', '/rest/sparkytc/1.0/import/file', fd); },
   // web links other tools add (Jira's remote links, v3 API)
   remoteLinks: (key) => request('GET', `/rest/api/3/issue/${enc(key)}/remotelink`),
   deleteRemoteLink: (key, id) => request('DELETE', `/rest/api/3/issue/${enc(key)}/remotelink/${id}`),
