@@ -176,7 +176,45 @@ docker compose logs trackr | grep "Setup code"
 
 A browser on the server itself doesn't need it. `TRACKR_SETUP_CODE` sets your own code instead.
 
-It's one container with one volume, `trackr-data` (`/data`): `trackr.db`, `attachments/`, Insights' `views.json`, `cobord/` for Whiteboards (its database and board files) and `sparkytc/` for Tests (its PostgreSQL database, images and videos included). Back up that volume, ideally with Trackr stopped for a moment (`mac/Back Up Trackr` does this).
+It's one container with one volume, `trackr-data` (`/data`): `trackr.db`, `attachments/`, Insights' `views.json`, `cobord/` for Whiteboards (its database and board files), `sparkytc/` for Tests (its PostgreSQL database, images and videos included) and `secret.key` (encrypts saved sign-in secrets). Back up that volume, ideally with Trackr stopped for a moment: `scripts/backup.sh` on a server, `mac/Back Up Trackr` on a Mac.
+
+### On a server with a domain (HTTPS)
+
+On any Linux server with Docker, with your domain's DNS pointing at it and ports 80 and 443 open:
+
+```bash
+git clone https://github.com/cesared19/trackr.git && cd trackr
+```
+
+```bash
+cp .env.example .env
+```
+
+In `.env`, set `DOMAIN=trackr.yourcompany.com` and `TRACKR_BIND=127.0.0.1`, then start it with the `https` profile:
+
+```bash
+docker compose --profile https up -d --build
+```
+
+Caddy gets and renews the HTTPS certificate on its own and passes requests to Trackr, whose public address becomes `https://<DOMAIN>`. Port 8080 then stays private to the server. Open `https://<DOMAIN>`, enter the setup code from `docker compose logs trackr | grep "Setup code"`, and continue in the setup screen; Google sign-in, Google groups and SCIM are then set up in ⚙ → **Sign-in**.
+
+Back up every night with cron (`crontab -e`), keeping the last 14:
+
+```
+15 3 * * * cd /path/to/trackr && scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+Update with `git pull && docker compose --profile https up -d --build`. Behind a reverse proxy of your own instead (nginx, Traefik…), leave out the `https` profile, set `APP_URL=https://…`, and have the proxy pass `X-Forwarded-For` and WebSocket upgrades to port 8080.
+
+### Security notes
+
+- **The container** runs Trackr as an unprivileged user, not root (data from earlier versions is handed over on the first start). Tests' PostgreSQL and Whiteboards' database listen only inside the container.
+- **A new server** can only be set up with the setup code, except from a browser on the server itself.
+- **Passwords** are stored with scrypt. **Sessions** and API tokens are stored only as SHA-256 hashes, so a copy of the database can't be used to sign in. Sign-ins can expire (⚙ → Sign-in), and repeated wrong passwords are slowed down.
+- **Saved secrets** (sign-in client secrets, Google's service account key) are encrypted with `secret.key` or `TRACKR_SECRET_KEY`. Keep backups somewhere safe: they contain that key.
+- **Every response** carries `X-Content-Type-Options`, `X-Frame-Options` and a `frame-ancestors` policy, so other sites can't frame Trackr; over HTTPS it also carries HSTS. Uploaded files are served sandboxed, and only images, PDFs and plain text open in the browser; everything else downloads. Docs pages are sanitized on the server.
+- **Permissions** are enforced by the server on every API (projects, issues, search, boards, Docs, Insights), not just hidden in the interface.
+- **Admins only:** webhooks, imports and the Google and SCIM connections can reach any address the server can. Only administrators can configure them.
 
 ## Moving boards from co-bord
 

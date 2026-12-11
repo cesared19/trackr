@@ -58,8 +58,10 @@ FROM postgres:16-alpine
 COPY --from=node:22-alpine /usr/local/bin/node /usr/local/bin/node
 COPY --from=eclipse-temurin:21-jre-alpine /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk PATH=/opt/java/openjdk/bin:$PATH SPARKYTC_PG_BIN=/usr/local/bin
-# Trackr is the process, not PostgreSQL's entrypoint; it stops on SIGTERM and stops PostgreSQL cleanly itself
-ENTRYPOINT []
+# Trackr is the process, not PostgreSQL's entrypoint; it stops on SIGTERM and stops PostgreSQL cleanly itself.
+# It runs as the unprivileged "postgres" user, not root (scripts/docker-entrypoint.sh hands /data over once).
+COPY scripts/docker-entrypoint.sh /usr/local/bin/trackr-entrypoint
+ENTRYPOINT ["trackr-entrypoint"]
 STOPSIGNAL SIGTERM
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080 TRACKR_DB=/data/trackr.db TRACKR_DATA_DIR=/data

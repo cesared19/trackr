@@ -8,12 +8,14 @@ import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import { db, now, bus } from './db.js';
 import { getPageRow, canEdit, setLiveEditors } from './docs.js';
+import { userForSession } from './auth.js';
 
 const NAME = /^page\.(\d+)$/;
 const pageIdOf = (name) => Number(NAME.exec(name)?.[1]);
-const userForToken = (token) => (token ? db.prepare(
-  'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.active = 1',
-).get(token) : null);
+const userForToken = (token) => {
+  const u = userForSession(token);
+  return u?.expired ? null : u;
+};
 
 /** Which connection fills an empty session with the published page (only one may, or the text would be doubled). */
 const seeders = new Map(); // documentName -> socketId

@@ -24,10 +24,29 @@ export function createApiToken(userId, label) {
   return { id: Number(info.lastInsertRowid), token };
 }
 
+// Sessions are kept as SHA-256 hashes of their tokens, so a copy of the database can't be used to sign in as anyone.
+export const sessionKey = (token) => hashToken(String(token));
 export function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, userId);
+  db.prepare('INSERT INTO sessions (token, user_id, hashed) VALUES (?, ?, 1)').run(sessionKey(token), userId);
   return token;
+}
+export const endSession = (token) => db.prepare('DELETE FROM sessions WHERE token = ?').run(sessionKey(token));
+/** The active person a session token belongs to, or null; a sign-in older than the allowed days is ended. */
+export function userForSession(token) {
+  if (!token) return null;
+  const row = db.prepare(
+    `SELECT u.*, s.created_at AS session_created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.active = 1`,
+  ).get(sessionKey(token));
+  if (!row) return null;
+  // sign-ins expire after System settings → Sign-in → "Sign people out"
+  const days = Number(getSetting('sessionMaxDays')) || 0;
+  if (days && Date.now() - Date.parse(row.session_created_at) > days * 86400_000) {
+    endSession(token);
+    return { expired: true };
+  }
+  delete row.session_created_at;
+  return row;
 }
 
 const COLORS = ['#0052cc', '#00875a', '#de350b', '#6554c0', '#ff8b00', '#00a3bf', '#5243aa', '#bf2600'];
@@ -42,16 +61,9 @@ export function authenticate(req, _res, next) {
   const header = req.get('authorization') || '';
   let user;
   if (header.startsWith('Bearer ')) {
-    const row = db.prepare(
-      `SELECT u.*, s.created_at AS session_created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.active = 1`
-    ).get(header.slice(7));
-    // sign-ins expire after System settings → Sign-in → "Sign people out after"
-    const days = Number(getSetting('sessionMaxDays')) || 0;
-    if (row && days && Date.now() - Date.parse(row.session_created_at) > days * 86400_000) {
-      db.prepare('DELETE FROM sessions WHERE token = ?').run(header.slice(7));
-      throw new HttpError(401, 'Your sign-in has expired. Sign in again.');
-    }
-    if (row) { delete row.session_created_at; user = row; }
+    const found = userForSession(header.slice(7));
+    if (found?.expired) throw new HttpError(401, 'Your sign-in has expired. Sign in again.');
+    if (found) user = found;
   } else if (header.startsWith('Basic ')) {
     // email:password, or email:api-token (preferred for integrations and scripts)
     const [email, ...rest] = Buffer.from(header.slice(6), 'base64').toString().split(':');

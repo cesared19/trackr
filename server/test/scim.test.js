@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 process.env.TRACKR_DB = ':memory:';
 const { createApp } = await import('../src/app.js');
 const { db } = await import('../src/db.js');
-const { hashPassword, createSession } = await import('../src/auth.js');
+const { hashPassword, createSession, sessionKey } = await import('../src/auth.js');
 const { resetLimits } = await import('../src/rateLimit.js');
 
 let server, base, scimToken;
@@ -136,14 +136,14 @@ test('groups: created, members added and removed both ways, renamed, deleted; re
 
 test('sign-ins expire after the chosen number of days', async () => {
   T.old = createSession(ID.bob);
-  db.prepare("UPDATE sessions SET created_at = '2020-01-01T00:00:00.000Z' WHERE token = ?").run(T.old);
+  db.prepare("UPDATE sessions SET created_at = '2020-01-01T00:00:00.000Z' WHERE token = ?").run(sessionKey(T.old));
   assert.equal((await call('GET', '/rest/api/2/myself', null, 'old')).status, 200, 'never, by default');
   assert.equal((await call('PUT', '/rest/trackr/1.0/sign-in/sessions', { sessionMaxDays: 400 })).status, 400);
   assert.equal((await call('PUT', '/rest/trackr/1.0/sign-in/sessions', { sessionMaxDays: 30 })).body.sessionMaxDays, 30);
   const r = await call('GET', '/rest/api/2/myself', null, 'old');
   assert.equal(r.status, 401);
   assert.match(r.body.errorMessages[0], /expired/);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE token = ?').get(T.old).n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE token = ?').get(sessionKey(T.old)).n, 0);
   assert.equal((await call('GET', '/rest/api/2/myself', null, 'bob')).status, 200, 'recent sign-ins carry on');
   await call('PUT', '/rest/trackr/1.0/sign-in/sessions', { sessionMaxDays: 0 });
 });

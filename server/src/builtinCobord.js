@@ -30,7 +30,8 @@ export async function startBuiltinCobord() {
     dataDir,
     trackrSsoSecret: secret,
     publicUrl: getSetting('appUrl') || undefined,
-    cookieSecure: process.env.COOKIE_SECURE === 'true',
+    // over HTTPS (APP_URL or System settings → Server), co-bord's sign-in cookie is only ever sent encrypted
+    cookieSecure: process.env.COOKIE_SECURE === 'true' || (process.env.COOKIE_SECURE !== 'false' && String(getSetting('appUrl') ?? '').startsWith('https://')),
     encryptionKey: process.env.ENCRYPTION_KEY || undefined,
     anthropicApiKey: process.env.ANTHROPIC_API_KEY || undefined,
     maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 500,

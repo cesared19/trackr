@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -300,6 +301,17 @@ db.exec(`CREATE TABLE IF NOT EXISTS scim_tokens (
   created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   last_used_at TEXT
 )`);
+// sessions keep only the SHA-256 of their token (auth.js); hash the ones made before, once, so nobody is signed out
+addColumn('sessions', 'hashed', 'INTEGER NOT NULL DEFAULT 0');
+{
+  const old = db.prepare('SELECT rowid AS rid, token FROM sessions WHERE hashed = 0').all();
+  if (old.length) {
+    const up = db.prepare('UPDATE sessions SET token = ?, hashed = 1 WHERE rowid = ?');
+    db.exec('BEGIN');
+    for (const r of old) up.run(crypto.createHash('sha256').update(r.token).digest('hex'), r.rid);
+    db.exec('COMMIT');
+  }
+}
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (

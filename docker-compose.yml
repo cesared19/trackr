@@ -1,22 +1,29 @@
 # Trackr, with Docs, Whiteboards (co-bord), Tests (SparkyTC) and Insights built in: one container, one volume.
-#   docker compose up -d --build
+#   docker compose up -d --build                      # on your own computer or a private network: http://<host>:8080
+#   docker compose --profile https up -d --build      # on a server with a domain: HTTPS with automatic certificates
+# Settings go in a .env file next to this one: copy .env.example and fill in what you need.
 # On a Mac, double-click mac/Start Trackr instead.
 services:
   trackr:
     build: .
-    ports: ['${TRACKR_PORT:-8080}:8080']
+    # TRACKR_BIND=127.0.0.1 keeps port 8080 to this machine (behind the https service below)
+    ports: ['${TRACKR_BIND:-0.0.0.0}:${TRACKR_PORT:-8080}:8080']
     volumes: ['trackr-data:/data']
     environment:
       # Site name, public address, sign-up, email and time zone are set in the setup screen the first time
       # you open Trackr (and later in System settings → Server). Setting them here locks them in the UI.
-      APP_URL: ${APP_URL:-}
+      APP_URL: ${APP_URL:-${DOMAIN:+https://${DOMAIN}}}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       TIMEZONE: ${TIMEZONE:-}
       # Optional: a fixed setup code instead of the one printed in the log
       TRACKR_SETUP_CODE: ${TRACKR_SETUP_CODE:-}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Whiteboards' cookie is sent over HTTPS only when APP_URL starts with https:// (COOKIE_SECURE=false turns that off)
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      # Single sign-on: TRACKR_PASSWORD_SIGNIN=admins, sign-ins lasting TRACKR_SESSION_DAYS (also set in Sign-in)
+      TRACKR_PASSWORD_SIGNIN: ${TRACKR_PASSWORD_SIGNIN:-}
+      TRACKR_SESSION_DAYS: ${TRACKR_SESSION_DAYS:-}
       # Whiteboards: encrypts the Jira/Confluence/SparkyTC tokens saved on boards (made in /data when empty)
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -31,6 +38,18 @@ services:
     # lets System settings → Import from SparkyTC reach a SparkyTC database on this same computer
     extra_hosts: ['host.docker.internal:host-gateway']
     stop_grace_period: 30s # boards and pages being edited are saved, and Tests' database stops cleanly
+    restart: unless-stopped
+
+  # ---- HTTPS for a server on the internet (profile "https") ----
+  # Caddy gets and renews a certificate for DOMAIN from Let's Encrypt and passes requests to Trackr. Point DOMAIN's DNS
+  # at this server and open ports 80 and 443 first.
+  https:
+    profiles: [https]
+    image: caddy:2-alpine
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to trackr:8080
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes: ['caddy-data:/data', 'caddy-config:/config']
+    depends_on: [trackr]
     restart: unless-stopped
 
   # ---- Only for servers set up before Whiteboards were built in ----
@@ -68,5 +87,7 @@ services:
 
 volumes:
   trackr-data:
+  caddy-data:
+  caddy-config:
   cobord-data:
   db-data:

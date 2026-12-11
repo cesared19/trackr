@@ -37,6 +37,11 @@
     <p id="auto-url"></p>
     <button class="subtle" id="change" type="button" style="width:100%;margin-top:12px">Use a different server</button>
   </section>
+  <section id="sso" hidden>
+    <h1 id="sso-title">Finish signing in in your browser…</h1>
+    <p id="sso-text">Trackr opened your browser to sign in. When you're done there, you'll come back here.</p>
+    <button class="subtle" id="sso-cancel" type="button" style="width:100%;margin-top:12px">Back to Trackr</button>
+  </section>
   <form id="form" hidden>
     <h1>Connect to your team's Trackr</h1>
     <p style="margin:6px 0 14px">Enter the address your team uses for Trackr in the browser.</p>
@@ -107,7 +112,57 @@
     open(url);
   };
 
+  // ---- single sign-on from the iOS and Android apps (Capacitor) ----
+  // Google doesn't allow signing in inside an app's web view, so Trackr's sign-in page sends the app here
+  // (?sso=google&server=…), and this page opens the system browser. The browser comes back to trackr://signed-in with a
+  // one-time code that only works with the secret verifier kept here. (The desktop app does the same in main.cjs.)
+  const plugins = window.Capacitor?.Plugins ?? {};
+  const SSO_KEY = 'trackr.sso';
+  const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function showSso(title, text) {
+    $('auto').hidden = true; $('form').hidden = true; $('sso').hidden = false;
+    if (title) $('sso-title').textContent = title;
+    if (text) $('sso-text').textContent = text;
+  }
+  async function startSso(provider, server, next) {
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    localStorage.setItem(SSO_KEY, JSON.stringify({ verifier, server, at: Date.now() }));
+    const url = `${server}/auth/sso/${encodeURIComponent(provider)}/app?challenge=${challenge}&returnTo=${encodeURIComponent(next || '/')}`;
+    showSso();
+    $('sso-cancel').onclick = () => location.replace(`${server}/login`);
+    if (plugins.Browser) await plugins.Browser.open({ url, presentationStyle: 'popover' });
+    else showSso('Update the Trackr app', 'This version of the app can\'t sign in with single sign-on. Update it from the store, or sign in with a password.');
+  }
+  function finishSso(link) {
+    let u;
+    try { u = new URL(link); } catch { return false; }
+    if (u.protocol !== 'trackr:' || (u.host || u.pathname.replace(/^\/+/, '')) !== 'signed-in') return false;
+    const pending = JSON.parse(localStorage.getItem(SSO_KEY) || 'null');
+    localStorage.removeItem(SSO_KEY);
+    plugins.Browser?.close?.().catch(() => {});
+    const code = u.searchParams.get('code');
+    const next = u.searchParams.get('next') || '/';
+    const server = pending?.server;
+    if (!server) return false;
+    if (code && pending && Date.now() - pending.at < 15 * 60 * 1000) {
+      // the verifier goes after # so it never reaches a server log; Trackr's sign-in page swaps code + verifier
+      location.replace(`${server}/login?sso=${encodeURIComponent(code)}&next=${encodeURIComponent(next)}#verifier=${pending.verifier}`);
+    } else {
+      location.replace(`${server}/login?ssoError=${encodeURIComponent(u.searchParams.get('error') || 'Signing in took too long. Try again.')}`);
+    }
+    return true;
+  }
+  plugins.App?.addListener?.('appUrlOpen', (e) => finishSso(e.url));
+
   (async () => {
+    // opened by the deep link itself (the app had been closed), or asked to start a sign-in
+    const launch = await plugins.App?.getLaunchUrl?.().catch(() => null);
+    if (launch?.url && finishSso(launch.url)) return;
+    if (params.has('sso') && params.get('server')) {
+      const server = normalize(params.get('server'));
+      if (server && server === normalize(await getSaved() || '')) return startSso(params.get('sso'), server, params.get('next'));
+    }
     const saved = await getSaved();
     if (!saved || params.has('change')) return showForm(saved);
     $('auto').hidden = false;

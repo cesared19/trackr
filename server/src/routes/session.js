@@ -1,7 +1,7 @@
 // Authentication — same path family as Jira Server's /rest/auth/1/session
 import { Router } from 'express';
 import { db, HttpError } from '../db.js';
-import { hashPassword, verifyPassword, createSession, pickColor, authenticate } from '../auth.js';
+import { hashPassword, verifyPassword, createSession, endSession, pickColor, authenticate } from '../auth.js';
 import { serializeUser } from '../issues.js';
 import { serializeMe } from '../userTypes.js';
 import { getSetting } from '../settings.js';
@@ -55,6 +55,6 @@ session.post('/register', (req, res) => {
 
 session.get('/session', authenticate, (req, res) => res.json(serializeUser(req.user)));
 session.delete('/session', authenticate, (req, res) => {
-  if (req.token) db.prepare('DELETE FROM sessions WHERE token = ?').run(req.token);
+  if (req.token) endSession(req.token);
   res.status(204).end();
 });

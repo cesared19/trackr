@@ -26,8 +26,14 @@ export function currentSetupCode() {
 }
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
-/** A browser on the server itself, not through a reverse proxy, doesn't need the code. */
-const isLocal = (req) => LOOPBACK.has(req.socket.remoteAddress) && !req.get('x-forwarded-for') && !req.get('forwarded');
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const localPage = (v) => { try { return LOCAL_HOSTS.has(new URL(v).hostname); } catch { return false; } };
+/**
+ * A browser on the server itself, not through a reverse proxy, doesn't need the code. A proxy that adds no
+ * X-Forwarded-For (nginx's default) still shows: the browser names the public address it's on in Origin/Referer.
+ */
+const isLocal = (req) => LOOPBACK.has(req.socket.remoteAddress) && !req.get('x-forwarded-for') && !req.get('forwarded')
+  && [req.get('origin'), req.get('referer')].filter(Boolean).every(localPage);
 /** Whether creating the first account from this request must go through the setup screen (with the code). */
 export const setupRequiredFor = (req) => !hasUsers() && !isLocal(req);
 

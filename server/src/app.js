@@ -29,11 +29,31 @@ import { directoryApi } from './directory.js';
 import { scimApi, scimTokensApi } from './scim.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
+import { publicUrl } from './issues.js';
+
+/** Headers every answer carries. Routes that serve files set a stricter Content-Security-Policy of their own. */
+function securityHeaders(_req, res, next) {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    // nobody else may put Trackr in a frame (clickjacking); its own pages may (Whiteboards, Tests)
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Content-Security-Policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  });
+  // once Trackr is reached over HTTPS, browsers keep using HTTPS for it
+  if (publicUrl().startsWith('https://')) res.set('Strict-Transport-Security', 'max-age=15552000');
+  next();
+}
 
 export function createApp() {
   wireNotifications();
   const app = express();
   app.disable('x-powered-by');
+  // Behind a reverse proxy on the same machine or network (Caddy in docker-compose, nginx…), the client's address
+  // comes from X-Forwarded-For; a proxy anywhere else isn't believed.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+  app.use(securityHeaders);
   // co-bord's API and real-time socket go straight through (before the body is parsed)
   app.cobordProxy = mountCobord(app);
   mountSparky(app); // SparkyTC's web client at /sparkytc, likewise
