@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { getSetting } from '../settings.js';
 import { authenticate } from '../auth.js';
+import { requireFeature } from '../userTypes.js';
 import { DATA_DIR } from '../db.js';
 import { createTrackrJiraClient, JiraError } from './jira.js';
 import { buildBugReport } from './bugreport.js';
@@ -12,7 +13,7 @@ import { messages } from './messages.js';
 import { createViewStore, selectionMatcher, ViewError, viewJql } from './views.js';
 
 export const insights = Router();
-insights.use(authenticate);
+insights.use(authenticate, requireFeature('insights'));
 insights.use((req, _res, next) => { req.jira = createTrackrJiraClient(req.user.id); next(); });
 
 const views = createViewStore(DATA_DIR);

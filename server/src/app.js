@@ -18,6 +18,7 @@ import { wikiV1, wikiV2, wikiDownloads, wikiErrors } from './routes/wiki.js';
 import { cobordApi, mountCobord } from './cobord.js';
 import { sparkyApi, mountSparky } from './sparky.js';
 import { sparkyImportApi } from './sparkyImport.js';
+import { userTypesApi } from './userTypes.js';
 import { authenticate } from './auth.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
@@ -54,6 +55,7 @@ export function createApp() {
   app.use('/rest/cobord/1.0', cobordApi);   // co-bord sign-in
   app.use('/rest/sparkytc/1.0/import', sparkyImportApi);
   app.use('/rest/sparkytc/1.0', sparkyApi); // SparkyTC (test management) sign-in and import
+  app.use('/rest/trackr/1.0/user-types', userTypesApi); // which parts of Trackr each kind of person sees
   app.use('/rest/docs/1.0', docsApi);      // Docs (Trackr's Confluence)
   // Confluence's own REST API on the same data, at Confluence Cloud's paths, with Confluence's error shapes
   app.use('/wiki/rest/api', wikiV1, (_req, res) => res.status(404).json({ statusCode: 404, message: 'Not found' }), wikiErrors(1));

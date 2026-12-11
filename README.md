@@ -33,6 +33,7 @@ A self-hosted issue and project tracker for software teams. It works the way Jir
 | Confluence REST API | `/wiki/rest/api` (v1: `content`, `content/{id}/child/attachment`, `label`, `space`, `search?cql=` with `type`, `space`, `title ~`, `text ~`, `label`, `ancestor`, `parent`, `creator`, `lastmodified`, `AND/OR/NOT`, `ORDER BY`) and `/wiki/api/v2` (`pages`, `spaces`, `children`, `attachments`, `labels`, `versions`, comments). Bodies in Confluence storage format, converted both ways (panels, status, Jira issue and JQL macros, code, expand, task lists, images, page links). Sign in with the email and a Trackr API token, as for Jira, so co-bord's Confluence export and other Confluence tools work with Trackr's address |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
+| User types | ⚙ → **System settings → User types**: choose which parts of Trackr each kind of person sees (Your work, Projects and issues, Create issues, Boards and backlog, Filters, Reports, Insights, Dashboards, Docs, Whiteboards, Tests, People), then give people a type in **People**. Trackr on the web and in the apps only loads those parts for them, so their menus and downloads stay small. Starts with Full access (the default), Stakeholder and Tester as examples. Admins always see everything |
 | Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates, and components, versions, severity, environment, flag, estimates, work log and issue links. Re-import with **Fill in fields on issues already in Trackr** to add these to issues imported earlier |
 | REST API | `/rest/api/2/...` and `/rest/agile/1.0/...` with Jira-shaped JSON (`{ key, fields: {...} }`) and `{ errorMessages: [] }` errors |
 
@@ -73,6 +74,14 @@ The repository is private, so the first update asks for GitHub sign-in in Termin
 - **Password**: a token, not your GitHub password. Make one at github.com → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token: under Repository access choose **Only select repositories** → `trackr`, under Permissions → Repository permissions set **Contents** to **Read-only**, and copy the token. Nothing shows while you paste it; press Return.
 
 The Mac's Keychain remembers it, so later updates don't ask again.
+
+## User types
+
+Admins decide what each kind of person sees in ⚙ → **System settings → User types**. A type is a list of Trackr's parts; **Everything** also includes parts added in later versions. Everyone without a type gets the default one (Full access at first), and **People** has a User type column to change it, also when adding someone. Admins always see everything, whatever their type.
+
+Only what someone's type includes is loaded: the menus, the start page (the first of Your work, Projects, Docs, Whiteboards, Tests, Dashboards and People they have), and the code itself, since each part of the web app is downloaded the first time it's opened. A link to a part someone doesn't have says so instead of opening it. Changes apply when they next come back to Trackr's tab, without signing out. The iOS, Android, macOS and Windows apps show the same web app, so they follow the same types.
+
+Docs, Whiteboards, Tests, Insights and Dashboards are also refused by the server for people whose type leaves them out, including through the Confluence API. The issue-tracking parts (boards, filters, reports, Create) are taken out of the interface; issues themselves stay readable through the API for anyone signed in.
 
 ## Moving from Jira
 
@@ -239,6 +248,7 @@ trackr/
 │   ├── src/cobord.js       Whiteboards: sign-in tickets, /cobord client, proxy for /api and /collab, board import
 │   ├── src/docsCollab.js   Docs live co-editing: Yjs documents over WebSocket (Hocuspocus), saved per page
 │   ├── src/builtinSparky.js Tests: runs SparkyTC's PostgreSQL, backend and web client as child processes
+│   ├── src/userTypes.js    User types: the parts of Trackr each kind of person has, and the server's checks
 │   ├── src/sparky.js, sparkyImport.js  Tests: sign-in tickets, /sparkytc proxy, copying a SparkyTC server's data
 │   └── test/               node:test suite (Trackr, Jira v3 clients, ProDash)
 ├── client/                 React 18 + React Router + Vite, co-bord look (Google Sans Flex, lucide icons)

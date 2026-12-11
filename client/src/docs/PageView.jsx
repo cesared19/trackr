@@ -198,7 +198,7 @@ function SelectionMenu({ sel, onComment, onIssue }) {
   return (
     <div className="selection-menu" style={{ top: sel.top, left: sel.left }} role="toolbar" aria-label="Selected text">
       <button type="button" className="btn btn-subtle" onMouseDown={(e) => e.preventDefault()} onClick={onComment}><MessageSquare size={15} /> Comment</button>
-      <button type="button" className="btn btn-subtle" onMouseDown={(e) => e.preventDefault()} onClick={onIssue}><Ticket size={15} /> Create issue</button>
+      {onIssue && <button type="button" className="btn btn-subtle" onMouseDown={(e) => e.preventDefault()} onClick={onIssue}><Ticket size={15} /> Create issue</button>}
     </div>
   );
 }
@@ -383,7 +383,7 @@ export default function PageView({ home }) {
             onSelection={(s) => { setSel(s); if (s) setActive(null); }} />
           <SelectionMenu sel={sel && !composer ? sel : null}
             onComment={() => { setComposer(sel); setSel(null); window.getSelection()?.removeAllRanges(); }}
-            onIssue={() => {
+            onIssue={openCreate && (() => {
               const s = sel;
               setSel(null);
               openCreate({
@@ -391,7 +391,7 @@ export default function PageView({ home }) {
                 description: `From the Docs page "${page.title}": ${link}`,
                 onCreated: (key) => docsApi.linkIssue(page.id, key, 'created').then(loadIssues).catch(() => {}),
               });
-            }} />
+            })} />
           {composer && (
             <div className="inline-thread" style={{ top: composer.bottom + 8 }} role="dialog" aria-label="Comment on the selected text">
               <div className="inline-thread-head"><span className="muted small ellipsis">“{composer.quote}”</span></div>

@@ -13,7 +13,10 @@ export default function People() {
   const [editing, setEditing] = useState(null);
   const isAdmin = user.role === 'admin';
   const load = () => api.allUsers().then(setPeople);
-  useEffect(() => { load(); }, []);
+  // admins give each person a user type (which parts of Trackr they see)
+  const [types, setTypes] = useState(null);
+  useEffect(() => { load(); if (isAdmin) api.userTypes().then((d) => setTypes(d.types)).catch(() => setTypes([])); }, []);
+  const defaultType = types?.find((t) => t.isDefault);
 
   const update = async (u, body) => {
     try { await api.updateUser(u.accountId, body); load(); loadMeta(); } catch (e) { toast(e.message, 'error'); }
@@ -32,7 +35,7 @@ export default function People() {
       </div>
       <p className="muted">{active} active user{active === 1 ? '' : 's'} · no seat limit</p>
       <table className="table">
-        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th>{isAdmin && <th />}</tr></thead>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th>{isAdmin && types && <th>User type</th>}<th>Status</th>{isAdmin && <th />}</tr></thead>
         <tbody>
           {people.map((p) => (
             <tr key={p.accountId} className={p.active ? '' : 'inactive'}>
@@ -41,6 +44,12 @@ export default function People() {
               <td>{isAdmin && p.accountId !== user.accountId ? (
                 <Select value={p.role} onChange={(e) => update(p, { role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></Select>
               ) : (p.role === 'admin' ? 'Admin' : 'Member')}</td>
+              {isAdmin && types && <td>{p.role === 'admin'
+                ? <span className="muted small" title="Admins always see everything">Everything (admin)</span>
+                : <Select value={p.userTypeId ?? ''} aria-label={`User type of ${p.displayName}`} onChange={(e) => update(p, { userTypeId: e.target.value || null })}>
+                  <option value="">{defaultType ? `${defaultType.name} (default)` : 'Default'}</option>
+                  {types.filter((t) => !t.isDefault).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </Select>}</td>}
               <td>{p.active ? <span className="lozenge lozenge-done">Active</span> : <span className="lozenge lozenge-todo">Deactivated</span>}</td>
               {isAdmin && <td className="nowrap">{p.accountId !== user.accountId && (<>
                 <button className="link-btn" onClick={() => setEditing(p)}>Edit</button>{' · '}
@@ -52,15 +61,15 @@ export default function People() {
           ))}
         </tbody>
       </table>
-      {adding && <AddUser onClose={() => setAdding(false)} onDone={(u) => { setAdding(false); toast(`${u.displayName} added.`, 'success'); load(); loadMeta(); }} />}
+      {adding && <AddUser types={types} onClose={() => setAdding(false)} onDone={(u) => { setAdding(false); toast(`${u.displayName} added.`, 'success'); load(); loadMeta(); }} />}
       {editing && <EditPerson person={editing} onClose={() => setEditing(null)} onDone={(u) => { setEditing(null); toast(`${u.displayName} updated.`, 'success'); load(); loadMeta(); }} />}
       {profile && <Profile user={user} onClose={() => setProfile(false)} onDone={(u) => { setUser({ ...user, ...u }); setProfile(false); toast('Profile updated', 'success'); load(); loadMeta(); }} />}
     </div>
   );
 }
 
-function AddUser({ onClose, onDone }) {
-  const [f, setF] = useState({ displayName: '', emailAddress: '', password: '', role: 'member' });
+function AddUser({ types, onClose, onDone }) {
+  const [f, setF] = useState({ displayName: '', emailAddress: '', password: '', role: 'member', userTypeId: '' });
   const [error, setError] = useState(null);
   const submit = async (e) => { e.preventDefault(); try { onDone(await api.createUser(f)); } catch (err) { setError(err); } };
   return (
@@ -71,6 +80,12 @@ function AddUser({ onClose, onDone }) {
         <label>Email <input type="email" value={f.emailAddress} onChange={(e) => setF({ ...f, emailAddress: e.target.value })} required /></label>
         <label>Temporary password <input type="text" minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></label>
         <label>Role <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></Select></label>
+        {types?.length > 0 && f.role !== 'admin' && (
+          <label>User type <Select value={f.userTypeId} onChange={(e) => setF({ ...f, userTypeId: e.target.value })}>
+            <option value="">{`${types.find((t) => t.isDefault)?.name ?? 'Default'} (default)`}</option>
+            {types.filter((t) => !t.isDefault).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select><span className="muted small">What they see in Trackr. <Link to="/admin/user-types">Manage user types</Link></span></label>
+        )}
       </form>
     </Modal>
   );

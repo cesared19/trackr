@@ -19,7 +19,7 @@ import DatePicker from './DatePicker.jsx';
 
 /** Full issue view; used both on /browse/KEY and inside the board/backlog modal. */
 export default function IssueDetail({ issueKey, onClose, onChanged }) {
-  const { user, statuses, toast, openCreate, version } = useApp();
+  const { user, statuses, toast, openCreate, version, can } = useApp();
   const nav = useNavigate();
   const [issue, setIssue] = useState(null);
   const [error, setError] = useState(null);
@@ -94,7 +94,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             title={watching ? 'Stop watching' : 'Start watching'}>👁 {f.watchers.length}</button>
           <button className="btn btn-subtle" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/browse/${issue.key}`); toast('Link copied'); }}>🔗</button>
           <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="More actions">•••</button>}>
-            {f.issuetype.name !== 'Subtask' && f.issuetype.name !== 'Epic' && (
+            {openCreate && f.issuetype.name !== 'Subtask' && f.issuetype.name !== 'Epic' && (
               <button data-close className="menu-item" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}>Create sub-task</button>
             )}
             {on('flagged') && (
@@ -111,8 +111,8 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           <InlineText className="issue-summary" value={f.summary} onSave={(v) => save({ summary: v })} />
           <div className="quick-actions">
             <button className="btn btn-subtle" onClick={() => attachRef.current?.()}><Paperclip size={16} /> Attach</button>
-            {type === 'Epic' && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key })}><Plus size={16} /> Add child issue</button>}
-            {!['Epic', 'Subtask'].includes(type) && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}><Plus size={16} /> Add sub-task</button>}
+            {openCreate && type === 'Epic' && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key })}><Plus size={16} /> Add child issue</button>}
+            {openCreate && !['Epic', 'Subtask'].includes(type) && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}><Plus size={16} /> Add sub-task</button>}
             {on('issuelinks') && <button className="btn btn-subtle" onClick={() => setLinking(true)}><Link2 size={16} /> Link issue</button>}
           </div>
           <section>
@@ -135,15 +135,15 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           <Attachments issueKey={issue.key} openRef={attachRef} updated={f.updated} onChange={() => { load(); onChanged?.(); }} />
           {on('issuelinks') && <LinkedIssues issue={issue} adding={linking} setAdding={setLinking} onChanged={() => { load(); onChanged?.(); }} />}
           <WebLinks issueKey={issue.key} />
-          <DocPages issueKey={issue.key} />
+          {can('docs') && <DocPages issueKey={issue.key} />}
 
           {f.issuetype.name === 'Epic' && (
             <ChildList title="Child issues" items={f.children ?? []}
-              onAdd={() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key })} />
+              onAdd={openCreate && (() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key }))} />
           )}
           {!['Epic', 'Subtask'].includes(f.issuetype.name) && (
             <ChildList title="Sub-tasks" items={f.subtasks}
-              onAdd={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })} />
+              onAdd={openCreate && (() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key }))} />
           )}
 
           <section className="activity">
@@ -298,7 +298,7 @@ function ChildList({ title, items, onAdd }) {
     <section>
       <div className="section-head">
         <h3>{title}</h3>
-        <button className="btn btn-subtle" onClick={onAdd} title="Add">＋</button>
+        {onAdd && <button className="btn btn-subtle" onClick={onAdd} title="Add">＋</button>}
       </div>
       {items.length > 0 && (
         <>

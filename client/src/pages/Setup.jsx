@@ -118,7 +118,7 @@ export default function Setup() {
       });
       setToken(r.session.value);
       setUser(r.user);
-      nav(r.project ? `/projects/${r.project}` : '/your-work', { replace: true });
+      nav(r.project ? `/projects/${r.project}` : '/', { replace: true });
     } catch (err) {
       setBusy(false);
       const fields = err.fields ?? {};

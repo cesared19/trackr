@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
@@ -58,7 +58,7 @@ function nativeChangeServer() {
 }
 
 export default function Layout() {
-  const { user, projects, openCreate, logout } = useApp();
+  const { user, projects, openCreate, logout, can, home } = useApp();
   const nav = useNavigate();
   const location = useLocation();
   const projectMatch = useMatch('/projects/:projectKey/*');
@@ -68,14 +68,14 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   // Tests (SparkyTC) shows when this server runs it (or is starting it)
   const [hasTests, setHasTests] = useState(false);
-  useEffect(() => { api.sparkyConfig().then((c) => setHasTests(c.status !== 'off'), () => {}); }, []);
+  useEffect(() => { if (can('tests')) api.sparkyConfig().then((c) => setHasTests(c.status !== 'off'), () => {}); }, [can]);
   const isAdmin = user.role === 'admin';
   const changeServer = nativeChangeServer();
 
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
   // the Docs space linked to the open project, for its sidebar
   const [docSpaces, setDocSpaces] = useState(null);
-  useEffect(() => { if (projectKey && !docSpaces) docsApi.spaces().then(setDocSpaces).catch(() => setDocSpaces([])); }, [projectKey, docSpaces]);
+  useEffect(() => { if (projectKey && !docSpaces && can('docs')) docsApi.spaces().then(setDocSpaces).catch(() => setDocSpaces([])); }, [projectKey, docSpaces]);
   const projectSpace = docSpaces?.find((s) => s.project?.key === projectKey);
 
   const onSearch = (e) => {
@@ -86,7 +86,7 @@ export default function Layout() {
     else nav(jqlLink(`text ~ "${term.replace(/"/g, '\\"')}" ORDER BY updated DESC`));
     setQ('');
   };
-  const create = () => openCreate(project ? { project: project.key } : {});
+  const create = openCreate && (() => openCreate(project ? { project: project.key } : {}));
   const searchForm = (
     <form className="topnav-search" onSubmit={onSearch} role="search">
       <Search size={15} />
@@ -97,13 +97,13 @@ export default function Layout() {
   return (
     <div className="app">
       <header className="topnav">
-        <Link to="/your-work" className="logo" aria-label="Trackr home">
+        <Link to={home} className="logo" aria-label="Trackr home">
           <Logo />
           <span>Trackr</span>
         </Link>
         <nav className="topnav-links" aria-label="Main">
-          <NavLink to="/your-work">Your work</NavLink>
-          <Dropdown trigger={({ toggle, open }) => (
+          {can('yourWork') && <NavLink to="/your-work">Your work</NavLink>}
+          {can('projects') && <Dropdown trigger={({ toggle, open }) => (
             <button className={`navbtn ${open || projectKey ? 'active' : ''}`} onClick={toggle} aria-haspopup="menu">
               Projects <ChevronDown size={14} />
             </button>
@@ -116,8 +116,8 @@ export default function Layout() {
             ))}
             <div className="menu-sep" />
             <Link data-close to="/projects" className="menu-item">View all projects</Link>
-          </Dropdown>
-          <Dropdown trigger={({ toggle, open }) => (
+          </Dropdown>}
+          {can('filters') && <Dropdown trigger={({ toggle, open }) => (
             <button className={`navbtn ${open ? 'active' : ''}`} onClick={toggle} aria-haspopup="menu">
               Filters <ChevronDown size={14} />
             </button>
@@ -126,16 +126,16 @@ export default function Layout() {
             <div className="menu-sep" />
             <Link data-close to="/issues" className="menu-item">Advanced issue search</Link>
             <Link data-close to="/filters" className="menu-item">View all filters</Link>
-          </Dropdown>
-          <NavLink to="/dashboards">Dashboards</NavLink>
-          <NavLink to="/wiki">Docs</NavLink>
-          <NavLink to="/whiteboards">Whiteboards</NavLink>
+          </Dropdown>}
+          {can('dashboards') && <NavLink to="/dashboards">Dashboards</NavLink>}
+          {can('docs') && <NavLink to="/wiki">Docs</NavLink>}
+          {can('whiteboards') && <NavLink to="/whiteboards">Whiteboards</NavLink>}
           {hasTests && <NavLink to="/tests">Tests</NavLink>}
-          <NavLink to="/people">People</NavLink>
-          <button className="btn btn-primary" onClick={create}>Create</button>
+          {can('people') && <NavLink to="/people">People</NavLink>}
+          {create && <button className="btn btn-primary" onClick={create}>Create</button>}
         </nav>
         <div className="topnav-right">
-          {searchForm}
+          {can('projects') && searchForm}
           <ThemeSwitch />
           {isAdmin && (
             <Dropdown className="gear-menu" align="right" trigger={({ toggle }) => (
@@ -146,6 +146,7 @@ export default function Layout() {
               <Link data-close to="/admin/webhooks" className="menu-item">Webhooks & integrations</Link>
               <Link data-close to="/admin/email" className="menu-item">Email notifications</Link>
               <Link data-close to="/admin/delivery" className="menu-item">Delivery log</Link>
+              <Link data-close to="/admin/user-types" className="menu-item">User types</Link>
               <Link data-close to="/people" className="menu-item">User management</Link>
             </Dropdown>
           )}
@@ -163,17 +164,17 @@ export default function Layout() {
         </div>
         {menuOpen && (
           <div className="mobile-menu">
-            {searchForm}
-            <NavLink to="/your-work"><Briefcase size={17} /> Your work</NavLink>
-            <NavLink to="/projects" end><Columns3 size={17} /> Projects</NavLink>
-            <NavLink to="/issues"><Search size={17} /> Issues & filters</NavLink>
-            <NavLink to="/dashboards"><LayoutDashboard size={17} /> Dashboards</NavLink>
-            <NavLink to="/wiki"><BookOpen size={17} /> Docs</NavLink>
-            <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>
+            {can('projects') && searchForm}
+            {can('yourWork') && <NavLink to="/your-work"><Briefcase size={17} /> Your work</NavLink>}
+            {can('projects') && <NavLink to="/projects" end><Columns3 size={17} /> Projects</NavLink>}
+            {can('filters') && <NavLink to="/issues"><Search size={17} /> Issues & filters</NavLink>}
+            {can('dashboards') && <NavLink to="/dashboards"><LayoutDashboard size={17} /> Dashboards</NavLink>}
+            {can('docs') && <NavLink to="/wiki"><BookOpen size={17} /> Docs</NavLink>}
+            {can('whiteboards') && <NavLink to="/whiteboards"><PenTool size={17} /> Whiteboards</NavLink>}
             {hasTests && <NavLink to="/tests"><FlaskConical size={17} /> Tests</NavLink>}
-            <NavLink to="/people"><Users size={17} /> People</NavLink>
+            {can('people') && <NavLink to="/people"><Users size={17} /> People</NavLink>}
             {isAdmin && <NavLink to="/admin/server"><Settings size={17} /> Settings</NavLink>}
-            <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>
+            {create && <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => { setMenuOpen(false); create(); }}>Create issue</button>}
             <div className="mobile-foot">
               <ThemeSwitch />
               {changeServer && <button className="btn btn-subtle" onClick={changeServer}><Server size={16} /> Server</button>}
@@ -193,17 +194,17 @@ export default function Layout() {
               </div>
             </div>
             <div className="sidebar-heading">Planning</div>
-            {project.projectTypeKey === 'scrum' && <SideLink to={`/projects/${project.key}/backlog`} Icon={ListTodo}>Backlog</SideLink>}
-            <SideLink to={`/projects/${project.key}/board`} Icon={Kanban}>{project.projectTypeKey === 'scrum' ? 'Active sprint' : 'Kanban board'}</SideLink>
-            <SideLink to={`/projects/${project.key}/reports`} Icon={BarChart3}>Reports</SideLink>
-            <SideLink to={`/projects/${project.key}/insights`} Icon={Gauge}>Insights</SideLink>
+            {can('boards') && project.projectTypeKey === 'scrum' && <SideLink to={`/projects/${project.key}/backlog`} Icon={ListTodo}>Backlog</SideLink>}
+            {can('boards') && <SideLink to={`/projects/${project.key}/board`} Icon={Kanban}>{project.projectTypeKey === 'scrum' ? 'Active sprint' : 'Kanban board'}</SideLink>}
+            {can('reports') && <SideLink to={`/projects/${project.key}/reports`} Icon={BarChart3}>Reports</SideLink>}
+            {can('insights') && <SideLink to={`/projects/${project.key}/insights`} Icon={Gauge}>Insights</SideLink>}
             <SideLink to={`/projects/${project.key}/issues`} Icon={Rows3}>Issues</SideLink>
             {projectSpace && <SideLink to={`/wiki/spaces/${projectSpace.key}/overview`} Icon={BookOpen}>Docs</SideLink>}
             <div className="sidebar-heading">Settings</div>
             <SideLink to={`/projects/${project.key}/settings`} Icon={Settings}>Project settings</SideLink>
           </aside>
         )}
-        <main className="main"><Outlet /></main>
+        <main className="main"><Suspense fallback={<div className="page"><div className="spinner" aria-label="Loading" /></div>}><Outlet /></Suspense></main>
       </div>
     </div>
   );

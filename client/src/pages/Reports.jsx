@@ -6,7 +6,7 @@ import { Avatar, Spinner, catKey } from '../components/ui.jsx';
 
 export default function Reports() {
   const { projectKey } = useParams();
-  const { projects, version } = useApp();
+  const { projects, version, can } = useApp();
   const project = projects.find((p) => p.key === projectKey);
   const [velocity, setVelocity] = useState(null);
   const [board, setBoard] = useState(null);
@@ -43,10 +43,10 @@ export default function Reports() {
             <strong>Sprint report &amp; burndown</strong>
             <span className="muted small">Burndown, completed and incomplete work, scope added or removed mid-sprint, and the full event log.</span>
           </Link>
-          <Link to="/dashboards" className="report-link">
+          {can('dashboards') && <Link to="/dashboards" className="report-link">
             <strong>Dashboards</strong>
             <span className="muted small">Pie charts, created vs resolved, two-dimensional statistics, sprint health and more.</span>
-          </Link>
+          </Link>}
         </div>
       )}
 

@@ -6,6 +6,7 @@ import { ErrorBanner, Modal, Spinner, timeAgo } from '../components/ui.jsx';
 import JiraImport from './JiraImport.jsx';
 import CobordImport from './CobordImport.jsx';
 import SparkyImport from './SparkyImport.jsx';
+import UserTypes from './UserTypes.jsx';
 import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
 import Select from '../components/Select.jsx';
 
@@ -18,6 +19,7 @@ export default function Admin() {
       <h1>System settings</h1>
       <div className="tabs">
         <NavLink to="/admin/server" className={({ isActive }) => (isActive ? 'active' : '')}>Server</NavLink>
+        <NavLink to="/admin/user-types" className={({ isActive }) => (isActive ? 'active' : '')}>User types</NavLink>
         <NavLink to="/admin/import" className={({ isActive }) => (isActive ? 'active' : '')}>Import from Jira</NavLink>
         <NavLink to="/admin/import-boards" className={({ isActive }) => (isActive ? 'active' : '')}>Import from co-bord</NavLink>
         <NavLink to="/admin/import-tests" className={({ isActive }) => (isActive ? 'active' : '')}>Import from SparkyTC</NavLink>
@@ -26,6 +28,7 @@ export default function Admin() {
         <NavLink to="/admin/delivery" className={({ isActive }) => (isActive ? 'active' : '')}>Delivery log</NavLink>
       </div>
       {section === 'server' && <ServerSettings />}
+      {section === 'user-types' && <UserTypes />}
       {section === 'import' && <JiraImport />}
       {section === 'import-boards' && <CobordImport />}
       {section === 'import-tests' && <SparkyImport />}

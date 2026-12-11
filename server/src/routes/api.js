@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus } from '../db.js';
 import { authenticate, requireAdmin, hashPassword, pickColor } from '../auth.js';
+import { serializeMe, parseUserTypeId } from '../userTypes.js';
 import {
   ISSUE_TYPES, PRIORITIES, serializeUser, serializeStatus, serializeIssue, serializeIssues,
   getIssueRow, createIssue, updateIssue, serializeComment, addComment,
@@ -13,7 +14,8 @@ export const api = Router();
 api.use(authenticate);
 
 // ---------------- Myself & users ----------------
-api.get('/myself', (req, res) => res.json({ ...serializeUser(req.user), emailNotifications: !!req.user.email_notifications }));
+// with the parts of Trackr this person has (their user type): the web app only loads those
+api.get('/myself', (req, res) => res.json(serializeMe(req.user)));
 
 api.get('/user/search', (req, res) => {
   const q = `%${req.query.query ?? ''}%`;
@@ -21,15 +23,17 @@ api.get('/user/search', (req, res) => {
     `SELECT * FROM users WHERE kind = 'person' AND (display_name LIKE ? OR email LIKE ?) ${req.query.includeInactive ? '' : 'AND active = 1'}
      ORDER BY display_name LIMIT ?`
   ).all(q, q, Math.min(Number(req.query.maxResults) || 50, 1000));
-  res.json(rows.map(serializeUser));
+  // admins also see each person's user type (null: the default)
+  res.json(rows.map((u) => (req.user.role === 'admin' ? { ...serializeUser(u), userTypeId: u.user_type_id == null ? null : String(u.user_type_id) } : serializeUser(u))));
 });
 
 api.post('/user', requireAdmin, (req, res) => {
   const { emailAddress, displayName, password, role = 'member' } = req.body ?? {};
+  const userTypeId = parseUserTypeId(req.body?.userTypeId) ?? null;
   if (!emailAddress || !displayName || !password) throw new HttpError(400, 'emailAddress, displayName and password are required.');
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(emailAddress)) throw new HttpError(400, 'A user with that email already exists.');
-  const info = db.prepare('INSERT INTO users (email, display_name, password_hash, role, avatar_color) VALUES (?,?,?,?,?)')
-    .run(emailAddress, displayName, hashPassword(password), role === 'admin' ? 'admin' : 'member', pickColor(emailAddress));
+  const info = db.prepare('INSERT INTO users (email, display_name, password_hash, role, avatar_color, user_type_id) VALUES (?,?,?,?,?,?)')
+    .run(emailAddress, displayName, hashPassword(password), role === 'admin' ? 'admin' : 'member', pickColor(emailAddress), userTypeId);
   res.status(201).json(serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)));
 });
 
@@ -50,6 +54,8 @@ api.put('/user/:id', (req, res) => {
       db.prepare('UPDATE users SET email = ? WHERE id = ?').run(b.emailAddress, id);
     }
     if (b.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role === 'admin' ? 'admin' : 'member', id);
+    const userTypeId = parseUserTypeId(b.userTypeId);
+    if (userTypeId !== undefined) db.prepare('UPDATE users SET user_type_id = ? WHERE id = ?').run(userTypeId, id);
     if (b.active !== undefined) {
       db.prepare('UPDATE users SET active = ? WHERE id = ?').run(b.active ? 1 : 0, id);
       if (!b.active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);

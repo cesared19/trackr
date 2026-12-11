@@ -1,28 +1,57 @@
-import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom';
 import { api, getToken, setToken } from './api.js';
 import Layout from './components/Layout.jsx';
-import CreateIssueModal from './components/CreateIssueModal.jsx';
 import Login from './pages/Login.jsx';
-import Setup from './pages/Setup.jsx';
-import YourWork from './pages/YourWork.jsx';
-import Projects from './pages/Projects.jsx';
-import Board from './pages/Board.jsx';
-import Backlog from './pages/Backlog.jsx';
-import IssueNavigator from './pages/IssueNavigator.jsx';
-import IssuePage from './pages/IssuePage.jsx';
-import People from './pages/People.jsx';
-import ProjectSettings from './pages/ProjectSettings.jsx';
-import Reports from './pages/Reports.jsx';
-import Filters from './pages/Filters.jsx';
-import SprintReport from './pages/SprintReport.jsx';
-import Dashboards from './pages/Dashboards.jsx';
-import Admin from './pages/Admin.jsx';
-import Profile from './pages/Profile.jsx';
-import Insights from './pages/Insights.jsx';
-import Whiteboards from './pages/Whiteboards.jsx';
-import Tests from './pages/Tests.jsx';
-const Docs = lazy(() => import('./pages/Docs.jsx')); // the editor is big: loaded when Docs opens
+
+// Every page is its own download, fetched the first time someone opens it; the routes of parts a person's user type
+// doesn't include aren't even registered, so their code is never loaded.
+const Setup = lazy(() => import('./pages/Setup.jsx')); // first run only
+const CreateIssueModal = lazy(() => import('./components/CreateIssueModal.jsx'));
+const YourWork = lazy(() => import('./pages/YourWork.jsx'));
+const Projects = lazy(() => import('./pages/Projects.jsx'));
+const Board = lazy(() => import('./pages/Board.jsx'));
+const Backlog = lazy(() => import('./pages/Backlog.jsx'));
+const IssueNavigator = lazy(() => import('./pages/IssueNavigator.jsx'));
+const IssuePage = lazy(() => import('./pages/IssuePage.jsx'));
+const People = lazy(() => import('./pages/People.jsx'));
+const ProjectSettings = lazy(() => import('./pages/ProjectSettings.jsx'));
+const Reports = lazy(() => import('./pages/Reports.jsx'));
+const Filters = lazy(() => import('./pages/Filters.jsx'));
+const SprintReport = lazy(() => import('./pages/SprintReport.jsx'));
+const Dashboards = lazy(() => import('./pages/Dashboards.jsx'));
+const Admin = lazy(() => import('./pages/Admin.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const Insights = lazy(() => import('./pages/Insights.jsx'));
+const Whiteboards = lazy(() => import('./pages/Whiteboards.jsx'));
+const Tests = lazy(() => import('./pages/Tests.jsx'));
+const Docs = lazy(() => import('./pages/Docs.jsx'));
+
+/** Each route and the part of Trackr (user type feature) it belongs to; null: everyone. */
+const ROUTES = [
+  ['/your-work', 'yourWork', <YourWork />],
+  ['/projects', 'projects', <Projects />],
+  ['/projects/:projectKey', 'projects', <ProjectHome />],
+  ['/projects/:projectKey/board', 'boards', <Board />],
+  ['/projects/:projectKey/backlog', 'boards', <Backlog />],
+  ['/projects/:projectKey/issues', 'projects', <IssueNavigator scoped />],
+  ['/projects/:projectKey/reports', 'reports', <Reports />],
+  ['/projects/:projectKey/reports/sprint', 'reports', <SprintReport />],
+  ['/projects/:projectKey/insights', 'insights', <Insights />],
+  ['/projects/:projectKey/settings', 'projects', <ProjectSettings />],
+  ['/browse/:issueKey', 'projects', <IssuePage />],
+  ['/issues', 'filters', <IssueNavigator />],
+  ['/filters', 'filters', <Filters />],
+  ['/whiteboards/*', 'whiteboards', <Whiteboards />],
+  ['/tests/*', 'tests', <Tests />],
+  ['/wiki/*', 'docs', <Docs />],
+  ['/dashboards', 'dashboards', <Dashboards />],
+  ['/dashboards/:dashboardId', 'dashboards', <Dashboards />],
+  ['/people', 'people', <People />],
+  ['/profile', null, <Profile />],
+];
+/** Where someone lands: the first of these they have. */
+const HOMES = [['yourWork', '/your-work'], ['projects', '/projects'], ['docs', '/wiki'], ['whiteboards', '/whiteboards'], ['tests', '/tests'], ['dashboards', '/dashboards'], ['people', '/people']];
 
 const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -57,10 +86,26 @@ export default function App() {
     return () => window.removeEventListener('trackr:logout', onLogout);
   }, []);
 
+  // the parts of Trackr this person has (their user type); a server without user types gives everything
+  const features = useMemo(() => (user?.features ? new Set(user.features) : null), [user]);
+  const can = useCallback((key) => !key || !features || features.has(key), [features]);
+  const home = HOMES.find(([k]) => can(k))?.[1] ?? '/profile';
+  // an admin may change someone's user type while they work: pick it up when they come back to the tab
+  useEffect(() => {
+    if (!user) return undefined;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      api.myself().then((me) => { if (JSON.stringify(me.features) !== JSON.stringify(user.features)) setUser(me); }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [user]);
+
   const ctx = {
-    user, setUser, ...meta, loadMeta, toast, version,
+    user, setUser, ...meta, loadMeta, toast, version, can, home,
     refresh: () => setVersion((v) => v + 1),
-    openCreate: (defaults = {}) => setCreateDefaults(defaults),
+    // null when this person may not create issues: callers hide their Create buttons
+    openCreate: can('createIssues') ? (defaults = {}) => setCreateDefaults(defaults) : null,
     logout: async () => {
       try { await api.logout(); } catch { /* ignore */ }
       // also end the co-bord session (whiteboards share this origin)
@@ -78,45 +123,26 @@ export default function App() {
       {!user ? (
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/setup" element={<Setup />} />
+          <Route path="/setup" element={<Suspense fallback={<div className="boot">Loading…</div>}><Setup /></Suspense>} />
           <Route path="*" element={<RedirectToLogin />} />
         </Routes>
       ) : (
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<Navigate to="/your-work" replace />} />
-            <Route path="/login" element={<Navigate to="/your-work" replace />} />
-            <Route path="/setup" element={<Navigate to="/your-work" replace />} />
-            <Route path="/your-work" element={<YourWork />} />
-            <Route path="/projects" element={<Projects />} />
-            <Route path="/projects/:projectKey" element={<ProjectHome />} />
-            <Route path="/projects/:projectKey/board" element={<Board />} />
-            <Route path="/projects/:projectKey/backlog" element={<Backlog />} />
-            <Route path="/projects/:projectKey/issues" element={<IssueNavigator scoped />} />
-            <Route path="/projects/:projectKey/reports" element={<Reports />} />
-            <Route path="/projects/:projectKey/reports/sprint" element={<SprintReport />} />
-            <Route path="/whiteboards/*" element={<Whiteboards />} />
-            <Route path="/tests/*" element={<Tests />} />
-            <Route path="/wiki/*" element={<Suspense fallback={<div className="page"><div className="spinner" aria-label="Loading" /></div>}><Docs /></Suspense>} />
+            <Route index element={<Navigate to={home} replace />} />
+            <Route path="/login" element={<Navigate to={home} replace />} />
+            <Route path="/setup" element={<Navigate to={home} replace />} />
             <Route path="/insights" element={<Navigate to="/projects" replace />} />
-            <Route path="/projects/:projectKey/insights" element={<Insights />} />
-            <Route path="/dashboards" element={<Dashboards />} />
-            <Route path="/dashboards/:dashboardId" element={<Dashboards />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="/admin/:section" element={<Admin />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/projects/:projectKey/settings" element={<ProjectSettings />} />
-            <Route path="/issues" element={<IssueNavigator />} />
-            <Route path="/filters" element={<Filters />} />
-            <Route path="/browse/:issueKey" element={<IssuePage />} />
-            <Route path="/people" element={<People />} />
-            <Route path="*" element={<div className="page"><h1>Page not found</h1></div>} />
+            {ROUTES.filter(([, feature]) => can(feature)).map(([path, , element]) => <Route key={path} path={path} element={element} />)}
+            {user.role === 'admin' && <Route path="/admin" element={<Admin />} />}
+            {user.role === 'admin' && <Route path="/admin/:section" element={<Admin />} />}
+            <Route path="*" element={<NotHere />} />
           </Route>
         </Routes>
       )}
-      {createDefaults && (
-        <CreateIssueModal defaults={createDefaults} onClose={() => setCreateDefaults(null)}
-          onCreated={(key) => { setCreateDefaults(null); toast(`Issue ${key} has been created.`, 'success'); ctx.refresh(); loadMeta(); }} />
+      {createDefaults && ctx.openCreate && (
+        <Suspense fallback={null}><CreateIssueModal defaults={createDefaults} onClose={() => setCreateDefaults(null)}
+          onCreated={(key) => { setCreateDefaults(null); toast(`Issue ${key} has been created.`, 'success'); ctx.refresh(); loadMeta(); }} /></Suspense>
       )}
       <div className="toasts">
         {toasts.map((t) => <div key={t.id} className={`toast toast-${t.kind}`}>{t.msg}</div>)}
@@ -134,6 +160,22 @@ function ProjectHome() {
   const { projects } = useApp();
   const key = useLocation().pathname.split('/')[2];
   const p = projects.find((x) => x.key === key);
+  const { can } = useApp();
   if (!p) return null;
+  if (!can('boards')) return <Navigate to={`/projects/${key}/issues`} replace />;
   return <Navigate to={`/projects/${key}/${p.projectTypeKey === 'kanban' ? 'board' : 'backlog'}`} replace />;
+}
+
+/** An address that isn't here: either no such page, or a part of Trackr this person's user type leaves out. */
+function NotHere() {
+  const { home } = useApp();
+  const { pathname } = useLocation();
+  const elsewhere = ROUTES.some(([path]) => matchPath(path, pathname)) || pathname.startsWith('/admin');
+  return (
+    <div className="page">
+      <h1>{elsewhere ? "This isn't part of your Trackr" : 'Page not found'}</h1>
+      {elsewhere && <p className="muted">Your user type doesn't include it. An administrator can change that in People.</p>}
+      <p><Link to={home}>Go to your start page</Link></p>
+    </div>
+  );
 }

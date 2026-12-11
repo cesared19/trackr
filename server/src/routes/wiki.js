@@ -7,6 +7,7 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import { db, HttpError } from '../db.js';
 import { authenticate } from '../auth.js';
+import { requireFeature } from '../userTypes.js';
 import { serializeUser, publicUrl } from '../issues.js';
 import * as docs from '../docs.js';
 import { fromStorage, toStorage, excerpt, sanitizeBody } from '../docsHtml.js';
@@ -258,7 +259,7 @@ function cqlPages(cql, user) {
 
 // ---------- v1 ----------
 export const wikiV1 = Router();
-wikiV1.use(authenticate);
+wikiV1.use(authenticate, requireFeature('docs'));
 
 wikiV1.get('/user/current', (req, res) => res.json(knownUser(req.user.id)));
 wikiV1.get('/user', (req, res) => res.json(knownUser(Number(req.query.accountId))));
@@ -440,7 +441,7 @@ wikiV1.delete('/content/:id/label', removeLabel);
 
 // ---------- v2 ----------
 export const wikiV2 = Router();
-wikiV2.use(authenticate);
+wikiV2.use(authenticate, requireFeature('docs'));
 const cursorPage = (req, items, map) => {
   const limit = Math.min(num(req.query.limit, 25), 250);
   const start = req.query.cursor ? Number(Buffer.from(String(req.query.cursor), 'base64url').toString()) || 0 : 0;
@@ -552,7 +553,7 @@ wikiV2.get('/pages/:id/inline-comments', commentsV2(true));
 
 // ---------- downloads (/wiki/download/attachments/{pageId}/{filename}) ----------
 export const wikiDownloads = Router();
-wikiDownloads.get('/download/attachments/:pageId/:name', authenticate, (req, res) => sendDocFile(req, res, docs.attachmentByName(req.params.pageId, req.params.name, req.user)));
+wikiDownloads.get('/download/attachments/:pageId/:name', authenticate, requireFeature('docs'), (req, res) => sendDocFile(req, res, docs.attachmentByName(req.params.pageId, req.params.name, req.user)));
 
 /** Errors in Confluence's shapes: v1 `{ statusCode, message }`, v2 `{ errors: [{ status, code, title }] }`. */
 export const wikiErrors = (version) => (err, _req, res, _next) => {

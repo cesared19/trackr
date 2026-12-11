@@ -68,6 +68,10 @@ export const api = {
   allUsers: () => request('GET', `${A}/user/search?includeInactive=1&maxResults=1000`),
   createUser: (b) => request('POST', `${A}/user`, b),
   updateUser: (id, b) => request('PUT', `${A}/user/${id}`, b),
+  userTypes: () => request('GET', '/rest/trackr/1.0/user-types'),
+  createUserType: (b) => request('POST', '/rest/trackr/1.0/user-types', b),
+  saveUserType: (id, b) => request('PUT', `/rest/trackr/1.0/user-types/${id}`, b),
+  deleteUserType: (id) => request('DELETE', `/rest/trackr/1.0/user-types/${id}`),
   // meta
   statuses: () => request('GET', `${A}/status`),
   labels: (project) => request('GET', `${A}/label${project ? `?project=${enc(project)}` : ''}`),

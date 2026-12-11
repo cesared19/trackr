@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import express, { Router } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { authenticate, requireAdmin } from './auth.js';
+import { requireFeature } from './userTypes.js';
 import { db, DATA_DIR, HttpError } from './db.js';
 import { getSetting } from './settings.js';
 import { builtinCobord } from './builtinCobord.js';
@@ -33,7 +34,7 @@ const safeNext = (next) => (typeof next === 'string' && next.startsWith('/cobord
 export const cobordApi = Router();
 cobordApi.get('/config', authenticate, (_req, res) => res.json({ enabled: cobordEnabled() }));
 // The web app opens the returned address (in the Whiteboards frame) to sign in to co-bord
-cobordApi.post('/session', authenticate, (req, res) => {
+cobordApi.post('/session', authenticate, requireFeature('whiteboards'), (req, res) => {
   if (!cobordEnabled()) throw new HttpError(404, 'Whiteboards (co-bord) is not set up on this server: an admin can connect it in System settings → Server.');
   const ticket = makeTicket(ssoSecret(), req.user);
   res.json({ url: `/api/auth/trackr?ticket=${encodeURIComponent(ticket)}&next=${encodeURIComponent(safeNext(req.body?.next))}` });

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { db, HttpError } from '../db.js';
 import { hashPassword, verifyPassword, createSession, pickColor, authenticate } from '../auth.js';
 import { serializeUser } from '../issues.js';
+import { serializeMe } from '../userTypes.js';
 import { getSetting } from '../settings.js';
 import { setupRequiredFor } from './setup.js';
 
@@ -21,7 +22,7 @@ session.post('/session', (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email ?? username ?? ''));
   if (!u || !u.active || !verifyPassword(String(password ?? ''), u.password_hash))
     throw new HttpError(401, 'Sorry, your email or password is incorrect.');
-  res.json({ session: { name: 'token', value: createSession(u.id) }, user: serializeUser(u) });
+  res.json({ session: { name: 'token', value: createSession(u.id) }, user: serializeMe(u) });
 });
 
 session.post('/register', (req, res) => {
@@ -37,7 +38,7 @@ session.post('/register', (req, res) => {
   const info = db.prepare('INSERT INTO users (email, display_name, password_hash, role, avatar_color) VALUES (?,?,?,?,?)')
     .run(email, displayName.trim(), hashPassword(password), isFirst ? 'admin' : 'member', pickColor(email));
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-  res.status(201).json({ session: { name: 'token', value: createSession(u.id) }, user: serializeUser(u) });
+  res.status(201).json({ session: { name: 'token', value: createSession(u.id) }, user: serializeMe(u) });
 });
 
 session.get('/session', authenticate, (req, res) => res.json(serializeUser(req.user)));

@@ -31,7 +31,7 @@ export default function Login() {
       const r = mode === 'login' ? await api.login(f.email, f.password) : await api.register(f);
       setToken(r.session.value);
       setUser(r.user);
-      nav(params.get('next') || '/your-work', { replace: true });
+      nav(params.get('next') || '/', { replace: true }); // / goes to their start page
     } catch (err) { setError(err); } finally { setBusy(false); }
   };
 

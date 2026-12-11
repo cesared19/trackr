@@ -3,6 +3,7 @@
 // The session is kept in doc_collab, so unpublished changes survive restarts and are there for the next person.
 // Publishing still makes a version from the editor's HTML (routes/docs.js); the session then carries on from it.
 import { Hocuspocus } from '@hocuspocus/server';
+import { hasFeature } from './userTypes.js';
 import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import { db, now, bus } from './db.js';
@@ -44,7 +45,7 @@ export function createDocsCollab() {
       const id = pageIdOf(documentName);
       let page;
       try { page = getPageRow(id); } catch { throw new Error('Page not found'); }
-      if (page.status === 'trashed' || !canEdit(user, page)) throw new Error('You cannot edit this page');
+      if (page.status === 'trashed' || !canEdit(user, page) || !hasFeature(user, 'docs')) throw new Error('You cannot edit this page');
       return { user };
     },
 

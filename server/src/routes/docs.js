@@ -6,11 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError, ATTACHMENTS_DIR } from '../db.js';
 import { authenticate } from '../auth.js';
+import { requireFeature } from '../userTypes.js';
 import { MAX_ATTACHMENT_MB } from './attachments.js';
 import * as docs from '../docs.js';
 
 export const docsApi = Router();
-docsApi.use(authenticate);
+docsApi.use(authenticate, requireFeature('docs'));
 
 export const docUpload = multer({
   storage: multer.diskStorage({

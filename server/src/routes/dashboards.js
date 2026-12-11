@@ -3,6 +3,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { db, now, HttpError } from '../db.js';
 import { authenticate } from '../auth.js';
+import { requireFeature } from '../userTypes.js';
 import { serializeUser, serializeIssues } from '../issues.js';
 import { compileJql } from '../jql.js';
 
@@ -15,6 +16,8 @@ const LAYOUTS = ['A', 'AA', 'AB', 'BA', 'AAA'];
 
 export const dashboards = Router();
 dashboards.use(authenticate);
+// this router sits on /rest: only its own paths need the Dashboards part
+dashboards.use(['/api/2/dashboard', '/gadget/1.0'], requireFeature('dashboards'));
 
 // ---------------- Dashboards CRUD ----------------
 const serializeDashboard = (d, userId) => ({

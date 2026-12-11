@@ -191,7 +191,18 @@ function addColumn(table, column, ddl) {
 addColumn('changelog', 'from_id', 'TEXT');           // machine ids for sprint/status changes (reports)
 addColumn('changelog', 'to_id', 'TEXT');
 addColumn('users', 'email_notifications', 'INTEGER NOT NULL DEFAULT 1');
-addColumn('users', 'kind', "TEXT NOT NULL DEFAULT 'person'"); // 'app': the account a built-in app (SparkyTC) calls the API with
+addColumn('users', 'kind', "TEXT NOT NULL DEFAULT 'person'");
+// user types (admin-configured): which parts of Trackr each person sees; NULL means the default type
+db.exec(`CREATE TABLE IF NOT EXISTS user_types (
+  id           INTEGER PRIMARY KEY,
+  name         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  description  TEXT NOT NULL DEFAULT '',
+  all_features INTEGER NOT NULL DEFAULT 0,  -- everything, including parts added in later versions
+  features     TEXT NOT NULL DEFAULT '[]',  -- JSON array of feature keys (userTypes.js)
+  is_default   INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+)`);
+addColumn('users', 'user_type_id', 'INTEGER REFERENCES user_types(id) ON DELETE SET NULL'); // 'app': the account a built-in app (SparkyTC) calls the API with
 addColumn('sprints', 'completion_snapshot', 'TEXT'); // JSON of the sprint's issues at close
 addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was clicked (scope baseline)
 

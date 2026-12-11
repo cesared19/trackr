@@ -9,7 +9,7 @@ import { Router } from 'express';
 import nodemailer from 'nodemailer';
 import { db, tx, HttpError } from '../db.js';
 import { authenticate, requireAdmin, hashPassword, createSession, pickColor } from '../auth.js';
-import { serializeUser } from '../issues.js';
+import { serializeMe } from '../userTypes.js';
 import { describeSettings, getSetting, saveSettings, randomSecret, lockedByEnv } from '../settings.js';
 import { cobordUrl } from '../cobord.js';
 import { builtinCobord } from '../builtinCobord.js';
@@ -138,7 +138,7 @@ setup.post('/', (req, res) => {
     return db.prepare('SELECT * FROM users WHERE id = ?').get(uid);
   });
   setupCode = null;
-  res.status(201).json({ session: { name: 'token', value: createSession(user.id) }, user: serializeUser(user), project: projectKey });
+  res.status(201).json({ session: { name: 'token', value: createSession(user.id) }, user: serializeMe(user), project: projectKey });
 });
 
 // ---------------- System settings → Server (admins) ----------------

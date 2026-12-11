@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { authenticate } from './auth.js';
+import { requireFeature } from './userTypes.js';
 import { HttpError } from './db.js';
 import { makeTicket } from './cobord.js';
 import { builtinSparky, sparkyState } from './builtinSparky.js';
@@ -16,7 +17,7 @@ sparkyApi.get('/config', authenticate, (_req, res) => {
   res.json({ status: s.status, enabled: s.status === 'ready', reason: s.reason, error: s.error });
 });
 // The web app opens the returned address (in the Tests frame) to sign in to SparkyTC
-sparkyApi.post('/session', authenticate, (req, res) => {
+sparkyApi.post('/session', authenticate, requireFeature('tests'), (req, res) => {
   const r = builtinSparky();
   if (!r) throw new HttpError(503, sparkyState().status === 'starting' ? 'Test management is starting, try again in a moment.' : 'Test management (SparkyTC) is not running on this server.');
   if (req.user.kind === 'app') throw new HttpError(403, 'App accounts cannot sign in to SparkyTC.');
