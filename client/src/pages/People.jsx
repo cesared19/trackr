@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Modal, Spinner } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
+import { GoogleMark } from './Login.jsx';
 
 export default function People() {
   const { user, setUser, toast, loadMeta } = useApp();
@@ -35,7 +36,7 @@ export default function People() {
       </div>
       <p className="muted">{active} active user{active === 1 ? '' : 's'} · no seat limit</p>
       <table className="table">
-        <thead><tr><th>Name</th><th>Email</th><th>Role</th>{isAdmin && types && <th>User type</th>}<th>Status</th>{isAdmin && <th />}</tr></thead>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th>{isAdmin && types && <th>User type</th>}{isAdmin && <th>Signs in with</th>}<th>Status</th>{isAdmin && <th />}</tr></thead>
         <tbody>
           {people.map((p) => (
             <tr key={p.accountId} className={p.active ? '' : 'inactive'}>
@@ -50,6 +51,17 @@ export default function People() {
                   <option value="">{defaultType ? `${defaultType.name} (default)` : 'Default'}</option>
                   {types.filter((t) => !t.isDefault).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </Select>}</td>}
+              {isAdmin && <td className="small">
+                {(p.signIn ?? []).map((i) => (
+                  <span key={i.provider} className="signin-chip" title={`${i.email ?? ''}${i.lastLogin ? ` · last ${new Date(i.lastLogin).toLocaleDateString()}` : ''}`}>
+                    {i.provider === 'google' ? <GoogleMark size={12} /> : null}{i.provider === 'google' ? 'Google' : 'SSO'}
+                    <button className="icon-btn" aria-label={`Unlink ${i.provider} from ${p.displayName}`} title="Unlink: they'll be linked again by email next time, if allowed"
+                      onClick={async () => { if (confirm(`Unlink ${p.displayName}'s ${i.provider === 'google' ? 'Google' : 'single sign-on'} account?`)) { await api.unlinkIdentity(p.accountId, i.provider); load(); } }}>×</button>
+                  </span>
+                ))}
+                {p.hasPassword && <span className="signin-chip">Password</span>}
+                {!p.hasPassword && !(p.signIn ?? []).length && <span className="muted">—</span>}
+              </td>}
               <td>{p.active ? <span className="lozenge lozenge-done">Active</span> : <span className="lozenge lozenge-todo">Deactivated</span>}</td>
               {isAdmin && <td className="nowrap">{p.accountId !== user.accountId && (<>
                 <button className="link-btn" onClick={() => setEditing(p)}>Edit</button>{' · '}

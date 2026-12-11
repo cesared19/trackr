@@ -168,6 +168,7 @@ export default function Layout() {
               <Link data-close to="/admin/delivery" className="menu-item">Delivery log</Link>
               <Link data-close to="/admin/user-types" className="menu-item">User types</Link>
               <Link data-close to="/admin/groups" className="menu-item">Groups and teams</Link>
+              <Link data-close to="/admin/sign-in" className="menu-item">Sign-in and SSO</Link>
               <Link data-close to="/people" className="menu-item">User management</Link>
             </Dropdown>
           )}

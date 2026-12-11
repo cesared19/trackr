@@ -482,7 +482,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 
 /* Login (co-bord: centered tonal card) */
 .login-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--bg); padding: 16px; }
-.login-card { width: 380px; max-width: 100%; background: var(--bg-sunken); padding: 32px; border-radius: var(--radius-2xl); display: flex; flex-direction: column; gap: 14px; }
+.login-card { width: min(380px, calc(100vw - 32px)); background: var(--bg-sunken); padding: 32px; border-radius: var(--radius-2xl); display: flex; flex-direction: column; gap: 14px; }
 .login-card h1 { font-size: 18px; text-align: center; margin: 4px 0 8px; }
 .login-logo { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; font-weight: 600; letter-spacing: -.025em; color: var(--text-strong); }
 .login-card .link-btn { align-self: center; }
@@ -1320,3 +1320,30 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .btn.danger { color: var(--danger, #de350b); }
 .ut-intro-text { max-width: 760px; }
 @media (max-width: 760px) { .groups-layout { grid-template-columns: 1fr; } }
+
+/* ---------- single sign-on ---------- */
+.sso-btn { gap: 10px; background: var(--bg); border: 1px solid var(--border); font-weight: 500; }
+.sso-btn:hover:not(:disabled) { background: var(--bg-hover); }
+.login-or { display: flex; align-items: center; gap: 10px; color: var(--gray-500); font-size: 12px; }
+.login-or::before, .login-or::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.signin-settings { display: flex; flex-direction: column; gap: 16px; max-width: 860px; }
+.signin-settings h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 17px; }
+.signin-settings .settings-card > p:first-of-type { margin-top: 0; }
+.copy-field { display: flex; gap: 6px; }
+.copy-field input { flex: 1; font-family: var(--font-mono, monospace); font-size: 12.5px; }
+.steps { margin: 6px 0 0; padding-left: 20px; }
+.steps li { margin: 3px 0; }
+.test-result { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; font-size: 13px; }
+.test-result.ok { border-color: #36b37e; }
+.test-result.bad { border-color: var(--danger, #de350b); }
+.test-result dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0 0; }
+.test-result dt { color: var(--gray-600); }
+.signin-log { font-size: 12.5px; }
+.signin-log td { vertical-align: top; }
+.outcome { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11.5px; font-weight: 600; background: var(--bg-active); }
+.outcome-signed-in, .outcome-linked, .outcome-created { background: #e3fcef; color: #006644; }
+.outcome-refused, .outcome-failed { background: #ffebe6; color: #bf2600; }
+.dark .outcome-signed-in, .dark .outcome-linked, .dark .outcome-created { background: #1c3329; color: #7ee2b8; }
+.dark .outcome-refused, .dark .outcome-failed { background: #3b1f1a; color: #ff9c8a; }
+.signin-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; margin-right: 4px; }
+.form-actions { display: flex; gap: 8px; flex-wrap: wrap; }

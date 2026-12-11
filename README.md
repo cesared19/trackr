@@ -101,7 +101,17 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 In ⚙ → **System settings → Groups**, admins put people in **organizations**, the **teams** inside them, and **groups** (inside an organization or team, or on their own). Being in a team counts as being in its organization, so giving an organization a role in a project gives it to all its teams; giving one team a higher role gives just that team more. Groups are also offered when sharing a filter, and JQL has `membersOf("Platform")` (e.g. `assignee in membersOf("Acme")`). Jira's `/rest/api/3/groups/picker` and `/group/member` answer for tools that use them.
 
-Single sign-on with Google or Bitrix24 is planned: see [docs/SSO-PLAN.md](docs/SSO-PLAN.md).
+## Single sign-on (Google)
+
+In ⚙ → **System settings → Sign-in**, turn on **Continue with Google**:
+
+1. In Google Cloud Console, set up the OAuth consent screen (for one company: *Internal*), then create an **OAuth client ID** of type *Web application*, with the **redirect address** shown on Trackr's Sign-in page (`https://<your Trackr>/auth/callback/google`) as an authorized redirect URI.
+2. Paste the client ID and secret into Trackr, and name your **Google Workspace domain(s)**: only accounts of those domains may sign in (Trackr checks Google's `hd` claim, not just the email).
+3. Press **Test sign-in**: you sign in with Google and Trackr shows what came back and who it would be, without signing anyone in. Then tick **Show “Continue with Google”** and save.
+
+Trackr links people the first time they sign in, by their verified email address, so existing people keep their work; or, with **Create a Trackr account…** on, it makes an account (with the user type you choose) for anyone from an allowed domain. **Passwords** can stay on for everyone, or be kept for administrators only (sign-up is then off); Trackr won't let that setting, or turning Google off, lock everyone out, and API tokens keep working for scripts. **People** shows how each person signs in, and **Recent sign-ins** on the Sign-in page lists who signed in, was refused and why.
+
+The same page takes **any other OpenID Connect provider** (Microsoft Entra ID, Okta, Keycloak…) with its issuer address, client ID and secret. Trackr's address (System settings → Server, or `APP_URL`) must start with `https://`. The client secret is stored encrypted, with a key in `secret.key` next to the database (or from `TRACKR_SECRET_KEY`): back it up along with the database. Bitrix24 sign-in, directory sync and sign-in in the apps are the next phases of [docs/SSO-PLAN.md](docs/SSO-PLAN.md); the iOS, Android, macOS and Windows apps still sign in with a password for now.
 
 ## Moving from Jira
 
@@ -230,7 +240,9 @@ The site name, public address, sign-up, email and time zone are set in the web U
 | `APP_URL` | `http://localhost:PORT` | Public URL, used for links in emails |
 | `MAX_ATTACHMENT_MB` | `25` | Upload size limit per file |
 | `TRACKR_ATTACHMENTS_DIR` | `<db folder>/attachments` | Where uploaded files are stored. Back this up along with the database. |
-| `TRACKR_DATA_DIR` | the database's folder | Where Insights keeps its saved views (`views.json`) |
+| `TRACKR_DATA_DIR` | the database's folder | Where Insights keeps its saved views (`views.json`) and the key that encrypts saved secrets (`secret.key`) |
+| `TRACKR_SECRET_KEY` | the `secret.key` file | Key for encrypting saved secrets such as a sign-in provider's client secret |
+| `TRACKR_PASSWORD_SIGNIN` | `everyone` | `admins`: password sign-in for administrators only (everyone else uses single sign-on) |
 | `ENCRYPTION_KEY` | made in `/data/cobord` | Whiteboards: encrypts the Jira, Confluence and SparkyTC tokens saved on boards |
 | `ANTHROPIC_API_KEY` | none | Whiteboards: Claude-written retrospective summaries |
 | `MAX_UPLOAD_MB` | `500` | Whiteboards: upload size limit per file |
@@ -395,4 +407,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), permission schemes beyond the three access levels and roles (no issue-level security), single sign-on (planned, see docs/SSO-PLAN.md), field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), permission schemes beyond the three access levels and roles (no issue-level security), single sign-on with Bitrix24 and in the apps (planned, see docs/SSO-PLAN.md), field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

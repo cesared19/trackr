@@ -61,6 +61,14 @@ export const api = {
   config: () => request('GET', '/rest/auth/1/config'),
   login: (email, password) => request('POST', '/rest/auth/1/session', { email, password }),
   register: (b) => request('POST', '/rest/auth/1/register', b),
+  // single sign-on: start (returns the provider's address) and swap the one-time code for a session
+  ssoStart: (provider, body = {}) => request('POST', `/rest/auth/1/sso/${provider}/start`, body),
+  ssoExchange: (code) => request('POST', '/rest/auth/1/sso/exchange', { code }),
+  signInSettings: () => request('GET', '/rest/trackr/1.0/sign-in'),
+  saveSignInProvider: (id, b) => request('PUT', `/rest/trackr/1.0/sign-in/providers/${id}`, b),
+  savePasswordSignIn: (passwordSignIn) => request('PUT', '/rest/trackr/1.0/sign-in/password', { passwordSignIn }),
+  signInTestResult: (code) => request('GET', `/rest/trackr/1.0/sign-in/test/${encodeURIComponent(code)}`),
+  unlinkIdentity: (userId, provider) => request('DELETE', `/rest/trackr/1.0/sign-in/identities/${userId}/${provider}`),
   logout: () => request('DELETE', '/rest/auth/1/session'),
   myself: () => request('GET', `${A}/myself`),
   // users

@@ -144,6 +144,8 @@ setup.post('/', (req, res) => {
 // ---------------- System settings → Server (admins) ----------------
 setup.get('/settings', authenticate, requireAdmin, (_req, res) => res.json({ settings: describeSettings(), cobordBuiltin: !!builtinCobord(), timeZones: Intl.supportedValuesOf?.('timeZone') ?? [] }));
 setup.put('/settings', authenticate, requireAdmin, (req, res) => {
-  saveSettings(req.body ?? {});
+  // password sign-in is changed in System settings → Sign-in, which makes sure nobody gets locked out (sso.js)
+  const { passwordSignIn: _ignored, ...patch } = req.body ?? {};
+  saveSettings(patch);
   res.json({ settings: describeSettings(), cobordBuiltin: !!builtinCobord() });
 });

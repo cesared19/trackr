@@ -24,6 +24,7 @@ import { authenticate } from './auth.js';
 import { viewerScope } from './viewer.js';
 import { enforceProjectAccess, accessApi } from './permissions.js';
 import { groupsApi, jiraGroupsApi } from './groups.js';
+import { ssoAuth, ssoCallback, signInAdmin } from './sso.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 
@@ -42,6 +43,7 @@ export function createApp() {
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use(avatars);
+  app.use('/rest/auth/1', ssoAuth);  // single sign-on: start, and swap the one-time code for a session
   app.use('/rest/auth/1', session);
   app.use('/rest/setup/1.0', setup); // first-run setup and server settings
   app.use('/rest/api/2', attachments);
@@ -67,6 +69,7 @@ export function createApp() {
   app.use('/rest/cobord/1.0', cobordApi);   // co-bord sign-in
   app.use('/rest/sparkytc/1.0/import', sparkyImportApi);
   app.use('/rest/sparkytc/1.0', sparkyApi); // SparkyTC (test management) sign-in and import
+  app.use('/rest/trackr/1.0/sign-in', signInAdmin); // System settings → Sign-in
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
   app.use('/rest/trackr/1.0', accessApi); // project access level and members
   app.use('/rest/trackr/1.0/user-types', userTypesApi); // which parts of Trackr each kind of person sees
@@ -76,6 +79,8 @@ export function createApp() {
   app.use('/wiki/api/v2', wikiV2, (_req, res) => res.status(404).json({ errors: [{ status: 404, code: 'NOT_FOUND', title: 'Not found' }] }), wikiErrors(2));
   app.use('/wiki', wikiDownloads);
   app.use('/rest', (_req, res) => res.status(404).json({ errorMessages: ['Not found'] }));
+  // where Google (or another provider) sends people back after they sign in
+  app.get('/auth/callback/:provider', ssoCallback);
 
   // Serve the built web client in production
   const dist = path.resolve(import.meta.dirname, '../../client/dist');

@@ -133,7 +133,8 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Navigate to={home} replace />} />
-            <Route path="/login" element={<Navigate to={home} replace />} />
+            {/* back from single sign-on while already signed in (another tab): finish it, which may switch account */}
+            <Route path="/login" element={new URLSearchParams(window.location.search).has('sso') ? <Login /> : <Navigate to={home} replace />} />
             <Route path="/setup" element={<Navigate to={home} replace />} />
             <Route path="/insights" element={<Navigate to="/projects" replace />} />
             {ROUTES.filter(([, feature]) => can(feature)).map(([path, , element]) => <Route key={path} path={path} element={element} />)}

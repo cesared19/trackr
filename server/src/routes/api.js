@@ -9,6 +9,7 @@ import {
 } from '../issues.js';
 import { compileJql } from '../jql.js';
 import { currentViewer } from '../viewer.js';
+import { identitiesOf } from '../sso.js';
 import { can, permissionsIn, assertProject, assertIssue, browseSql, ACCESS_LEVELS } from '../permissions.js';
 import { removeStoredFiles } from './attachments.js';
 
@@ -26,7 +27,9 @@ api.get('/user/search', (req, res) => {
      ORDER BY display_name LIMIT ?`
   ).all(q, q, Math.min(Number(req.query.maxResults) || 50, 1000));
   // admins also see each person's user type (null: the default)
-  res.json(rows.map((u) => (req.user.role === 'admin' ? { ...serializeUser(u), userTypeId: u.user_type_id == null ? null : String(u.user_type_id) } : serializeUser(u))));
+  res.json(rows.map((u) => (req.user.role === 'admin'
+    ? { ...serializeUser(u), userTypeId: u.user_type_id == null ? null : String(u.user_type_id), signIn: identitiesOf(u.id), hasPassword: !!u.password_hash }
+    : serializeUser(u))));
 });
 
 api.post('/user', requireAdmin, (req, res) => {

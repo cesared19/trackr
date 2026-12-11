@@ -14,6 +14,8 @@ export const SETTINGS = {
   mailFrom: { env: 'MAIL_FROM', check: (v) => /@/.test(v) || 'Use an address like Trackr <trackr@example.com>.' },
   timezone: { env: 'TIMEZONE', default: 'America/Mexico_City', check: (v) => !TIMEZONES || TIMEZONES.has(v) || 'Unknown time zone.' },
   cobordUrl: { env: 'COBORD_URL', check: (v) => httpUrl(v) || 'Use the address of co-bord’s server, e.g. http://cobord:8080.', clean: (v) => v.replace(/\/+$/, '') },
+  // who may still sign in with a password once single sign-on is on: everyone, or admins only (sso.js keeps it safe)
+  passwordSignIn: { env: 'TRACKR_PASSWORD_SIGNIN', default: 'everyone', check: (v) => ['everyone', 'admins'].includes(v) || 'Use everyone or admins.' },
   cobordSsoSecret: { env: 'COBORD_SSO_SECRET', secret: true, check: (v) => v.length >= 16 || 'Use at least 16 characters.' },
 };
 

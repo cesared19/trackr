@@ -6,6 +6,7 @@ import { serializeUser } from '../issues.js';
 import { serializeMe } from '../userTypes.js';
 import { getSetting } from '../settings.js';
 import { setupRequiredFor } from './setup.js';
+import { enabledProviders, passwordAllowedFor } from '../sso.js';
 
 export const session = Router();
 
@@ -14,7 +15,9 @@ const signupAllowed = () =>
 
 session.get('/config', (_req, res) => {
   const hasUsers = db.prepare("SELECT COUNT(*) AS n FROM users WHERE kind = 'person'").get().n > 0;
-  res.json({ signupAllowed: signupAllowed(), hasUsers, needsSetup: !hasUsers, siteName: getSetting('siteName') });
+  const sso = enabledProviders();
+  const passwordSignIn = sso.length ? getSetting('passwordSignIn') : 'everyone';
+  res.json({ signupAllowed: signupAllowed() && passwordSignIn === 'everyone', hasUsers, needsSetup: !hasUsers, siteName: getSetting('siteName'), sso, passwordSignIn });
 });
 
 session.post('/session', (req, res) => {
@@ -22,13 +25,14 @@ session.post('/session', (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email ?? username ?? ''));
   if (!u || !u.active || !verifyPassword(String(password ?? ''), u.password_hash))
     throw new HttpError(401, 'Sorry, your email or password is incorrect.');
+  if (!passwordAllowedFor(u)) throw new HttpError(403, 'Sign in with your organization\'s account instead: passwords are for administrators only here.');
   res.json({ session: { name: 'token', value: createSession(u.id) }, user: serializeMe(u) });
 });
 
 session.post('/register', (req, res) => {
   // The first account (the admin) is made in the setup screen, unless the request comes from this machine
   if (setupRequiredFor(req)) throw new HttpError(403, 'Finish setting up this server first: open /setup.');
-  if (!signupAllowed()) throw new HttpError(403, 'Sign-up is disabled. Ask an administrator to create your account.');
+  if (!signupAllowed() || getSetting('passwordSignIn') === 'admins') throw new HttpError(403, 'Sign-up is disabled. Ask an administrator to create your account.');
   const { email, displayName, password } = req.body ?? {};
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'A valid email is required.');
   if (!displayName?.trim()) throw new HttpError(400, 'Full name is required.');

@@ -1,6 +1,6 @@
 # Single sign-on for Trackr: plan
 
-Status: proposal, nothing built yet. Goal: people sign in to Trackr (web, iOS, Android, macOS, Windows) with the account they already use, Google or our Bitrix24, instead of a Trackr password. Optionally their Bitrix24 departments or Google groups become Trackr teams, so project access follows the org chart.
+Status: **phase 1 (Google, and any other OpenID Connect provider) is built**: see the README's Single sign-on section and `server/src/sso.js`. Phases 2–5 are still to do. Goal: people sign in to Trackr (web, iOS, Android, macOS, Windows) with the account they already use, Google or our Bitrix24, instead of a Trackr password. Optionally their Bitrix24 departments or Google groups become Trackr teams, so project access follows the org chart.
 
 ## Recommendation
 
@@ -85,7 +85,7 @@ Google refuses sign-in inside embedded web views, so the apps must open the prov
 
 | Phase | What | Effort |
 |---|---|---|
-| 1 | Sign-in layer (OIDC client, identities table, account linking, login buttons, Sign-in settings, break-glass), Google provider, tests | 4–5 days |
+| 1 ✓ | Sign-in layer (OIDC client, identities table, account linking, login buttons, Sign-in settings, break-glass), Google provider, tests | done |
 | 2 | Bitrix24 adapter (OAuth + `user.current`), cloud and self-hosted portals | 2–3 days |
 | 3 | Directory sync: Bitrix24 departments → org/teams; optional Google groups | 3–4 days |
 | 4 | Apps: system-browser sign-in with deep link back (iOS, Android, macOS, Windows) | 3–4 days |

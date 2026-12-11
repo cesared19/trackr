@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { db, HttpError } from './db.js';
 import { setViewer } from './viewer.js';
+import { getSetting } from './settings.js';
 
 export function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -53,7 +54,11 @@ export function authenticate(req, _res, next) {
       if (tok) {
         user = u;
         db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?').run(new Date().toISOString(), tok.id);
-      } else if (verifyPassword(secret, u.password_hash)) user = u;
+      } else if (verifyPassword(secret, u.password_hash)) {
+        // with single sign-on for everyone but admins, scripts use API tokens (passwords stay admins-only)
+        if (u.role !== 'admin' && getSetting('passwordSignIn') === 'admins') throw new HttpError(401, 'Use an API token: password sign-in is for administrators only here.');
+        user = u;
+      }
     }
   }
   if (!user) throw new HttpError(401, 'You are not authenticated.');

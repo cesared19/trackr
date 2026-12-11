@@ -234,6 +234,50 @@ CREATE TABLE IF NOT EXISTS group_members (
   PRIMARY KEY (group_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_group_members_user ON group_members(user_id);`);
+// single sign-on (sso.js): providers' settings, who signs in with which account, and short-lived flow state
+db.exec(`CREATE TABLE IF NOT EXISTS sso_providers (
+  id                TEXT PRIMARY KEY,           -- google, oidc
+  config            TEXT NOT NULL DEFAULT '{}', -- JSON: enabled, clientId, allowedDomains, autoCreate, userTypeId, label, issuer
+  client_secret_enc TEXT,                       -- secretBox.seal()
+  updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS identities (
+  id            INTEGER PRIMARY KEY,
+  provider      TEXT NOT NULL,
+  subject       TEXT NOT NULL,                  -- the provider's stable id for the account (OIDC "sub")
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email         TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  last_login_at TEXT,
+  UNIQUE (provider, subject)
+);
+CREATE INDEX IF NOT EXISTS idx_identities_user ON identities(user_id);
+CREATE TABLE IF NOT EXISTS sso_states (
+  state       TEXT PRIMARY KEY,
+  provider    TEXT NOT NULL,
+  verifier    TEXT NOT NULL,                    -- PKCE
+  nonce       TEXT NOT NULL,
+  browser     TEXT NOT NULL,                    -- sha256 of the cookie that ties the flow to the browser that started it
+  return_to   TEXT NOT NULL DEFAULT '/',
+  test_by     INTEGER,                          -- an admin's "Test sign-in": report what came back, sign nobody in
+  created_at  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sso_handoffs (
+  code       TEXT PRIMARY KEY,                  -- sha256 of a one-time code handed to the web app in the redirect
+  kind       TEXT NOT NULL CHECK (kind IN ('session','test')),
+  payload    TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sign_in_log (
+  id       INTEGER PRIMARY KEY,
+  at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  provider TEXT NOT NULL,
+  email    TEXT,
+  user_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  outcome  TEXT NOT NULL CHECK (outcome IN ('signed-in','linked','created','refused','failed','tested')),
+  detail   TEXT NOT NULL DEFAULT '',
+  ip       TEXT
+);`);
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (
