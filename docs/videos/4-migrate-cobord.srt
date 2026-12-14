@@ -1,0 +1,48 @@
+1
+00:00:00,000 --> 00:00:14,805
+This video shows how to move your co-bord whiteboards into Trackr. Whiteboards is co-bord, built into Trackr, so you copy boards over from the co-bord server you already run. Where a choice depends on your setup, the written guide has the details.
+
+2
+00:00:15,262 --> 00:00:27,657
+You need three things from the old co-bord server: the address you open it at, and the username and password of an admin account there. An admin sees every project, so the copy includes everything.
+
+3
+00:00:28,110 --> 00:00:37,326
+In Trackr, open System settings, then Import from co-bord. This page copies projects and boards from another co-bord server into Whiteboards.
+
+4
+00:00:37,776 --> 00:00:44,027
+Enter co-bord's address, exactly as you open it in your browser, then the admin username and password.
+
+5
+00:00:44,510 --> 00:00:56,329
+Select Copy boards. Trackr copies every project the account can see, with each board and everything on it, plus the files they use and their comments. Nothing changes on the old server.
+
+6
+00:00:56,782 --> 00:01:04,782
+Trackr follows the copy and shows its progress, one board at a time, with the number of projects, boards, files and comments so far.
+
+7
+00:01:05,238 --> 00:01:17,185
+When it finishes, you see what was copied. Boards keep their ids, so old links still work. Members who have a Trackr account keep their role, matched by username or name, and you own each copy.
+
+8
+00:01:17,640 --> 00:01:28,776
+You can copy again later. Boards that were already copied are left as they are, and only new boards are added. Project templates, dailies, rules and version history stay behind.
+
+9
+00:01:29,233 --> 00:01:35,121
+Open Whiteboards to check. The projects are here, and each board opens with everything that was on it.
+
+10
+00:01:35,572 --> 00:01:43,615
+Open a board. The sticky notes, shapes and text are all in place, and everyone on the board can edit it together, with live cursors.
+
+11
+00:01:44,584 --> 00:01:55,336
+If you only need one board, there is a shortcut. In the old co-bord, download the board as a co-bord file, then open a board in Whiteboards and use Templates, then Import.
+
+12
+00:01:55,790 --> 00:02:06,905
+That's the co-bord migration, and the last of the three data migrations. Keep the written guide open for matching members and for servers that ran Whiteboards as separate containers.
+

@@ -38,6 +38,19 @@ A self-hosted issue and project tracker for software teams. It works the way Jir
 | Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates, and components, versions, severity, environment, flag, estimates, work log and issue links. Re-import with **Fill in fields on issues already in Trackr** to add these to issues imported earlier |
 | REST API | `/rest/api/2/...` and `/rest/agile/1.0/...` with Jira-shaped JSON (`{ key, fields: {...} }`) and `{ errorMessages: [] }` errors |
 
+## Walkthrough videos
+
+Short narrated videos of the migration steps. Decisions that depend on your projects are in the written sections below.
+
+| Video | Written guide |
+|---|---|
+| [1. Admin set-up](docs/videos/1-admin-setup.mp4) | [Quick start](#quick-start-docker), [Inviting people and guests](#inviting-people-and-guests), [User types](#user-types) |
+| [2. Migrating Jira contents](docs/videos/2-migrate-jira.mp4) | [Moving from Jira](#moving-from-jira) |
+| [3. Migrating a SparkyTC database](docs/videos/3-migrate-sparkytc.mp4) | [Moving from a SparkyTC server](#moving-from-a-sparkytc-server) |
+| [4. Migrating a co-bord base](docs/videos/4-migrate-cobord.mp4) | [Moving boards from co-bord](#moving-boards-from-co-bord) |
+
+Captions (`.srt`) are next to each video in [`docs/videos`](docs/videos/).
+
 ## Run it on a Mac (Mac mini) with no terminal
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Apple Silicon or Intel, to match the Mac) and open it once.
@@ -154,6 +167,8 @@ Bitrix24 sign-in and its department sync are still to do: see [docs/SSO-PLAN.md]
 
 ## Moving from Jira
 
+Video: [Migrating Jira contents](docs/videos/2-migrate-jira.mp4).
+
 1. In Jira, search for the issues you want to move, for example `project in (ABC, XYZ) ORDER BY key`, then choose **Export → Export CSV (all fields)**. Jira Cloud exports up to 1,000 issues per file, so split bigger projects by key range (`key >= ABC-1000`) and import each file.
 2. In Trackr: ⚙ → **System settings → Import from Jira**, choose the file and check the preview:
    - projects: new ones are created, and you can rename them or choose Scrum or Kanban;
@@ -247,6 +262,8 @@ Update with `git pull && docker compose --profile https up -d --build`. Behind a
 
 ## Moving boards from co-bord
 
+Video: [Migrating a co-bord base](docs/videos/4-migrate-cobord.mp4).
+
 Whiteboards are co-bord, running inside Trackr's own server with its database embedded (PGlite, Postgres compiled to WebAssembly). To bring boards over from a co-bord you already run, go to ⚙ → **System settings → Import from co-bord**, enter its address and an admin's username and password, and click **Copy boards**. The copy includes:
 
 - every project, and every board with everything on it (boards keep their ids, so old links still work);
@@ -258,6 +275,8 @@ Nothing changes on the other server (a saved version is made to read each board,
 **Servers set up before Whiteboards were built in** ran co-bord as two extra containers (`cobord` and `db`). Their data is kept. `mac/Start Trackr` starts them again until their boards are copied, and the import page then shows **Copy them now** (one click, everyone keeps their access). Without the Mac launcher, run `docker compose --profile previous-whiteboards up -d`, copy the boards, then `docker compose --profile previous-whiteboards stop`. Once you're happy with the copies, `docker compose --profile previous-whiteboards down` and `docker volume rm trackr_db-data trackr_cobord-data` free the space.
 
 ## Moving from a SparkyTC server
+
+Video: [Migrating a SparkyTC database](docs/videos/3-migrate-sparkytc.mp4).
 
 Tests is SparkyTC, run by Trackr inside its own container: its backend (Java), its web client and a PostgreSQL 16 of its own, all started and stopped with Trackr. To bring over the data of a SparkyTC server you already run, go to ⚙ → **System settings → Import from SparkyTC** and either:
 

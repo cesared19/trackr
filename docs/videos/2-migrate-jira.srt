@@ -1,0 +1,64 @@
+1
+00:00:00,000 --> 00:00:14,549
+This video shows how to move your Jira projects into Trackr. We'll export from Jira, upload the file, check the preview, run the import, and review the result. Where the right choice depends on your project, the written guide explains it.
+
+2
+00:00:14,999 --> 00:00:35,650
+First, the export, done in Jira. Search for everything you want to move, for example project in, then your project keys, ordered by key. Then choose Export, and Export CSV, all fields. Jira exports up to one thousand issues per file, so for a large project, split the search by key range and import each file in turn.
+
+3
+00:00:36,099 --> 00:00:44,910
+Back in Trackr, open System settings, then Import from Jira. The same export instructions are shown here, followed by the file chooser.
+
+4
+00:00:45,359 --> 00:00:51,524
+Choose your CSV file. Nothing is imported yet. Trackr reads the file and shows a preview first.
+
+5
+00:00:51,973 --> 00:00:57,754
+The summary at the top tells you what is in the file: how many issues, projects, comments and sprints.
+
+6
+00:00:58,203 --> 00:01:11,856
+Under Projects, each Jira project will be created in Trackr, and every issue keeps its Jira key. You can rename a project, and choose Scrum or Kanban for its board. The guide helps you pick the right one for each team.
+
+7
+00:01:12,307 --> 00:01:27,646
+Under People, each name from Jira is matched to a person in Trackr. Ana and Maria already have accounts, so they were matched automatically. Anyone without an account is added as a deactivated user, so their name stays on their issues and comments.
+
+8
+00:01:28,095 --> 00:01:41,556
+Statuses and issue types come next. A Jira status that Trackr doesn't have, like Code Review, is created in the matching column. A type that Trackr doesn't have, like Spike or Improvement, becomes a Task.
+
+9
+00:01:42,007 --> 00:01:48,556
+The Good to know section lists what comes across and what stays behind. Take a moment to read it before importing.
+
+10
+00:01:49,006 --> 00:01:56,473
+When the preview looks right, select Import. Trackr creates the projects, issues, epics, sub-tasks, sprints and comments.
+
+11
+00:01:56,924 --> 00:02:08,337
+When it finishes, the result lists what was imported, the deactivated users that were added, and anything to check. Importing is safe to repeat: issues that are already in Trackr are skipped.
+
+12
+00:02:08,787 --> 00:02:17,000
+Open the project to see the work. The keys, epics, sprints and story points all came across, and the board follows the type you chose.
+
+13
+00:02:17,627 --> 00:02:25,307
+Open an issue to check the details. Its parent epic, labels, comments with their authors and dates, and its sprint are all there.
+
+14
+00:02:25,757 --> 00:02:38,045
+Two things to remember. Attachments stay in Jira, and each issue gets a link to its files, so download anything you need before switching Jira off. And nobody is emailed about imported issues.
+
+15
+00:02:38,496 --> 00:02:48,459
+Finally, to let a deactivated person sign in, open People, add their email address and a password, and reactivate them. Or invite them by email.
+
+16
+00:02:48,908 --> 00:02:58,935
+That's the Jira migration. Keep the written guide open for the choices about boards, people and statuses, and import any remaining export files the same way.
+
