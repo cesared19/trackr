@@ -50,17 +50,24 @@ const on = (req) => req.body?.on !== false;
 docsApi.get('/overview', (req, res) => res.json(docs.overview(req.user)));
 docsApi.get('/spaces', (req, res) => res.json(docs.listSpaces(req.user, { includeArchived: req.query.archived === 'true' })));
 docsApi.post('/spaces', (req, res) => res.status(201).json(docs.serializeSpace(docs.createSpace(req.body ?? {}, req.user), req.user)));
-docsApi.get('/spaces/:key', (req, res) => res.json(docs.serializeSpace(docs.getSpace(req.params.key), req.user)));
+docsApi.get('/spaces/:key', (req, res) => res.json(docs.serializeSpace(docs.viewableSpace(req.params.key, req.user), req.user)));
+// who has access: an access level, and roles for people and groups (anyone who sees the space may see who's in it)
+docsApi.get('/spaces/:key/access', (req, res) => res.json(docs.spaceAccess(req.params.key, req.user)));
+docsApi.put('/spaces/:key/access', (req, res) => res.json(docs.setSpaceAccess(req.params.key, req.body?.access, req.user)));
+docsApi.put('/spaces/:key/access/members/:accountId', (req, res) => res.json(docs.setSpaceMember(req.params.key, req.params.accountId, req.body?.role, req.user)));
+docsApi.delete('/spaces/:key/access/members/:accountId', (req, res) => res.json(docs.removeSpaceMember(req.params.key, req.params.accountId, req.user)));
+docsApi.put('/spaces/:key/access/groups/:groupId', (req, res) => res.json(docs.setSpaceGroup(req.params.key, req.params.groupId, req.body?.role, req.user)));
+docsApi.delete('/spaces/:key/access/groups/:groupId', (req, res) => res.json(docs.removeSpaceGroup(req.params.key, req.params.groupId, req.user)));
 docsApi.put('/spaces/:key', (req, res) => res.json(docs.serializeSpace(docs.updateSpace(req.params.key, req.body ?? {}, req.user), req.user)));
 docsApi.delete('/spaces/:key', (req, res) => { docs.deleteSpace(req.params.key, req.user); res.status(204).end(); });
 docsApi.post('/spaces/:key/watch', (req, res) => res.json({ watching: docs.watchSpace(req.params.key, on(req), req.user) }));
 docsApi.get('/spaces/:key/tree', (req, res) => res.json(docs.pageTree(req.params.key, req.user)));
 docsApi.get('/spaces/:key/trash', (req, res) => res.json(docs.trash(req.params.key, req.user)));
-docsApi.get('/spaces/:key/labels', (req, res) => res.json(docs.spaceLabels(req.params.key)));
+docsApi.get('/spaces/:key/labels', (req, res) => { docs.viewableSpace(req.params.key, req.user); res.json(docs.spaceLabels(req.params.key)); });
 docsApi.get('/labels', (_req, res) => res.json(docs.spaceLabels(null)));
 
 // ---------- templates, search ----------
-docsApi.get('/templates', (req, res) => res.json(docs.templates(req.query.space || null)));
+docsApi.get('/templates', (req, res) => res.json(docs.templates(req.query.space || null, req.user)));
 docsApi.post('/templates', (req, res) => res.status(201).json(docs.saveTemplate(req.body ?? {}, req.user)));
 docsApi.delete('/templates/:id', (req, res) => { docs.deleteTemplate(req.params.id, req.user); res.status(204).end(); });
 docsApi.get('/search', (req, res) => res.json(docs.searchPages({

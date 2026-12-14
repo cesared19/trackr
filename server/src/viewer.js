@@ -8,3 +8,10 @@ export const viewerScope = (_req, _res, next) => store.run({ user: null }, next)
 export const setViewer = (user) => { const s = store.getStore(); if (s) s.user = user; };
 /** The signed-in person of the request being handled, or null (background jobs, tests without a request). */
 export const currentViewer = () => store.getStore()?.user ?? null;
+/** A map that lives as long as the request being handled (a fresh one outside requests): for per-request caches. */
+export function requestCache(name) {
+  const s = store.getStore();
+  if (!s) return new Map();
+  s[name] ??= new Map();
+  return s[name];
+}

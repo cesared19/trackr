@@ -333,6 +333,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS invitations (
 );
 CREATE INDEX IF NOT EXISTS idx_invitations_email ON invitations(email);`);
 addColumn('sso_states', 'invite_hash', 'TEXT'); // signing up from an invitation with Google
+// (invitations.spaces is added with the Docs tables, below)
 // per-project permissions: who may see and change a project's issues (permissions.js)
 addColumn('projects', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS project_members (
@@ -616,6 +617,21 @@ CREATE TABLE IF NOT EXISTS doc_templates (
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS doc_search USING fts5(title, text, tokenize = 'unicode61 remove_diacritics 2');
 `);
+addColumn('invitations', 'spaces', "TEXT NOT NULL DEFAULT '[]'"); // JSON [{ spaceId, role }] (invitations.js)
+// Docs space permissions (docs.js): an access level, and roles for people and groups, like projects
+addColumn('doc_spaces', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
+db.exec(`CREATE TABLE IF NOT EXISTS doc_space_members (
+  space_id INTEGER NOT NULL REFERENCES doc_spaces(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role     TEXT NOT NULL CHECK (role IN ('viewer','editor','admin')),
+  PRIMARY KEY (space_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS doc_space_group_roles (
+  space_id INTEGER NOT NULL REFERENCES doc_spaces(id) ON DELETE CASCADE,
+  group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  role     TEXT NOT NULL CHECK (role IN ('viewer','editor','admin')),
+  PRIMARY KEY (space_id, group_id)
+);`);
 
 // Default workflow: To Do -> In Progress -> In Review -> Done
 if (db.prepare('SELECT COUNT(*) AS n FROM statuses').get().n === 0) {

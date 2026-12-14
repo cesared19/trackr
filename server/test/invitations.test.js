@@ -65,7 +65,7 @@ test('accepting with a password: the guest sees exactly what they were given', a
   T.gina = ok.body.session.value;
   assert.equal(ok.body.user.guest, true);
   assert.equal(ok.body.user.userType.name, 'Guest');
-  assert.ok(!ok.body.user.features.includes('docs') && ok.body.user.features.includes('boards'));
+  assert.ok(ok.body.user.features.includes('docs') && ok.body.user.features.includes('boards') && !ok.body.user.features.includes('whiteboards'));
   // the project and group she was given; not the open project everyone else gets
   assert.deepEqual((await call('GET', '/rest/api/2/project', null, 'gina')).body.map((p) => p.key), ['SEC']);
   assert.equal((await call('PUT', '/rest/api/2/issue/SEC-1', { fields: { summary: 'Edited by a guest' } }, 'gina')).status, 200, 'member role in SEC');

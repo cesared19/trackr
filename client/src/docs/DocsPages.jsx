@@ -8,6 +8,7 @@ import Select from '../components/Select.jsx';
 import { DocContent, useDocEditor } from './DocEditor.jsx';
 import { CreatePageDialog, CreateSpaceDialog, TemplateIcon } from './dialogs.jsx';
 import { SpaceIcon, useSpace } from './Space.jsx';
+import SpaceAccess, { SpaceAccessBadge } from './SpaceAccess.jsx';
 import { diffText, editPath, htmlText, pagePath, spacePath } from './lib.js';
 
 function PageRow({ p, showSpace = true, extra }) {
@@ -24,6 +25,7 @@ function PageRow({ p, showSpace = true, extra }) {
 }
 
 export function DocsHome() {
+  const { user } = useApp();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('recent');
@@ -48,8 +50,8 @@ export function DocsHome() {
           <form role="search" className="docs-search-box" onSubmit={(e) => { e.preventDefault(); nav(`/wiki/search?q=${encodeURIComponent(q)}`); }}>
             <Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages" aria-label="Search pages" />
           </form>
-          {data.spaces.length > 0 && <button className="btn" onClick={() => setCreating('page')}><Plus size={15} /> Page</button>}
-          <button className="btn btn-primary" onClick={() => setCreating('space')}><Plus size={15} /> Create space</button>
+          {data.spaces.some((s) => s.canEdit) && <button className="btn" onClick={() => setCreating('page')}><Plus size={15} /> Page</button>}
+          {!user.guest && <button className="btn btn-primary" onClick={() => setCreating('space')}><Plus size={15} /> Create space</button>}
         </div>
       </div>
       {!data.spaces.length ? (
@@ -57,7 +59,7 @@ export function DocsHome() {
           <BookOpen size={36} />
           <h2>Write it down where the work happens</h2>
           <p className="muted">Spaces hold pages: specs, meeting notes, decisions, how-tos. Pages show live Trackr issues, and issues show the pages about them.</p>
-          <button className="btn btn-primary" onClick={() => setCreating('space')}>Create your first space</button>
+          {user.guest ? <p className="muted">No spaces have been shared with you yet.</p> : <button className="btn btn-primary" onClick={() => setCreating('space')}>Create your first space</button>}
         </div>
       ) : (
         <div className="docs-home-grid">
@@ -84,7 +86,7 @@ export function DocsHome() {
                 <Link key={s.key} to={spacePath(s.key)} className="space-card">
                   <SpaceIcon space={s} size={36} />
                   <div className="grow">
-                    <strong className="ellipsis block">{s.name}</strong>
+                    <strong className="ellipsis block">{s.name} <SpaceAccessBadge access={s.access} /></strong>
                     <span className="muted small">{s.key} · {s.pageCount} page{s.pageCount === 1 ? '' : 's'}{s.project ? ` · ${s.project.key}` : ''}</span>
                   </div>
                 </Link>
@@ -95,7 +97,7 @@ export function DocsHome() {
         </div>
       )}
       {creating === 'space' && <CreateSpaceDialog onClose={() => setCreating(null)} />}
-      {creating === 'page' && <PickSpaceThenCreate spaces={data.spaces} onClose={() => setCreating(null)} />}
+      {creating === 'page' && <PickSpaceThenCreate spaces={data.spaces.filter((s) => s.canEdit)} onClose={() => setCreating(null)} />}
     </div>
   );
 }
@@ -117,20 +119,21 @@ function PickSpaceThenCreate({ spaces, onClose }) {
 }
 
 export function AllSpaces() {
+  const { user } = useApp();
   const [spaces, setSpaces] = useState(null);
   const [creating, setCreating] = useState(false);
   useEffect(() => { docsApi.spaces(true).then(setSpaces).catch(() => setSpaces([])); }, []);
   if (!spaces) return <div className="page"><Spinner /></div>;
   return (
     <div className="page">
-      <div className="page-head"><h1>Spaces</h1><button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={15} /> Create space</button></div>
+      <div className="page-head"><h1>Spaces</h1>{!user.guest && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={15} /> Create space</button>}</div>
       <div className="table-wrap">
         <table className="table">
           <thead><tr><th>Space</th><th>Key</th><th>Project</th><th>Pages</th><th>Updated</th></tr></thead>
           <tbody>
             {spaces.map((s) => (
               <tr key={s.key}>
-                <td><Link to={spacePath(s.key)} className="row-link"><SpaceIcon space={s} size={22} /> {s.name}</Link> {s.archived && <span className="label-chip">archived</span>}</td>
+                <td><Link to={spacePath(s.key)} className="row-link"><SpaceIcon space={s} size={22} /> {s.name}</Link> <SpaceAccessBadge access={s.access} /> {s.archived && <span className="label-chip">archived</span>}</td>
                 <td>{s.key}</td><td>{s.project ? <Link to={`/projects/${s.project.key}`}>{s.project.key}</Link> : '—'}</td>
                 <td>{s.pageCount}</td><td className="muted">{timeAgo(s.updated)}</td>
               </tr>
@@ -341,7 +344,7 @@ export function SpaceSettings() {
   const [confirm, setConfirm] = useState('');
   const loadTemplates = () => docsApi.templates(space.key).then((t) => setTemplates(t.filter((x) => !x.builtin)));
   useEffect(() => { loadTemplates(); }, [space.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!space.canAdmin) return <div className="page"><div className="banner">Only the space's creator or an administrator can change its settings.</div></div>;
+  if (!space.canAdmin) return <div className="page"><div className="banner">Only the space's admins can change its settings.</div></div>;
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const save = async (e) => {
     e?.preventDefault();
@@ -374,6 +377,9 @@ export function SpaceSettings() {
         </label>
         <div className="btn-row"><button className="btn btn-primary">Save</button></div>
       </form>
+
+      <h2 className="section-title" id="access">Access</h2>
+      <div className="card-flat"><SpaceAccess space={space} onChange={reloadSpace} /></div>
 
       <h2 className="section-title">Templates saved in this space</h2>
       {templates.length ? (

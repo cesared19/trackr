@@ -7,6 +7,7 @@ import { docsApi } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Dropdown, ErrorBanner, Spinner } from '../components/ui.jsx';
 import { editPath, pagePath, spacePath } from './lib.js';
+import { SpaceAccessBadge } from './SpaceAccess.jsx';
 import { CreatePageDialog } from './dialogs.jsx';
 
 const SpaceCtx = createContext(null);
@@ -76,7 +77,7 @@ function TreeItem({ node, depth, current, expanded, onMove, onCreate, dragging, 
           {node.status === 'draft' && <span className="tree-badge">Draft</span>}
           {node.restricted && <Lock size={12} className="muted" aria-label="Restricted" />}
         </Link>
-        {node.status !== 'draft' && (
+        {node.status !== 'draft' && space.canEdit !== false && (
           <span className="tree-actions">
             <button type="button" className="icon-btn" aria-label={`Create a page under ${node.title}`} title="Create child page" onClick={() => onCreate(node.id)}><Plus size={14} /></button>
             <Dropdown align="right" trigger={({ toggle }) => <button type="button" className="icon-btn" aria-label={`More for ${node.title}`} onClick={toggle}><MoreHorizontal size={14} /></button>}>
@@ -172,20 +173,21 @@ export function SpaceShell({ children }) {
               <SpaceIcon space={space} size={32} />
               <div className="grow ellipsis">
                 <div className="sidebar-project-name ellipsis">{space.name}</div>
-                <div className="muted small">{space.project ? <>Space · <Link to={`/projects/${space.project.key}`}>{space.project.key}</Link></> : 'Space'}</div>
+                <div className="muted small">{space.project ? <>Space · <Link to={`/projects/${space.project.key}`}>{space.project.key}</Link></> : 'Space'} <SpaceAccessBadge access={space.access} /></div>
+                {space.canEdit === false && <div className="muted small" title="You can read and comment here. A space admin can make you an editor.">Read and comment</div>}
               </div>
               <button type="button" className="icon-btn" onClick={toggle} aria-label="Hide sidebar" title="Hide sidebar"><PanelLeftClose size={17} /></button>
             </div>
             <NavLink to={spacePath(space.key)} className="side-link"><span className="side-icon"><House size={16} /></span>Overview</NavLink>
             <NavLink to={`/wiki/search?space=${space.key}`} className="side-link"><span className="side-icon"><Search size={16} /></span>Search this space</NavLink>
-            <NavLink to={`/wiki/spaces/${space.key}/trash`} className="side-link"><span className="side-icon"><Trash2 size={16} /></span>Trash</NavLink>
-            <NavLink to={`/wiki/spaces/${space.key}/settings`} className="side-link"><span className="side-icon"><Settings size={16} /></span>Space settings</NavLink>
+            {space.canEdit !== false && <NavLink to={`/wiki/spaces/${space.key}/trash`} className="side-link"><span className="side-icon"><Trash2 size={16} /></span>Trash</NavLink>}
+            {space.canAdmin && <NavLink to={`/wiki/spaces/${space.key}/settings`} className="side-link"><span className="side-icon"><Settings size={16} /></span>Space settings</NavLink>}
             <button type="button" className="side-link" onClick={() => docsApi.watchSpace(space.key, !space.watching).then(() => reloadSpace())}>
               <span className="side-icon">{space.watching ? <EyeOff size={16} /> : <Eye size={16} />}</span>{space.watching ? 'Stop watching space' : 'Watch space'}
             </button>
             <div className="sidebar-heading tree-heading">
               <span>Pages</span>
-              <button type="button" className="icon-btn" aria-label="Create a page" title="Create a page" onClick={() => setCreating(true)}><Plus size={15} /></button>
+              {space.canEdit !== false && <button type="button" className="icon-btn" aria-label="Create a page" title="Create a page" onClick={() => setCreating(true)}><Plus size={15} /></button>}
             </div>
             <PageTree rows={tree} current={current} />
           </aside>

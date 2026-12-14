@@ -8,6 +8,7 @@ import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Modal, Spinner } from '../components/ui.jsx';
 import { IssueSearch } from '../components/IssueFields.jsx';
 import Select from '../components/Select.jsx';
+import { SPACE_ACCESS } from './SpaceAccess.jsx';
 import { editPath, pagePath } from './lib.js';
 
 const TEMPLATE_ICONS = { book: BookOpen, map: MapIcon, file: File, users: Users, clipboard: ClipboardList, scale: Scale, refresh: RefreshCw, wrench: Wrench, lifebuoy: LifeBuoy, flag: Flag, rocket: Rocket, megaphone: Megaphone, list: ListChecks };
@@ -65,7 +66,7 @@ const keyFrom = (name) => (name.normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').s
 export function CreateSpaceDialog({ onClose, project }) {
   const nav = useNavigate();
   const { projects } = useApp();
-  const [f, setF] = useState({ name: project?.name ?? '', key: project?.key ?? '', keyTouched: !!project, description: '', projectKey: project?.key ?? '', icon: '' });
+  const [f, setF] = useState({ name: project?.name ?? '', key: project?.key ?? '', keyTouched: !!project, description: '', projectKey: project?.key ?? '', icon: '', access: 'open' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -73,7 +74,7 @@ export function CreateSpaceDialog({ onClose, project }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const s = await docsApi.createSpace({ name: f.name, key: f.key, description: f.description, projectKey: f.projectKey || undefined, icon: f.icon });
+      const s = await docsApi.createSpace({ name: f.name, key: f.key, description: f.description, projectKey: f.projectKey || undefined, icon: f.icon, access: f.access });
       onClose();
       nav(`/wiki/spaces/${s.key}/overview`);
     } catch (err) { setError(err); setBusy(false); }
@@ -92,7 +93,13 @@ export function CreateSpaceDialog({ onClose, project }) {
             <option value="">None</option>
             {projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
           </Select>
-          <span className="muted small">The project shows a link to this space, and the home page lists its open issues.</span>
+          <span className="muted small">The project shows a link to this space, and the home page lists its open issues. The project's members get a role in the space too.</span>
+        </label>
+        <label>Who can see it
+          <Select value={f.access} onChange={set('access')} aria-label="Who can see it">
+            {SPACE_ACCESS.map(([k, l, about]) => <option key={k} value={k} hint={about}>{l}</option>)}
+          </Select>
+          <span className="muted small">{SPACE_ACCESS.find(([k]) => k === f.access)?.[2]} You can add members in the space's settings.</span>
         </label>
         <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-subtle" onClick={onClose}>Cancel</button>

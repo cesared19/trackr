@@ -174,7 +174,7 @@ function IssuesSection({ page, issues, reload }) {
     <section className="doc-section" aria-labelledby="issues-h">
       <div className="doc-section-head">
         <h2 id="issues-h"><Ticket size={16} /> Trackr issues <span className="count">{issues.length}</span></h2>
-        <button type="button" className="btn btn-subtle" onClick={() => setAdding((a) => !a)}><Link2 size={15} /> Link an issue</button>
+        {page.canEdit && <button type="button" className="btn btn-subtle" onClick={() => setAdding((a) => !a)}><Link2 size={15} /> Link an issue</button>}
       </div>
       {adding && <div style={{ marginBottom: 8 }}><IssueSearch value={null} onChange={async (i) => { if (!i) return; try { await docsApi.linkIssue(page.id, i.key); setAdding(false); reload(); } catch (e) { toast(e.message, 'error'); } }} /></div>}
       {issues.length ? (
@@ -183,7 +183,7 @@ function IssuesSection({ page, issues, reload }) {
             <li key={i.key}>
               <Link to={`/browse/${i.key}`}><strong>{i.key}</strong></Link> <span className="grow ellipsis">{i.summary}</span>
               <span className="muted small">{i.relation.map((r) => RELATION[r]).join(', ')}</span>
-              {i.relation.some((r) => r !== 'mention') && <button type="button" className="icon-btn" aria-label={`Unlink ${i.key}`} onClick={() => docsApi.unlinkIssue(page.id, i.key).then(reload)}><X size={14} /></button>}
+              {page.canEdit && i.relation.some((r) => r !== 'mention') && <button type="button" className="icon-btn" aria-label={`Unlink ${i.key}`} onClick={() => docsApi.unlinkIssue(page.id, i.key).then(reload)}><X size={14} /></button>}
             </li>
           ))}
         </ul>

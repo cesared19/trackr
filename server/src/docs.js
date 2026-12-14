@@ -1,7 +1,8 @@
 // Docs: Trackr's Confluence. Spaces hold a tree of pages; every publish is a version; pages have comments (on the page or on
 // a piece of its text), attachments, labels, likes, stars, watchers and restrictions, and know the Trackr issues they talk about.
 // Routes: routes/docs.js (Trackr's own API, /rest/docs/1.0) and routes/wiki.js (Confluence's REST API, /wiki).
-import { canBrowseIssueId } from './permissions.js';
+import { can, canBrowseIssueId, USER_GROUPS } from './permissions.js';
+import { requestCache } from './viewer.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, tx, now, HttpError, ATTACHMENTS_DIR, bus } from './db.js';
@@ -35,33 +36,154 @@ export function serializeSpace(s, user) {
     pageCount: db.prepare("SELECT COUNT(*) n FROM doc_pages WHERE space_id = ? AND status = 'current'").get(s.id).n,
     watching: !!(user && db.prepare('SELECT 1 FROM doc_space_watchers WHERE space_id = ? AND user_id = ?').get(s.id, user.id)),
     canAdmin: canAdminSpace(user, s),
+    access: s.access ?? 'open',
+    myRole: spaceRole(user, s),
+    canEdit: canEditSpace(user, s),
   };
 }
 
-export const canAdminSpace = (user, s) => isAdmin(user) || (user && s.created_by === user.id);
+// ---------------- who can see a space, edit in it, run it ----------------
+// Each space has an access level, like projects: open (everyone reads and edits; spaces from before had this),
+// limited (everyone reads and comments; members edit) or private (members only). Members have a role: viewer (reads,
+// comments), editor (also writes pages), admin (also the space's settings and members), given to people or to groups
+// (a group's role reaches the teams and groups inside it). A space linked to a project also lets in that project's
+// members (lead and admins as admins, members as editors, viewers as viewers). The space's creator and Trackr
+// admins are admins. Guests get no default: only the spaces they're given. A hidden space answers 404.
+export const SPACE_ACCESS = ['open', 'limited', 'private'];
+export const SPACE_ROLES = ['viewer', 'editor', 'admin'];
+const SRANK = { viewer: 1, editor: 2, admin: 3 };
+const SPACE_DEFAULT = { open: 'editor', limited: 'viewer', private: null };
+const FROM_PROJECT = { viewer: 'viewer', member: 'editor', admin: 'admin' };
 
-export function listSpaces(user, { includeArchived = false } = {}) {
-  return db.prepare(`SELECT * FROM doc_spaces ${includeArchived ? '' : 'WHERE archived = 0'} ORDER BY name COLLATE NOCASE`).all().map((s) => serializeSpace(s, user));
+/** Someone's role in a space: admin, editor, viewer, or null when they may not see it. */
+export function spaceRole(user, s) {
+  if (!user || !s) return null;
+  if (isAdmin(user) || user.kind === 'app' || s.created_by === user.id) return 'admin';
+  const cache = requestCache('spaceRoles');
+  const key = `${user.id}:${s.id}`;
+  if (cache.has(key)) return cache.get(key);
+  const roles = [
+    db.prepare('SELECT role FROM doc_space_members WHERE space_id = ? AND user_id = ?').get(s.id, user.id)?.role,
+    ...db.prepare(`SELECT role FROM doc_space_group_roles WHERE space_id = ? AND group_id IN (${USER_GROUPS})`).all(s.id, user.id).map((r) => r.role),
+    user.is_guest ? null : SPACE_DEFAULT[s.access ?? 'open'],
+  ];
+  if (s.project_id) { // the linked project's own members (not everyone an open project lets in)
+    const p = db.prepare('SELECT * FROM projects WHERE id = ?').get(s.project_id);
+    if (p?.lead_id === user.id) roles.push('admin');
+    roles.push(FROM_PROJECT[db.prepare('SELECT role FROM project_members WHERE project_id = ? AND user_id = ?').get(s.project_id, user.id)?.role]);
+    for (const r of db.prepare(`SELECT role FROM project_group_roles WHERE project_id = ? AND group_id IN (${USER_GROUPS})`).all(s.project_id, user.id)) roles.push(FROM_PROJECT[r.role]);
+  }
+  const role = roles.reduce((best, r) => ((SRANK[r] ?? 0) > (SRANK[best] ?? 0) ? r : best), null);
+  cache.set(key, role);
+  return role;
+}
+export const canViewSpace = (user, s) => !!spaceRole(user, s);
+export const canEditSpace = (user, s) => (SRANK[spaceRole(user, s)] ?? 0) >= SRANK.editor;
+export const canAdminSpace = (user, s) => spaceRole(user, s) === 'admin';
+const spaceRow = (id) => db.prepare('SELECT * FROM doc_spaces WHERE id = ?').get(id);
+
+/** The space, if `user` may see it (404 otherwise, so private spaces don't show they exist). */
+export function viewableSpace(keyOrId, user) {
+  const s = getSpace(keyOrId);
+  if (!canViewSpace(user, s)) throw new HttpError(404, `No space with the key ${keyOrId}.`);
+  return s;
+}
+/** The space, if `user` may write pages in it. */
+export function editableSpace(keyOrId, user) {
+  const s = viewableSpace(keyOrId, user);
+  if (!canEditSpace(user, s)) throw new HttpError(403, `You can read ${s.name} but not write in it. A space admin can make you an editor.`);
+  return s;
 }
 
-function projectIdOf(projectKey) {
+export function listSpaces(user, { includeArchived = false } = {}) {
+  return db.prepare(`SELECT * FROM doc_spaces ${includeArchived ? '' : 'WHERE archived = 0'} ORDER BY name COLLATE NOCASE`).all()
+    .filter((s) => canViewSpace(user, s)).map((s) => serializeSpace(s, user));
+}
+
+// ---------------- space access and members (space settings → Access) ----------------
+export function spaceAccess(keyOrId, user) {
+  const s = viewableSpace(keyOrId, user);
+  const members = db.prepare(`SELECT u.*, m.role AS space_role FROM doc_space_members m JOIN users u ON u.id = m.user_id
+    WHERE m.space_id = ? ORDER BY u.display_name COLLATE NOCASE`).all(s.id);
+  const groups = db.prepare(`SELECT g.*, r.role AS space_role FROM doc_space_group_roles r JOIN groups g ON g.id = r.group_id
+    WHERE r.space_id = ? ORDER BY g.name COLLATE NOCASE`).all(s.id);
+  const project = s.project_id ? db.prepare('SELECT key, name FROM projects WHERE id = ?').get(s.project_id) : null;
+  return {
+    access: s.access ?? 'open',
+    creator: userOf(s.created_by),
+    project: project ? { key: project.key, name: project.name } : null,
+    members: members.map((m) => ({ ...serializeUser(m), spaceRole: m.space_role })),
+    groups: groups.map((g) => ({ id: String(g.id), name: g.name, kind: g.kind, spaceRole: g.space_role })),
+    myRole: spaceRole(user, s),
+  };
+}
+const adminOf = (keyOrId, user) => {
+  const s = viewableSpace(keyOrId, user);
+  if (!canAdminSpace(user, s)) throw new HttpError(403, `Only ${s.name}'s admins can change who has access to it.`);
+  return s;
+};
+const spaceRoleOf = (r) => {
+  if (!SPACE_ROLES.includes(r)) throw new HttpError(400, 'role must be viewer, editor or admin.');
+  return r;
+};
+export function setSpaceAccess(keyOrId, access, user) {
+  const s = adminOf(keyOrId, user);
+  if (!SPACE_ACCESS.includes(access)) throw new HttpError(400, 'access must be open, limited or private.');
+  db.prepare('UPDATE doc_spaces SET access = ?, updated_at = ? WHERE id = ?').run(access, now(), s.id);
+  requestCache('spaceRoles').clear();
+  return spaceAccess(s.id, user);
+}
+export function setSpaceMember(keyOrId, userId, role, user) {
+  const s = adminOf(keyOrId, user);
+  const u = db.prepare("SELECT * FROM users WHERE id = ? AND kind = 'person'").get(Number(userId));
+  if (!u) throw new HttpError(404, 'User not found.');
+  db.prepare('INSERT INTO doc_space_members (space_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT (space_id, user_id) DO UPDATE SET role = excluded.role')
+    .run(s.id, u.id, spaceRoleOf(role));
+  requestCache('spaceRoles').clear();
+  return spaceAccess(s.id, user);
+}
+export function removeSpaceMember(keyOrId, userId, user) {
+  const s = adminOf(keyOrId, user);
+  db.prepare('DELETE FROM doc_space_members WHERE space_id = ? AND user_id = ?').run(s.id, Number(userId));
+  requestCache('spaceRoles').clear();
+  return spaceAccess(s.id, user);
+}
+export function setSpaceGroup(keyOrId, groupId, role, user) {
+  const s = adminOf(keyOrId, user);
+  const g = db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(groupId));
+  if (!g) throw new HttpError(404, 'Group not found.');
+  db.prepare('INSERT INTO doc_space_group_roles (space_id, group_id, role) VALUES (?, ?, ?) ON CONFLICT (space_id, group_id) DO UPDATE SET role = excluded.role')
+    .run(s.id, g.id, spaceRoleOf(role));
+  requestCache('spaceRoles').clear();
+  return spaceAccess(s.id, user);
+}
+export function removeSpaceGroup(keyOrId, groupId, user) {
+  const s = adminOf(keyOrId, user);
+  db.prepare('DELETE FROM doc_space_group_roles WHERE space_id = ? AND group_id = ?').run(s.id, Number(groupId));
+  requestCache('spaceRoles').clear();
+  return spaceAccess(s.id, user);
+}
+
+function projectIdOf(projectKey, user) {
   if (!projectKey) return null;
-  const p = db.prepare('SELECT id FROM projects WHERE key = ?').get(projectKey);
-  if (!p) throw new HttpError(400, `There's no project with the key ${projectKey}.`, { project: 'Not found' });
+  const p = db.prepare('SELECT * FROM projects WHERE key = ?').get(projectKey);
+  if (!p || (user && !can(user, p, 'browse'))) throw new HttpError(400, `There's no project with the key ${projectKey}.`, { project: 'Not found' });
   return p.id;
 }
 
-export function createSpace({ key, name, description = '', icon = '', color, projectKey, homeTitle }, user) {
+export function createSpace({ key, name, description = '', icon = '', color, projectKey, homeTitle, access = 'open' }, user) {
   key = String(key ?? '').trim().toUpperCase();
   name = String(name ?? '').trim();
   if (!SPACE_KEY.test(key)) throw new HttpError(400, 'A space key is 1 to 20 letters and numbers, starting with a letter.', { key: 'Invalid' });
   if (!name) throw new HttpError(400, 'Give the space a name.', { name: 'Required' });
   if (db.prepare('SELECT 1 FROM doc_spaces WHERE key = ?').get(key)) throw new HttpError(400, `A space with the key ${key} already exists.`, { key: 'Taken' });
-  const projectId = projectIdOf(projectKey);
+  if (!SPACE_ACCESS.includes(access)) throw new HttpError(400, 'access must be open, limited or private.', { access: 'Invalid' });
+  if (user?.is_guest) throw new HttpError(403, 'Guests work in the spaces they are given and can\'t create new ones.');
+  const projectId = projectIdOf(projectKey, user);
   return tx(() => {
     const ts = now();
-    const id = Number(db.prepare('INSERT INTO doc_spaces (key, name, description, icon, color, project_id, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run(key, name.slice(0, 200), String(description).slice(0, 2000), String(icon).slice(0, 8), color || '#4c3fd1', projectId, user.id, ts, ts).lastInsertRowid);
+    const id = Number(db.prepare('INSERT INTO doc_spaces (key, name, description, icon, color, project_id, created_by, created_at, updated_at, access) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(key, name.slice(0, 200), String(description).slice(0, 2000), String(icon).slice(0, 8), color || '#4c3fd1', projectId, user.id, ts, ts, access).lastInsertRowid);
     const space = db.prepare('SELECT * FROM doc_spaces WHERE id = ?').get(id);
     const home = createPage({ spaceId: id, title: homeTitle || `${name} Home`, body: homeBody(space, projectKey) }, user, { quiet: true });
     db.prepare('UPDATE doc_spaces SET home_page_id = ? WHERE id = ?').run(Number(home.id), id);
@@ -72,13 +194,14 @@ export function createSpace({ key, name, description = '', icon = '', color, pro
 
 export function updateSpace(keyOrId, patch, user) {
   const s = getSpace(keyOrId);
-  if (!canAdminSpace(user, s)) throw new HttpError(403, 'Only the space\'s creator or an administrator can change its settings.');
+  if (!canViewSpace(user, s)) throw new HttpError(404, `No space with the key ${keyOrId}.`);
+  if (!canAdminSpace(user, s)) throw new HttpError(403, 'Only the space\'s admins can change its settings.');
   const sets = {};
   if (patch.name !== undefined) { if (!String(patch.name).trim()) throw new HttpError(400, 'Give the space a name.'); sets.name = String(patch.name).trim().slice(0, 200); }
   if (patch.description !== undefined) sets.description = String(patch.description ?? '').slice(0, 2000);
   if (patch.icon !== undefined) sets.icon = String(patch.icon ?? '').slice(0, 8);
   if (patch.color !== undefined) sets.color = /^#[0-9a-f]{6}$/i.test(patch.color) ? patch.color : s.color;
-  if (patch.projectKey !== undefined) sets.project_id = projectIdOf(patch.projectKey);
+  if (patch.projectKey !== undefined) sets.project_id = projectIdOf(patch.projectKey, user);
   if (patch.archived !== undefined) sets.archived = patch.archived ? 1 : 0;
   if (patch.homePageId !== undefined) {
     const p = patch.homePageId ? getPageRow(patch.homePageId) : null;
@@ -94,7 +217,8 @@ export function updateSpace(keyOrId, patch, user) {
 
 export function deleteSpace(keyOrId, user) {
   const s = getSpace(keyOrId);
-  if (!canAdminSpace(user, s)) throw new HttpError(403, 'Only the space\'s creator or an administrator can delete it.');
+  if (!canViewSpace(user, s)) throw new HttpError(404, `No space with the key ${keyOrId}.`);
+  if (!canAdminSpace(user, s)) throw new HttpError(403, 'Only the space\'s admins can delete it.');
   const files = db.prepare('SELECT a.storage FROM doc_attachments a JOIN doc_pages p ON p.id = a.page_id WHERE p.space_id = ?').all(s.id).map((r) => r.storage);
   tx(() => {
     for (const p of db.prepare('SELECT id FROM doc_pages WHERE space_id = ?').all(s.id)) db.prepare('DELETE FROM doc_search WHERE rowid = ?').run(p.id);
@@ -121,6 +245,7 @@ export function ancestorsOf(page) {
 }
 
 export function canView(user, page) {
+  if (!canViewSpace(user, spaceRow(page.space_id))) return false;
   if (page.status === 'draft' && page.created_by !== user?.id) return false;
   if (isAdmin(user)) return true;
   for (const p of [page, ...ancestorsOf(page)]) {
@@ -132,6 +257,7 @@ export function canView(user, page) {
 
 export function canEdit(user, page) {
   if (!canView(user, page)) return false;
+  if (!canEditSpace(user, spaceRow(page.space_id))) return false;
   if (isAdmin(user)) return true;
   const who = restrictedTo(page.id, 'edit');
   return !who.length || who.includes(user?.id);
@@ -185,7 +311,7 @@ export function serializePage(p, user, { body = false } = {}) {
 
 /** The space's pages as a flat list (the client builds the tree): what `user` may see, plus their own drafts. */
 export function pageTree(spaceKey, user) {
-  const s = getSpace(spaceKey);
+  const s = viewableSpace(spaceKey, user);
   const rows = db.prepare("SELECT id, parent_id, title, emoji, status, position, created_by, updated_at FROM doc_pages WHERE space_id = ? AND status != 'trashed' ORDER BY position, id").all(s.id);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const restricted = new Set(db.prepare("SELECT DISTINCT r.page_id FROM doc_restrictions r JOIN doc_pages p ON p.id = r.page_id WHERE p.space_id = ? AND r.kind = 'view'").all(s.id).map((r) => r.page_id));
@@ -235,7 +361,7 @@ function syncIssues(p) {
  * the Confluence API turns storage format into it first. `templateId` fills an empty title and body.
  */
 export function createPage({ spaceId, spaceKey, parentId, title, body, status = 'current', emoji = '', templateId, position }, user, { quiet = false } = {}) {
-  const space = getSpace(spaceId ?? spaceKey);
+  const space = user ? editableSpace(spaceId ?? spaceKey, user) : getSpace(spaceId ?? spaceKey);
   let parent = null;
   if (parentId) {
     parent = viewablePage(parentId, user);
@@ -359,7 +485,7 @@ function descendants(pageId) {
 /** Moves a page (with its children) under another page or to the top of a space, before or after a sibling. */
 export function movePage(id, { parentId = null, spaceKey, beforeId, afterId }, user) {
   const p = editablePage(id, user);
-  const space = spaceKey ? getSpace(spaceKey) : getSpace(p.space_id);
+  const space = spaceKey ? editableSpace(spaceKey, user) : getSpace(p.space_id);
   let parent = null;
   if (parentId) {
     parent = viewablePage(parentId, user);
@@ -390,7 +516,7 @@ export function movePage(id, { parentId = null, spaceKey, beforeId, afterId }, u
 /** A copy of a page (optionally with its children), titled "Copy of …" unless given a title. */
 export function copyPage(id, { title, parentId, spaceKey, includeChildren = false, includeAttachments = true, includeLabels = true }, user) {
   const src = viewablePage(id, user);
-  const space = spaceKey ? getSpace(spaceKey) : getSpace(src.space_id);
+  const space = spaceKey ? editableSpace(spaceKey, user) : editableSpace(src.space_id, user);
   const free = (t) => { let name = t; let n = 2; while (titleTaken(space.id, name)) name = `${t} (${n++})`; return name; };
   const copyOne = (from, parent, newTitle) => {
     const page = createPage({ spaceId: space.id, parentId: parent, title: free(newTitle ?? `Copy of ${from.title}`), body: '', emoji: from.emoji }, user, { quiet: true });
@@ -468,7 +594,7 @@ export function purgePage(id, user, { force = false } = {}) {
 }
 
 export function trash(spaceKey, user) {
-  const s = getSpace(spaceKey);
+  const s = editableSpace(spaceKey, user);
   return db.prepare("SELECT * FROM doc_pages WHERE space_id = ? AND status = 'trashed' ORDER BY trashed_at DESC").all(s.id)
     .filter((p) => canView(user, p)).map((p) => serializePage(p, user));
 }
@@ -523,7 +649,7 @@ const toggle = (table, cols, on) => {
 export const likePage = (id, on, user) => { const p = viewablePage(id, user); toggle('doc_likes', { page_id: p.id, user_id: user.id }, on); return serializePage(p, user).likes; };
 export const starPage = (id, on, user) => { const p = viewablePage(id, user); toggle('doc_stars', { page_id: p.id, user_id: user.id }, on); return on; };
 export const watchPage = (id, on, user) => { const p = viewablePage(id, user); toggle('doc_page_watchers', { page_id: p.id, user_id: user.id }, on); return on; };
-export const watchSpace = (key, on, user) => { const s = getSpace(key); toggle('doc_space_watchers', { space_id: s.id, user_id: user.id }, on); return on; };
+export const watchSpace = (key, on, user) => { const s = viewableSpace(key, user); toggle('doc_space_watchers', { space_id: s.id, user_id: user.id }, on); return on; };
 
 export function recordView(p, user) {
   db.prepare('INSERT INTO doc_views (page_id, user_id, viewed_at) VALUES (?, ?, ?) ON CONFLICT (page_id, user_id) DO UPDATE SET viewed_at = excluded.viewed_at, count = count + 1')
@@ -732,14 +858,15 @@ export function pagesForIssue(keyOrId, user) {
   return rows.filter((p) => canView(user, p)).map((p) => ({ ...serializePage(p, user), relation: p.kinds.split(',') }));
 }
 export function linkIssue(pageId, issueKey, kind, user) {
-  const p = viewablePage(pageId, user);
+  // linking changes the page, so it's for editors; anyone who reads it may file an issue from it
+  const p = kind === 'created' ? viewablePage(pageId, user) : editablePage(pageId, user);
   const issue = getIssueRow(issueKey);
   if (!canBrowseIssueId(user, issue.id)) throw new HttpError(404, `Issue does not exist: ${issueKey}`);
   if (!['created', 'link'].includes(kind)) throw new HttpError(400, 'Kind is created or link.');
   db.prepare('INSERT OR IGNORE INTO doc_page_issues (page_id, issue_id, kind) VALUES (?, ?, ?)').run(p.id, issue.id, kind);
 }
 export function unlinkIssue(pageId, issueKey, user) {
-  const p = viewablePage(pageId, user);
+  const p = editablePage(pageId, user);
   const issue = getIssueRow(issueKey);
   db.prepare("DELETE FROM doc_page_issues WHERE page_id = ? AND issue_id = ? AND kind != 'mention'").run(p.id, issue.id);
 }
@@ -751,8 +878,8 @@ export function issuesOfPage(id, user) {
 }
 
 // ---------------- templates ----------------
-export function templates(spaceKey) {
-  const space = spaceKey ? getSpace(spaceKey) : null;
+export function templates(spaceKey, user = null) {
+  const space = spaceKey ? (user ? viewableSpace(spaceKey, user) : getSpace(spaceKey)) : null;
   const projectKey = space?.project_id ? db.prepare('SELECT key FROM projects WHERE id = ?').get(space.project_id)?.key : undefined;
   const builtin = BUILTIN_TEMPLATES.map((t) => ({
     id: t.id, name: t.name, icon: t.icon, description: t.description, builtin: true,
@@ -769,7 +896,7 @@ function templateFor(id, space) {
   return t;
 }
 export function saveTemplate({ spaceKey, name, description = '', title = '', body, fromPageId }, user) {
-  const space = spaceKey ? getSpace(spaceKey) : null;
+  const space = spaceKey ? editableSpace(spaceKey, user) : null;
   if (!String(name ?? '').trim()) throw new HttpError(400, 'Give the template a name.');
   let html = body;
   if (fromPageId) html = viewablePage(fromPageId, user).body;

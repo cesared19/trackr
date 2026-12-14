@@ -39,8 +39,12 @@ export function guestTypeId() {
   const t = db.prepare("SELECT id FROM user_types WHERE name = 'Guest' COLLATE NOCASE").get();
   if (t) return t.id;
   return Number(db.prepare('INSERT INTO user_types (name, description, all_features, features) VALUES (?, ?, 0, ?)')
-    .run('Guest', 'People from outside invited to some projects: their issues and boards, nothing else.', JSON.stringify(['yourWork', 'projects', 'createIssues', 'boards', 'filters'])).lastInsertRowid);
+    .run('Guest', 'People from outside invited to some projects and Docs spaces: just those.', JSON.stringify(['yourWork', 'projects', 'createIssues', 'boards', 'filters', 'docs'])).lastInsertRowid);
 }
+// Guests can now be given Docs spaces: add Docs to a Guest type still on the old default list
+db.prepare(`UPDATE user_types SET features = ?, description = ? WHERE name = 'Guest' COLLATE NOCASE AND features = ?`)
+  .run(JSON.stringify(['yourWork', 'projects', 'createIssues', 'boards', 'filters', 'docs']), 'People from outside invited to some projects and Docs spaces: just those.',
+    JSON.stringify(['yourWork', 'projects', 'createIssues', 'boards', 'filters']));
 if (!db.prepare('SELECT 1 FROM user_types LIMIT 1').get()) {
   const ins = db.prepare('INSERT INTO user_types (name, description, all_features, features, is_default) VALUES (?, ?, ?, ?, ?)');
   for (const s of SEEDS) ins.run(s.name, s.description, s.all ? 1 : 0, JSON.stringify(s.features ?? []), s.isDefault ? 1 : 0);

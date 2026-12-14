@@ -86,13 +86,13 @@ Docs, Whiteboards, Tests, Insights and Dashboards are also refused by the server
 
 ## Inviting people and guests
 
-**People → Invite people** (admins), or **Invite someone by email** in a project's **Access** tab (its admins), sends an email with a link to join (valid for 7 days). The invitation says what the person will get, with the same controls as anyone with an account:
+**People → Invite people** (admins), or **Invite someone by email** in a project's **Access** tab or a Docs space's settings (their admins), sends an email with a link to join (valid for 7 days). The invitation says what the person will get, with the same controls as anyone with an account:
 
 - **Guest** or **member**. A guest sees *only* what they're given: the projects and groups in the invitation, and any role added later. Unlike members, guests don't see the open and limited projects everyone else works in, don't see filters shared with "everyone", and only find the people of their own projects when picking assignees.
-- **Projects**, each with a role (viewer, member or admin), and **groups** (admins).
-- **User type** (admins): which parts of Trackr they see. Guests get **Guest** unless you choose another (issues, boards and filters; Docs, Whiteboards, Tests, Stock and People stay hidden).
+- **Projects**, each with a role (viewer, member or admin), **Docs spaces**, each with a role (viewer, editor or admin), and **groups** (admins).
+- **User type** (admins): which parts of Trackr they see. Guests get **Guest** unless you choose another (issues, boards, filters and Docs; Whiteboards, Tests, Stock and People stay hidden). In Docs a guest only sees the spaces they're given and the spaces linked to their projects, and can't create spaces.
 
-The invited person chooses a password, or uses **Continue with Google** with the invited address (from any domain, even when Google sign-in is limited to yours). Guests keep their password even when passwords are for administrators only. Admins see each new link, to pass it on themselves when email isn't set up. Pending invitations are listed on the People page and in the project's Access tab, where they can be resent (a new link replaces the old one) or withdrawn. A project admin who isn't a Trackr admin can only invite guests, to the projects they run.
+The invited person chooses a password, or uses **Continue with Google** with the invited address (from any domain, even when Google sign-in is limited to yours). Guests keep their password even when passwords are for administrators only. Admins see each new link, to pass it on themselves when email isn't set up. Pending invitations are listed on the People page and in the project's Access tab, where they can be resent (a new link replaces the old one) or withdrawn. A project or space admin who isn't a Trackr admin can only invite guests, to the projects and spaces they run.
 
 ## Project access
 
@@ -107,6 +107,18 @@ Each project has an access level, in **Project settings → Access** (and when c
 Members have a role: **Viewer** (sees the issues and comments), **Member** (also creates and changes issues) or **Admin** (also the project's settings, fields, components, versions and members). A role can go to a person or to a group (below); someone who gets several roles has the highest. The project lead is always an admin, and Trackr administrators and built-in app accounts can do everything. Issues are deleted by project admins, or by their reporter while they still work in the project.
 
 The server enforces this everywhere issues show up: issue pages and the v2, v3 and Agile APIs, search and JQL, boards, backlogs and sprints, Insights, dashboard gadgets, labels and the issue picker, attachments, issue links (a link to an issue someone can't see is left out), Docs pages that mention issues, and email notifications. Someone who may only view gets the issue read-only, with a note saying so, and boards and backlogs without dragging, sprint buttons or inline create; Create only offers projects they can work in, and assignee lists only offer people who can work in the project. Admin-made webhooks still see every project.
+
+### Docs space access
+
+Docs spaces work the same way, in **Space settings → Access** (and when creating a space):
+
+| Access | Who sees it | Who writes pages |
+|---|---|---|
+| **Open** (the default, and what spaces from earlier versions keep) | Everyone | Everyone |
+| **Limited** | Everyone (and can comment) | Members |
+| **Private** | Members only; to anyone else the space, its pages and its search results don't exist | Members |
+
+Roles are **Viewer** (reads and comments), **Editor** (also writes, moves, copies and deletes pages, links issues) and **Admin** (also the space's settings and who has access), for people or groups. A space linked to a project also lets in that project's own members: its lead and admins as admins, members as editors, viewers as viewers (everyone an open project admits doesn't count). The space's creator and Trackr administrators are always admins; guests get nothing by default. Page restrictions still narrow things further inside a space. The server enforces this on the Docs API, the Confluence API (`/wiki/rest/api` and `/wiki/api/v2`), search, live co-editing, notifications and exports. Viewers see the space without **Create**, **Edit**, **Trash** or **Link an issue**, and a "Read and comment" note under its name.
 
 ### Groups: organizations, teams and groups
 
@@ -475,4 +487,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), permission schemes beyond the three access levels and roles (no issue-level security), single sign-on with Bitrix24 and in the apps (planned, see docs/SSO-PLAN.md), field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), permission schemes beyond the three access levels and roles for projects and Docs spaces (no issue-level security), single sign-on with Bitrix24 and in the apps (planned, see docs/SSO-PLAN.md), field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

@@ -14,6 +14,7 @@ import { can } from './permissions.js';
 import { getSetting } from './settings.js';
 import { queueEmail, smtpConfigured } from './notify.js';
 import { enabledProviders } from './sso.js';
+import { canViewSpace, canAdminSpace, SPACE_ROLES } from './docs.js';
 
 const DAYS = 7;
 const ROLES = ['viewer', 'member', 'admin'];
@@ -28,12 +29,16 @@ function serializeInvitation(i, viewer) {
     const row = db.prepare('SELECT key, name FROM projects WHERE id = ?').get(p.projectId);
     return row && { key: row.key, name: row.name, role: p.role };
   }).filter(Boolean);
+  const spaces = JSON.parse(i.spaces ?? '[]').map((sp) => {
+    const row = db.prepare('SELECT key, name FROM doc_spaces WHERE id = ?').get(sp.spaceId);
+    return row && { key: row.key, name: row.name, role: sp.role };
+  }).filter(Boolean);
   const groups = JSON.parse(i.group_ids).map((id) => db.prepare('SELECT id, name, kind FROM groups WHERE id = ?').get(id))
     .filter(Boolean).map((g) => ({ id: String(g.id), name: g.name, kind: g.kind }));
   const type = i.user_type_id && db.prepare('SELECT id, name FROM user_types WHERE id = ?').get(i.user_type_id);
   return {
     id: String(i.id), email: i.email, kind: i.kind, status: status(i), message: i.message,
-    projects, groups, userType: type ? { id: String(type.id), name: type.name } : null,
+    projects, spaces, groups, userType: type ? { id: String(type.id), name: type.name } : null,
     invitedBy: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(i.invited_by)),
     created: i.created_at, expires: i.expires_at, accepted: i.accepted_at,
     user: i.user_id ? serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(i.user_id)) : null,
@@ -52,6 +57,15 @@ function readGrant(b, user) {
     if (!can(user, row, 'admin')) throw new HttpError(403, `Only ${row.key}'s admins can invite people to it.`);
     if (!projects.some((x) => x.projectId === row.id)) projects.push({ projectId: row.id, role: p.role });
   }
+  // Docs spaces, each with a role (viewer, editor, admin): by their admins
+  const spaces = [];
+  for (const sp of Array.isArray(b.spaces) ? b.spaces : []) {
+    const row = db.prepare('SELECT * FROM doc_spaces WHERE key = ? OR id = ?').get(String(sp.key ?? ''), Number(sp.key ?? sp.spaceId) || -1);
+    if (!row || !canViewSpace(user, row)) throw new HttpError(400, '', { spaces: `No space with the key ${sp.key ?? sp.spaceId}.` });
+    if (!SPACE_ROLES.includes(sp.role)) throw new HttpError(400, '', { spaces: 'Each space needs a role: viewer, editor or admin.' });
+    if (!canAdminSpace(user, row)) throw new HttpError(403, `Only ${row.name}'s admins can invite people to it.`);
+    if (!spaces.some((x) => x.spaceId === row.id)) spaces.push({ spaceId: row.id, role: sp.role });
+  }
   const groupIds = [...new Set((Array.isArray(b.groupIds) ? b.groupIds : []).map(Number))];
   for (const id of groupIds) if (!db.prepare('SELECT 1 FROM groups WHERE id = ?').get(id)) throw new HttpError(400, '', { groupIds: 'A group could not be found.' });
   let userTypeId = b.userTypeId ? Number(b.userTypeId) : null;
@@ -60,20 +74,21 @@ function readGrant(b, user) {
     // a project admin can bring outsiders into the projects they run, nothing wider
     if (kind !== 'guest') throw new HttpError(403, 'Only Trackr admins can invite members; project admins invite guests.');
     if (groupIds.length || userTypeId) throw new HttpError(403, 'Only Trackr admins choose user types and groups.');
-    if (!projects.length) throw new HttpError(400, '', { projects: 'Choose at least one of your projects to invite them to.' });
+    if (!projects.length && !spaces.length) throw new HttpError(400, '', { projects: 'Choose at least one of your projects or spaces to invite them to.' });
     userTypeId = null;
   }
-  if (kind === 'guest' && !projects.length && !groupIds.length) {
-    throw new HttpError(400, '', { projects: 'A guest only sees what they are given: choose a project or a group.' });
+  if (kind === 'guest' && !projects.length && !groupIds.length && !spaces.length) {
+    throw new HttpError(400, '', { projects: 'A guest only sees what they are given: choose a project, a space or a group.' });
   }
-  return { kind, projects, groupIds, userTypeId, message: String(b.message ?? '').trim().slice(0, 1000) };
+  return { kind, projects, spaces, groupIds, userTypeId, message: String(b.message ?? '').trim().slice(0, 1000) };
 }
 
 function sendInvitation(inv, token) {
   const link = `${publicUrl()}/invite/${token}`;
   const site = getSetting('siteName') || 'Trackr';
   const by = db.prepare('SELECT display_name FROM users WHERE id = ?').get(inv.invited_by)?.display_name ?? 'Someone';
-  const projects = JSON.parse(inv.projects).map((p) => db.prepare('SELECT name FROM projects WHERE id = ?').get(p.projectId)?.name).filter(Boolean);
+  const projects = [...JSON.parse(inv.projects).map((p) => db.prepare('SELECT name FROM projects WHERE id = ?').get(p.projectId)?.name),
+    ...JSON.parse(inv.spaces ?? '[]').map((sp) => db.prepare('SELECT name FROM doc_spaces WHERE id = ?').get(sp.spaceId)?.name)].filter(Boolean);
   const what = projects.length ? ` to work on ${projects.join(', ')}` : '';
   const text = `${by} invited you to ${site}${what}${inv.kind === 'guest' ? ' as a guest' : ''}.\n\n${inv.message ? `"${inv.message}"\n\n` : ''}`
     + `Accept the invitation: ${link}\n\nThe link works for ${DAYS} days. If you weren't expecting it, you can ignore this email.`;
@@ -93,6 +108,7 @@ function issue(email, grant, user) {
   const id = Number(db.prepare(`INSERT INTO invitations (email, token_hash, kind, user_type_id, projects, group_ids, message, invited_by, expires_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(email, sha256(token), grant.kind, grant.userTypeId, JSON.stringify(grant.projects), JSON.stringify(grant.groupIds),
     grant.message, user.id, new Date(Date.now() + DAYS * 86400_000).toISOString()).lastInsertRowid);
+  db.prepare('UPDATE invitations SET spaces = ? WHERE id = ?').run(JSON.stringify(grant.spaces ?? []), id);
   const inv = db.prepare('SELECT * FROM invitations WHERE id = ?').get(id);
   return { inv, link: sendInvitation(inv, token) };
 }
@@ -139,7 +155,7 @@ const manageable = (req) => {
 };
 invitationsApi.post('/:id/resend', (req, res) => {
   const old = manageable(req);
-  const grant = { kind: old.kind, projects: JSON.parse(old.projects), groupIds: JSON.parse(old.group_ids), userTypeId: old.user_type_id, message: old.message };
+  const grant = { kind: old.kind, projects: JSON.parse(old.projects), spaces: JSON.parse(old.spaces ?? '[]'), groupIds: JSON.parse(old.group_ids), userTypeId: old.user_type_id, message: old.message };
   const { inv, link } = tx(() => issue(old.email, grant, db.prepare('SELECT * FROM users WHERE id = ?').get(old.invited_by) ?? req.user));
   res.json({ ...serializeInvitation(inv, req.user), ...(isAdmin(req.user) ? { link } : {}) });
 });
@@ -171,6 +187,9 @@ export function acceptInvitation(inv, { displayName, passwordHash = '' }) {
     if (!db.prepare('SELECT 1 FROM projects WHERE id = ?').get(p.projectId)) continue; // deleted since
     db.prepare('INSERT OR IGNORE INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)').run(p.projectId, id, p.role);
   }
+  for (const sp of JSON.parse(inv.spaces ?? '[]')) {
+    if (db.prepare('SELECT 1 FROM doc_spaces WHERE id = ?').get(sp.spaceId)) db.prepare('INSERT OR IGNORE INTO doc_space_members (space_id, user_id, role) VALUES (?, ?, ?)').run(sp.spaceId, id, sp.role);
+  }
   for (const g of JSON.parse(inv.group_ids)) {
     const grp = db.prepare('SELECT * FROM groups WHERE id = ?').get(g);
     if (grp && !grp.source) db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)').run(g, id);
@@ -185,7 +204,8 @@ invitePublicApi.get('/invitations/:token', (req, res) => {
   const by = db.prepare('SELECT display_name FROM users WHERE id = ?').get(i.invited_by)?.display_name ?? null;
   res.json({
     email: i.email, kind: i.kind, invitedBy: by, message: i.message, siteName: getSetting('siteName') || 'Trackr', expires: i.expires_at,
-    projects: JSON.parse(i.projects).map((p) => db.prepare('SELECT name FROM projects WHERE id = ?').get(p.projectId)?.name).filter(Boolean),
+    projects: [...JSON.parse(i.projects).map((p) => db.prepare('SELECT name FROM projects WHERE id = ?').get(p.projectId)?.name),
+      ...JSON.parse(i.spaces ?? '[]').map((sp) => db.prepare('SELECT name FROM doc_spaces WHERE id = ?').get(sp.spaceId)?.name)].filter(Boolean),
     sso: enabledProviders(),
   });
 });
