@@ -1,0 +1,52 @@
+1
+00:00:00,000 --> 00:00:15,680
+This video shows how to move a SparkyTC test management server into Trackr. Tests, which is SparkyTC, is built into Trackr, so we copy the old server's data across. Where a choice depends on your setup, the written guide has the details.
+
+2
+00:00:16,131 --> 00:00:34,990
+First, gather the connection details of the old server's database. They are in its dot env file: DATABASE_URL, DATABASE_USERNAME and DATABASE_PASSWORD. The database URL holds the host, the port and the database name. That database must accept connections from the Trackr server.
+
+3
+00:00:35,439 --> 00:00:44,570
+In Trackr, open System settings, then Import from SparkyTC. The In Tests now box shows what Tests holds today. Here it is empty.
+
+4
+00:00:45,020 --> 00:01:01,617
+Under Copy from a SparkyTC database, enter the host, the port and the database name from the URL, then the username and password. If the old server runs in Docker on the same computer as Trackr, use host dot docker dot internal as the host.
+
+5
+00:01:02,068 --> 00:01:21,716
+Select Copy data. Everything is copied: projects, test cases, plans, runs, results and builds, with their images and videos. The copy replaces what Tests has now, and nothing changes on the old server. If Tests already has data, Trackr asks you to confirm first, and keeps the old data aside.
+
+6
+00:01:22,165 --> 00:01:36,245
+Trackr shows each step as it copies. A large server can take a few minutes, and you can leave this page open. Tests is unavailable until the copy finishes, and if anything fails, the previous data comes back by itself.
+
+7
+00:01:44,123 --> 00:01:50,416
+When it's done, the page shows what Tests now holds, in projects, test cases, runs, results and users.
+
+8
+00:01:50,866 --> 00:02:04,690
+People sign in to Tests with their Trackr account. Someone whose Trackr email starts with their SparkyTC username keeps their history and role. This page lists who will match, and who still needs an account with that email.
+
+9
+00:02:05,141 --> 00:02:20,714
+There is a second way. Instead of connecting to the database, you can upload a backup. Choose one of the dump files from the old server's backups folder. To get the latest data, make a fresh backup right before, with docker compose run database-backup now.
+
+10
+00:02:21,163 --> 00:02:27,371
+Now open Tests to check the result. The project is here, with its dashboard, and its test cases.
+
+11
+00:02:30,013 --> 00:02:37,352
+Open the test runs. The run from the old server is here, with its results: which cases passed, failed, or were blocked.
+
+12
+00:02:37,977 --> 00:02:46,190
+Bug links from the old server keep their issue keys, and now open in Trackr. They work once those Jira issues have been imported too.
+
+13
+00:02:46,640 --> 00:02:54,917
+That's the SparkyTC migration. Keep the written guide handy for connection problems and for matching people to their old accounts.
+

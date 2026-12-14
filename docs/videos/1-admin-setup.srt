@@ -1,0 +1,56 @@
+1
+00:00:00,000 --> 00:00:15,595
+Welcome. This video walks through setting up a new Trackr server as an administrator. We'll create the admin account, choose the server settings, and then take a quick tour of System settings. Where a choice depends on your project, the written guide explains the options.
+
+2
+00:00:16,047 --> 00:00:29,530
+Open Trackr in your browser. A new server starts on the setup screen. From another computer it first asks for a setup code, which is printed in the server's log. In a browser on the server itself, no code is needed.
+
+3
+00:00:29,980 --> 00:00:40,028
+Step one is the admin account. Enter your name, your email, and a password of at least eight characters, then confirm it. This first account administers Trackr.
+
+4
+00:00:40,479 --> 00:00:59,978
+Step two is the server. Give the site a name. The public address is what your team and the apps use to open Trackr, and the time zone is used for reports. You also choose whether people can create their own accounts, or whether admins add everyone. The guide helps you decide. All of this can be changed later.
+
+5
+00:01:00,429 --> 00:01:14,232
+Step three is email. If you add a mail server address, Trackr sends notifications, and you can send a test message to check it. It's optional. Without it, emails are only written to the server log. We'll skip it for now.
+
+6
+00:01:14,682 --> 00:01:24,858
+Step four is a first project, also optional. Because we're migrating from Jira, we'll skip it. The Jira import creates your projects with their original keys.
+
+7
+00:01:25,315 --> 00:01:32,632
+The last step is a review. Check the summary, and use Edit next to anything you want to change. Then select Finish setup.
+
+8
+00:01:33,086 --> 00:01:40,083
+You're now signed in as the admin. Everything you configure from here is under the gear icon, in System settings.
+
+9
+00:01:40,538 --> 00:01:46,149
+The Server tab holds the settings you just chose, along with the rest of the server's configuration.
+
+10
+00:01:46,601 --> 00:01:54,772
+Sign-in controls how people log in. Here you can connect Google, limit it to your company's domains, and set how long a session lasts.
+
+11
+00:01:55,224 --> 00:02:07,832
+User types decide which parts of Trackr each kind of person sees. Full access is the default, and Stakeholder and Tester are examples. You can edit these, or create types that match your own teams.
+
+12
+00:02:08,285 --> 00:02:23,645
+People is where you add your team. Invite people as members or guests, give them a user type, and optionally add them to projects. It's best to send invitations after the migration, so everyone arrives in a Trackr that already has their work in it.
+
+13
+00:02:24,096 --> 00:02:32,288
+The three import tabs are covered in the next videos: Import from Jira, Import from co-bord, and Import from SparkyTC.
+
+14
+00:02:32,742 --> 00:02:42,833
+That completes the admin set-up. Next, watch the Jira migration video, and keep the written guide open for the decisions on sign-in, access and user types.
+
