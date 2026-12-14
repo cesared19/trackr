@@ -41,7 +41,7 @@ test('field settings: defaults, saving, only lead or admin', async () => {
   assert.deepEqual(sev.options, ['Critical', 'Major', 'Minor', 'Trivial']);
   assert.ok(cfg.resolutions.includes("Won't Do"));
   assert.equal((await call('PUT', '/rest/api/2/project/FLD/fieldconfig', { fields: [{ id: 'severity', on: true, types: null }] }, member)).status, 403);
-  const r = await call('PUT', '/rest/api/2/project/FLD/fieldconfig', { fields: [{ id: 'severity', on: true, types: ['Bug', 'Task'], required: true, options: ['S1', 'S2', 'S3'] }, { id: 'environment', on: false, types: null }] });
+  const r = await call('PUT', '/rest/api/2/project/FLD/fieldconfig', { fields: [{ id: 'severity', on: true, types: ['Bug', 'Task'], options: ['S1', 'S2', 'S3'] }, { id: 'environment', on: false, types: null }] });
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.fields.find((f) => f.id === 'severity').options, ['S1', 'S2', 'S3']);
   assert.equal(r.body.fields.find((f) => f.id === 'environment').on, false);

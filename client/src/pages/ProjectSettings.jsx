@@ -254,6 +254,77 @@ function TypePicker({ value, onChange, disabled, label }) {
   );
 }
 
+const SCREEN_MODES = [['optional', 'Optional'], ['required', 'Required'], ['view', 'Issue only']];
+const NO_REQUIRED = new Set(['priority', 'resolution', 'flagged', 'issuelinks']);
+/**
+ * Fields → Screens: for each field and issue type, whether it's on the Create screen (optional or required) or only
+ * on the issue, to fill in later. Required fields can't be emptied afterwards; the server checks both.
+ */
+function Screens({ meta, projectKey, canEdit, dirty, onSaved }) {
+  const { toast } = useApp();
+  const [draft, setDraft] = useState(meta.screens);
+  const [error, setError] = useState(null);
+  useEffect(() => setDraft(meta.screens), [meta]);
+  if (!draft) return null;
+  const rows = [
+    ...(meta.alwaysOn ?? []).map((f) => ({ id: f.id, name: f.name })),
+    ...meta.fields.filter((f) => f.on).map((f) => ({ id: f.id, name: f.name })),
+    ...meta.custom.filter((c) => c.on).map((c) => ({ id: c.key, name: c.name, custom: true })),
+  ].filter((r) => draft[r.id]);
+  const changed = JSON.stringify(draft) !== JSON.stringify(meta.screens);
+  const set = (id, type, mode) => setDraft((d) => ({ ...d, [id]: { ...d[id], [type]: mode } }));
+  const setRow = (id, mode) => setDraft((d) => ({ ...d, [id]: Object.fromEntries(Object.entries(d[id]).map(([t, m]) => [t, m === 'off' ? m : mode])) }));
+  const save = async () => {
+    try {
+      const m = await api.saveScreens(projectKey, draft);
+      onSaved(m); setError(null); toast('Screens saved', 'success');
+    } catch (e) { setError(e); }
+  };
+  return (
+    <section className="settings-card" id="screens">
+      <div className="section-head"><h2>Screens</h2></div>
+      <p className="muted small">What each issue type asks for when someone creates an issue, and what waits until the issue exists. <strong>Optional</strong>: on Create and on the issue. <strong>Required</strong>: must be filled in to create the issue, and can't be emptied later. <strong>Issue only</strong>: not on Create; set it on the issue (for example Fix versions, or a root cause found later). A dash means that issue type doesn't use the field (change that in the table above). The Jira API's create metadata and issue creation follow these screens too.</p>
+      {dirty && <div className="banner small">Save or discard the field changes above first.</div>}
+      <ErrorBanner error={error} />
+      <div className="table-wrap"><table className="table screens-table">
+        <thead><tr><th>Field</th>{TYPES.map((t) => <th key={t}><span className="cell-user"><IssueTypeIcon type={t} size={14} /> {typeLabel(t)}</span></th>)}{canEdit && <th className="muted small">Whole row</th>}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td><strong>{r.name}</strong>{r.custom && <div className="muted small">project field</div>}</td>
+              {TYPES.map((t) => {
+                const m = draft[r.id][t];
+                if (m === 'off') return <td key={t} className="muted" title={`${typeLabel(t)} doesn't use ${r.name}`}>—</td>;
+                return (
+                  <td key={t}>
+                    <Select value={m} disabled={!canEdit} onChange={(e) => set(r.id, t, e.target.value)} aria-label={`${r.name} for ${typeLabel(t)}`}>
+                      {SCREEN_MODES.filter(([k]) => k !== 'required' || !NO_REQUIRED.has(r.id)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </Select>
+                  </td>
+                );
+              })}
+              {canEdit && (
+                <td>
+                  <Select value="" onChange={(e) => e.target.value && setRow(r.id, e.target.value)} aria-label={`${r.name} for every issue type`}>
+                    <option value="">Set all…</option>
+                    {SCREEN_MODES.filter(([k]) => k !== 'required' || !NO_REQUIRED.has(r.id)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </Select>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      {canEdit && (
+        <div className="btn-row">
+          <button className="btn btn-primary" disabled={!changed} onClick={save}>Save screens</button>
+          {changed && <button className="btn btn-subtle" onClick={() => setDraft(meta.screens)}>Discard changes</button>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Fields({ projectKey, canEdit }) {
   const { toast } = useApp();
   const [meta, setMeta] = useState(null);
@@ -284,11 +355,11 @@ function Fields({ projectKey, canEdit }) {
 
   return (
     <div className="fields-settings">
-      <p className="muted">Choose the fields this project uses and which issue types show them. Turning a field off hides it from the issue screens; values already saved are kept, so you can turn it back on. Summary, description, status, assignee, reporter, sprint and parent are always on.</p>
+      <p className="muted">Choose the fields this project uses and which issue types show them. Turning a field off hides it from the issue screens; values already saved are kept, so you can turn it back on. Summary, description, status, assignee, reporter, sprint and parent are always on. Which fields are required, and which wait until the issue exists, is set per issue type under <a href="#screens">Screens</a>.</p>
       <ErrorBanner error={error} />
       <section className="settings-card">
         <div className="table-wrap"><table className="table fields-table">
-          <thead><tr><th>Field</th><th>Used</th><th>Issue types</th><th>Required</th></tr></thead>
+          <thead><tr><th>Field</th><th>Used</th><th>Issue types</th></tr></thead>
           <tbody>
             {draft.map((f) => (
               <tr key={f.id} className={f.on ? '' : 'off'}>
@@ -301,9 +372,6 @@ function Fields({ projectKey, canEdit }) {
                 </td>
                 <td><Switch checked={f.on} disabled={!canEdit} label={`Use ${f.name}`} onChange={(on) => set(f.id, { on })} /></td>
                 <td><TypePicker value={f.types} disabled={!canEdit || !f.on} label={`Issue types for ${f.name}`} onChange={(types) => set(f.id, { types })} /></td>
-                <td>{['resolution', 'flagged', 'issuelinks'].includes(f.id) ? <span className="muted small">—</span> : (
-                  <input type="checkbox" checked={f.required} disabled={!canEdit || !f.on} aria-label={`${f.name} is required`} onChange={(e) => set(f.id, { required: e.target.checked })} />
-                )}</td>
               </tr>
             ))}
           </tbody>
@@ -342,6 +410,7 @@ function Fields({ projectKey, canEdit }) {
           </table></div>
         )}
       </section>
+      <Screens meta={meta} projectKey={projectKey} canEdit={canEdit && !dirty} dirty={dirty} onSaved={(m) => { setMeta(m); setDraft(m.fields); fieldMetaChanged(projectKey); }} />
       {editing && <CustomFieldForm projectKey={projectKey} field={editing.id ? editing : null} onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); fieldMetaChanged(projectKey); load(); }} />}
     </div>

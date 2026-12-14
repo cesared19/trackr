@@ -373,6 +373,7 @@ addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was cl
 
 // Jira-style fields a project can turn on or off (see fields.js)
 addColumn('projects', 'field_config', "TEXT NOT NULL DEFAULT '{}'");
+addColumn('projects', 'screens', "TEXT NOT NULL DEFAULT '{}'"); // fields per issue type on Create and on the issue (fields.js)
 addColumn('issues', 'severity', 'TEXT');
 addColumn('issues', 'environment', "TEXT NOT NULL DEFAULT ''");
 addColumn('issues', 'start_date', 'TEXT');

@@ -7,6 +7,7 @@ import {
   RESOLUTIONS, severityOptions, timetracking, parseDuration, formatDuration, issueComponents, issueVersions,
   serializeComponent, serializeVersion, resolveComponents, resolveVersions, setComponents, setVersions,
   issueLinksOf, projectCustomFields, customKey, customValue,
+  assertRequiredOnCreate, assertRequiredOnUpdate,
 } from './fields.js';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -201,6 +202,7 @@ export function createIssue(fields, reporterId) {
     if (type === 'Epic' && parent) throw new HttpError(400, 'Epics cannot have a parent.');
     if (parent && type !== 'Subtask' && parent.type !== 'Epic') throw new HttpError(400, 'Only epics can be the parent of standard issues.');
     if (parent && type === 'Subtask' && ['Epic', 'Subtask'].includes(parent.type)) throw new HttpError(400, 'Sub-tasks must belong to a standard issue.');
+    if (viewer) assertRequiredOnCreate(project, type, fields); // the project's Create screen (Fields → Screens)
 
     const status = fields.status ? resolveStatus(fields.status) : initialStatus(project.id);
     if (fields.status) assertStartStatus(project.id, status);
@@ -241,6 +243,7 @@ const flagValue = (v) => (Array.isArray(v) ? v.length > 0 : !!v && v !== 'false'
 export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
   return tx(() => {
     const row = getIssueRow(keyOrId);
+    if (currentViewer()) assertRequiredOnUpdate(db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id), row.type, fields);
     const set = {};
     const log = [];
     const nameOf = (id) => (id == null ? null : db.prepare('SELECT display_name FROM users WHERE id = ?').get(id)?.display_name);

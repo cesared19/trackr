@@ -69,6 +69,98 @@ export const severityOptions = (projectId) => {
   return fieldConfig(p ?? {}).find((f) => f.id === 'severity').options;
 };
 
+// ---------- screens: what each issue type shows on Create, and on the issue ----------
+// For every field an issue type uses, one of: optional (on Create and on the issue), required (on Create, and it
+// can't be emptied later) or view (only on the issue: filled in later, e.g. Fix versions or Resolution). Fields an
+// issue type doesn't use are 'off'. Kept in `projects.screens` as { fieldId: { IssueType: mode } }, only where they
+// differ from the default (the field's old "required" box, else optional). Description and assignee are always used.
+export const SCREEN_MODES = ['optional', 'required', 'view'];
+export const ALWAYS_ON = [{ id: 'description', name: 'Description' }, { id: 'assignee', name: 'Assignee' }];
+const NO_REQUIRED = new Set(['priority', 'resolution', 'flagged', 'issuelinks']); // always have a value, or none on Create
+
+/** Every field the screens cover: [{ id, name, custom, usedBy(type), required (old default) }]. */
+function screenFields(project) {
+  const sys = fieldConfig(project).map((f) => ({ id: f.id, name: f.name, usedBy: (t) => f.on && (!f.types || f.types.includes(t)), required: f.required }));
+  const custom = projectCustomFields(project.id).map(serializeCustomField)
+    .map((c) => ({ id: c.key, name: c.name, custom: true, usedBy: (t) => c.on && (!c.types || c.types.includes(t)), required: c.required }));
+  return [...ALWAYS_ON.map((f) => ({ ...f, usedBy: () => true, required: false })), ...sys, ...custom];
+}
+
+/** The project's screens, resolved: { fieldId: { IssueType: 'off' | 'optional' | 'required' | 'view' } }. */
+export function screenModes(project) {
+  const stored = json(project.screens || '{}', {});
+  const out = {};
+  for (const f of screenFields(project)) {
+    out[f.id] = {};
+    for (const t of ISSUE_TYPE_NAMES) {
+      const m = stored[f.id]?.[t];
+      out[f.id][t] = !f.usedBy(t) ? 'off' : SCREEN_MODES.includes(m) ? m : f.required && !NO_REQUIRED.has(f.id) ? 'required' : 'optional';
+    }
+  }
+  return out;
+}
+export const screenMode = (project, fieldId, type) => screenModes(project)[fieldId]?.[type] ?? 'optional';
+
+export function saveScreens(project, screens) {
+  if (!screens || typeof screens !== 'object') throw new HttpError(400, 'screens must be an object.');
+  const known = new Map(screenFields(project).map((f) => [f.id, f]));
+  const stored = json(project.screens || '{}', {});
+  for (const [id, byType] of Object.entries(screens)) {
+    const f = known.get(id);
+    if (!f) throw new HttpError(400, `Unknown field: ${id}`);
+    stored[id] = {};
+    for (const [t, m] of Object.entries(byType ?? {})) {
+      if (!ISSUE_TYPE_NAMES.includes(t)) throw new HttpError(400, `Unknown issue type: ${t}`);
+      if (m === 'off') continue; // whether a type uses a field is set above, with the field
+      if (!SCREEN_MODES.includes(m)) throw new HttpError(400, `Choose optional, required or view for ${f.name} on ${t}.`);
+      if (m === 'required' && NO_REQUIRED.has(id)) throw new HttpError(400, `${f.name} can't be required.`, { [id]: 'Optional or view only.' });
+      stored[id][t] = m;
+    }
+  }
+  db.prepare('UPDATE projects SET screens = ? WHERE id = ?').run(JSON.stringify(stored), project.id);
+}
+
+const blank = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'string' && !v.trim());
+/** A field's value in a create or update request, and whether the request mentions it at all. */
+function valueIn(fields, id) {
+  if (id === 'timetracking') {
+    const t = fields.timetracking;
+    const has = t != null || 'originalEstimate' in fields;
+    return { has, value: t?.originalEstimate ?? t?.originalEstimateSeconds ?? fields.originalEstimate };
+  }
+  if (id.startsWith('customfield_')) {
+    if (id in fields) return { has: true, value: fields[id] };
+    if (fields.custom && id in fields.custom) return { has: true, value: fields.custom[id] };
+    return { has: false };
+  }
+  if (id === 'assignee') {
+    if (!('assignee' in fields)) return { has: false };
+    const a = fields.assignee;
+    return { has: true, value: a && typeof a === 'object' ? (a.accountId ?? a.id ?? a.name) : a };
+  }
+  return { has: id in fields, value: fields[id] };
+}
+
+/** Creating an issue: every required field of its type must have a value (Jira's per-field errors when not). */
+export function assertRequiredOnCreate(project, type, fields) {
+  const modes = screenModes(project);
+  const names = new Map(screenFields(project).map((f) => [f.id, f.name]));
+  const missing = Object.keys(modes).filter((id) => modes[id][type] === 'required' && blank(valueIn(fields, id).value));
+  if (missing.length) {
+    throw new HttpError(400, `${missing.map((id) => names.get(id)).join(', ')} ${missing.length === 1 ? 'is' : 'are'} required for a ${type === 'Subtask' ? 'sub-task' : type.toLowerCase()} in ${project.key}.`,
+      Object.fromEntries(missing.map((id) => [id, `${names.get(id)} is required.`])));
+  }
+}
+/** Changing an issue: a required field can't be emptied. */
+export function assertRequiredOnUpdate(project, type, fields) {
+  const modes = screenModes(project);
+  for (const f of screenFields(project)) {
+    if (modes[f.id][type] !== 'required') continue;
+    const { has, value } = valueIn(fields, f.id);
+    if (has && blank(value)) throw new HttpError(400, `${f.name} is required in ${project.key} and can't be left empty.`, { [f.id]: `${f.name} is required.` });
+  }
+}
+
 // ---------- time tracking: Jira durations, 1d = 8h and 1w = 5d ----------
 const UNIT = { w: 5 * 8 * 3600, d: 8 * 3600, h: 3600, m: 60 };
 /** "1w 2d 3h 30m", "1.5h", "90" (minutes) -> seconds; null for empty. */

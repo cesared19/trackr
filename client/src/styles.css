@@ -1390,3 +1390,7 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .wf-names li { display: grid; grid-template-columns: 1fr 260px; gap: 10px; align-items: center; }
 .wf-route { display: inline-flex; align-items: center; gap: 6px; }
 .wf-actions { margin-top: 18px; max-width: 980px; }
+/* Fields → Screens (ProjectSettings.jsx) */
+.screens-table td, .screens-table th { white-space: nowrap; }
+.screens-table .select { min-width: 128px; }
+.screens-table td.muted { text-align: center; }

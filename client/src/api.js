@@ -123,6 +123,7 @@ export const api = {
   // fields a project uses, components, versions, custom fields
   fieldConfig: (key) => request('GET', `${A}/project/${enc(key)}/fieldconfig`),
   saveFieldConfig: (key, fields) => request('PUT', `${A}/project/${enc(key)}/fieldconfig`, { fields }),
+  saveScreens: (key, screens) => request('PUT', `${A}/project/${enc(key)}/fieldconfig`, { screens }),
   createCustomField: (key, b) => request('POST', `${A}/project/${enc(key)}/customfield`, b),
   updateCustomField: (key, id, b) => request('PUT', `${A}/project/${enc(key)}/customfield/${id}`, b),
   deleteCustomField: (key, id) => request('DELETE', `${A}/project/${enc(key)}/customfield/${id}`),

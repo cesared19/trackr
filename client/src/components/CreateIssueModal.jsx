@@ -6,7 +6,7 @@ import LabelsInput, { forgetLabels } from './LabelsInput.jsx';
 import ChipPicker from './ChipPicker.jsx';
 import { PendingFiles, filesFromEvent } from './CommentAttachments.jsx';
 import { CustomFieldInput, IssueSearch, LINK_CHOICES, SeveritySelect, componentOptions, versionOptions } from './IssueFields.jsx';
-import { useFieldMeta, uses, isRequired, customFieldsFor, severityOptions, validDuration } from '../fieldsMeta.js';
+import { useFieldMeta, onCreate, isRequired, customFieldsOnCreate, severityOptions, validDuration } from '../fieldsMeta.js';
 import { ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PRIORITIES, PriorityIcon, UserSelect } from './ui.jsx';
 import Select from './Select.jsx';
 import DatePicker from './DatePicker.jsx';
@@ -47,12 +47,13 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
   }, [f.project]);
 
   const type = f.issuetype;
-  const on = (id) => uses(meta, id, type);
-  const customs = customFieldsFor(meta, type);
+  // the project's Create screen for this issue type: fields that are only on the issue wait until it exists
+  const on = (id) => onCreate(meta, id, type);
+  const customs = customFieldsOnCreate(meta, type);
   const empty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
   // required fields that are still empty, by name
   const missing = [
-    ...[['priority', 'Priority', f.priority], ['severity', 'Severity', f.severity], ['labels', 'Labels', f.labels], ['components', 'Components', f.components],
+    ...[['description', 'Description', f.description.trim()], ['assignee', 'Assignee', f.assignee], ['priority', 'Priority', f.priority], ['severity', 'Severity', f.severity], ['labels', 'Labels', f.labels], ['components', 'Components', f.components],
       ['fixVersions', 'Fix versions', f.fixVersions], ['versions', 'Affects versions', f.versions], ['storyPoints', 'Story points', f.storyPoints],
       ['environment', 'Environment', f.environment], ['startDate', 'Start date', f.startDate], ['duedate', 'Due date', f.duedate],
       ['timetracking', 'Original estimate', f.originalEstimate]].filter(([id, , v]) => isRequired(meta, id, type) && empty(v)).map(([, n]) => n),
@@ -144,10 +145,10 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         <label><span>Summary <span className="req">*</span></span>
           <input autoFocus value={f.summary} onChange={set('summary')} maxLength={255} />
         </label>
-        <label>Description
+        {on('description') && <label><span>Description{req('description')}</span>
           <textarea rows={5} value={f.description} onChange={set('description')} placeholder="Add a description…"
             onPaste={(e) => { const list = filesFromEvent(e); if (list.length) { e.preventDefault(); setFiles((x) => [...x, ...list]); } }} />
-        </label>
+        </label>}
         {on('environment') && (
           <label><span>Environment{req('environment')}</span>
             <textarea rows={2} value={f.environment} onChange={set('environment')} placeholder="Device, browser, OS or setup where it happens" />
@@ -168,10 +169,10 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
           <PendingFiles files={files} onRemove={(i) => setFiles(files.filter((_, k) => k !== i))} />
         </div>
         <div className="form-row-2">
-          <label>Assignee
+          {on('assignee') ? <label><span>Assignee{req('assignee')}</span>
             <UserSelect value={f.assignee} onChange={set('assignee')} only={assignable} />
             {(!assignable || assignable.has(user.accountId)) && <button type="button" className="link-btn" onClick={() => setF((s) => ({ ...s, assignee: user.accountId }))}>Assign to me</button>}
-          </label>
+          </label> : <span />}
           <label>Reporter <UserSelect value={f.reporter} onChange={set('reporter')} allowEmpty={false} /></label>
         </div>
         <div className="form-grid">

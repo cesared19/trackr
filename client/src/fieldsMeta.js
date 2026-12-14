@@ -32,14 +32,25 @@ export function useFieldMeta(projectKey) {
   return meta;
 }
 
-/** Whether a field is on for this issue type. Unknown settings (meta not loaded) show the field. */
-export function uses(meta, id, type) {
-  const f = meta?.fields.find((x) => x.id === id);
-  if (!f) return !meta;
-  return f.on && (!f.types || f.types.includes(type));
+/**
+ * How the project's screens show a field for an issue type (Project settings → Fields → Screens): 'off' (not used),
+ * 'optional', 'required' (on Create, and can't be emptied) or 'view' (only on the issue, not on Create).
+ */
+export function screenMode(meta, id, type) {
+  const m = meta?.screens?.[id]?.[type];
+  if (m) return m;
+  if (!meta) return 'optional';
+  const f = meta.fields.find((x) => x.id === id) ?? meta.custom?.find((c) => c.key === id);
+  if (!f) return 'optional';
+  return f.on && (!f.types || f.types.includes(type)) ? (f.required ? 'required' : 'optional') : 'off';
 }
-export const isRequired = (meta, id, type) => uses(meta, id, type) && !!meta?.fields.find((x) => x.id === id)?.required;
-export const customFieldsFor = (meta, type) => (meta?.custom ?? []).filter((c) => c.on && (!c.types || c.types.includes(type)));
+/** Whether a field shows on the issue for this issue type. Unknown settings (meta not loaded) show the field. */
+export const uses = (meta, id, type) => screenMode(meta, id, type) !== 'off';
+/** Whether a field is on the Create screen for this issue type. */
+export const onCreate = (meta, id, type) => ['optional', 'required'].includes(screenMode(meta, id, type));
+export const isRequired = (meta, id, type) => screenMode(meta, id, type) === 'required';
+export const customFieldsFor = (meta, type) => (meta?.custom ?? []).filter((c) => uses(meta, c.key, type));
+export const customFieldsOnCreate = (meta, type) => (meta?.custom ?? []).filter((c) => onCreate(meta, c.key, type));
 export const severityOptions = (meta) => meta?.fields.find((x) => x.id === 'severity')?.options ?? [];
 
 /** "2w 4d 6h 45m" style, as Jira writes durations (1d = 8h, 1w = 5d). */

@@ -12,7 +12,7 @@ import {
 import { adfToText } from '../adf.js';
 import {
   fieldConfig, projectCustomFields, customKey, projectComponents, projectVersions, serializeComponent, serializeVersion,
-  issueComponents, issueVersions, addLink, removeLink, RESOLUTIONS,
+  issueComponents, issueVersions, addLink, removeLink, RESOLUTIONS, screenModes,
 } from '../fields.js';
 import {
   serializeIssuesV3, parseFieldList, ALL_FIELDS, projectV3, allIssueTypes, issueTypeV3, issueTypeName, priorityName,
@@ -217,15 +217,17 @@ v3.get('/project/:key/statuses', (req, res) => {
 // Create metadata (what SparkyTC and similar tools call before creating an issue)
 const createFields = (type, project) => {
   const cfg = Object.fromEntries(fieldConfig(project).map((x) => [x.id, x]));
-  const uses = (id) => cfg[id].on && (!cfg[id].types || cfg[id].types.includes(type));
-  const req = (id) => uses(id) && cfg[id].required;
+  // the project's Create screen for this issue type (Fields → Screens): 'view' fields are left out, like Jira
+  const modes = screenModes(project);
+  const uses = (id) => ['optional', 'required'].includes(modes[id]?.[type]);
+  const req = (id) => modes[id]?.[type] === 'required';
   const f = {
     summary: { required: true, schema: { type: 'string', system: 'summary' }, name: 'Summary', key: 'summary', hasDefaultValue: false, operations: ['set'] },
     issuetype: { required: true, schema: { type: 'issuetype', system: 'issuetype' }, name: 'Issue Type', key: 'issuetype', hasDefaultValue: false, operations: [], allowedValues: [issueTypeV3(type)] },
     project: { required: true, schema: { type: 'project', system: 'project' }, name: 'Project', key: 'project', hasDefaultValue: false, operations: ['set'] },
-    description: { required: false, schema: { type: 'string', system: 'description' }, name: 'Description', key: 'description', hasDefaultValue: false, operations: ['set'] },
+    description: { required: req('description'), schema: { type: 'string', system: 'description' }, name: 'Description', key: 'description', hasDefaultValue: false, operations: ['set'] },
     reporter: { required: false, schema: { type: 'user', system: 'reporter' }, name: 'Reporter', key: 'reporter', hasDefaultValue: true, operations: ['set'] },
-    assignee: { required: false, schema: { type: 'user', system: 'assignee' }, name: 'Assignee', key: 'assignee', hasDefaultValue: false, operations: ['set'] },
+    assignee: { required: req('assignee'), schema: { type: 'user', system: 'assignee' }, name: 'Assignee', key: 'assignee', hasDefaultValue: false, operations: ['set'] },
     priority: { required: false, schema: { type: 'priority', system: 'priority' }, name: 'Priority', key: 'priority', hasDefaultValue: true, operations: ['set'], allowedValues: PRIORITIES.map(priorityV3), defaultValue: priorityV3('Medium') },
     labels: { required: false, schema: { type: 'array', items: 'string', system: 'labels' }, name: 'Labels', key: 'labels', hasDefaultValue: false, operations: ['add', 'set', 'remove'] },
     duedate: { required: false, schema: { type: 'date', system: 'duedate' }, name: 'Due date', key: 'duedate', hasDefaultValue: false, operations: ['set'] },
@@ -243,13 +245,11 @@ const createFields = (type, project) => {
     issuelinks: { required: false, schema: { type: 'array', items: 'issuelinks', system: 'issuelinks' }, name: 'Linked Issues', key: 'issuelinks', hasDefaultValue: false, operations: ['add', 'copy'] },
   };
   const ids = { [SEVERITY_FIELD]: 'severity', components: 'components', fixVersions: 'fixVersions', versions: 'versions', environment: 'environment', startdate: 'startDate', timetracking: 'timetracking', [FLAGGED_FIELD]: 'flagged', issuelinks: 'issuelinks', priority: 'priority', labels: 'labels', duedate: 'duedate', [STORY_POINTS_FIELD]: 'storyPoints' };
-  for (const [k, id] of Object.entries(ids)) if (!uses(id)) delete f[k];
+  for (const [k, id] of Object.entries({ ...ids, description: 'description', assignee: 'assignee' })) if (!uses(id)) delete f[k];
   for (const c of projectCustomFields(project.id)) {
-    if (!c.enabled) continue;
-    const types = c.types ? JSON.parse(c.types) : null;
-    if (types && !types.includes(type)) continue;
+    if (!uses(customKey(c.id))) continue;
     const opts = JSON.parse(c.options);
-    f[customKey(c.id)] = { required: !!c.required, schema: customSchema(c), name: c.name, key: customKey(c.id), hasDefaultValue: false, operations: ['set'],
+    f[customKey(c.id)] = { required: req(customKey(c.id)), schema: customSchema(c), name: c.name, key: customKey(c.id), hasDefaultValue: false, operations: ['set'],
       ...(opts.length && ['select', 'multiselect'].includes(c.type) ? { allowedValues: opts.map((o) => ({ value: o, id: o })) } : {}) };
   }
   return Object.entries(f).map(([fieldId, v]) => ({ fieldId, ...v }));
