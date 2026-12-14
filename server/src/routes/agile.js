@@ -6,6 +6,7 @@ import { db, tx, now, HttpError, bus, afterCommit } from '../db.js';
 import { authenticate } from '../auth.js';
 import { serializeIssues, getIssueRow, updateIssue, serializeStatus, publicUrl } from '../issues.js';
 import { compileJql } from '../jql.js';
+import { projectStatuses } from '../workflows.js';
 import { sprintReport } from '../reports.js';
 
 export const agile = Router();
@@ -77,7 +78,7 @@ agile.get('/board/:key', (req, res, next) => (req.params.key.includes('.') ? nex
 
 agile.get('/board/:key/configuration', (req, res) => {
   const p = getProject(req.params.key);
-  const statuses = db.prepare('SELECT * FROM statuses ORDER BY position').all();
+  const statuses = projectStatuses(p.id); // the board's columns follow the project's workflow
   res.json({
     id: p.id, name: `${p.key} board`, type: p.type, self: `${publicUrl()}/rest/agile/1.0/board/${p.id}/configuration`,
     location: { type: 'project', key: p.key, id: String(p.id) },

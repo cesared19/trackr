@@ -108,6 +108,12 @@ Members have a role: **Viewer** (sees the issues and comments), **Member** (also
 
 The server enforces this everywhere issues show up: issue pages and the v2, v3 and Agile APIs, search and JQL, boards, backlogs and sprints, Insights, dashboard gadgets, labels and the issue picker, attachments, issue links (a link to an issue someone can't see is left out), Docs pages that mention issues, and email notifications. Someone who may only view gets the issue read-only, with a note saying so, and boards and backlogs without dragging, sprint buttons or inline create; Create only offers projects they can work in, and assignee lists only offer people who can work in the project. Admin-made webhooks still see every project.
 
+### Workflows
+
+**Project settings → Workflow** sets which statuses a project uses and how issues move between them. Statuses are the board's columns, in the order you give them, and new issues start in the first; add one by name (a status other projects already use, or a new one with its category: to do, in progress or done). Transitions are a grid: tick where an issue may go (columns) from where it is (rows), or from **Any status**; **Any status to any other** and **Step by step** fill it in for you, and each transition can have a name for the status menu ("Start work", "Send to QA"). If you drop a status that still holds issues, Trackr asks where to move them and records the move in their history.
+
+The workflow is enforced everywhere an issue changes status: the issue view only offers its transitions, boards grey out the columns a card can't go to, and the v2 and v3 issue and transitions APIs refuse other moves with a message that says which move is missing. Boards, the Agile board configuration and `GET /rest/api/{2,3}/project/{key}/statuses` follow the project's statuses. Projects that never change their workflow keep the default: every shared status, and any status to any other. **Use the default workflow** goes back to it. Statuses made in one project's workflow don't become columns in other projects.
+
 ### Docs space access
 
 Docs spaces work the same way, in **Space settings → Access** (and when creating a space):
@@ -342,6 +348,7 @@ trackr/
 │   ├── src/db.js           schema, migrations, transactions
 │   ├── src/auth.js         scrypt passwords, session tokens, Basic auth for scripts
 │   ├── src/issues.js       issue service: validation, hierarchy rules, changelog
+│   ├── src/workflows.js    per-project statuses and transitions, enforced on every status change
 │   ├── src/jql.js          JQL tokenizer → parser → SQL compiler
 │   ├── src/notify.js       email + webhook outbox, delivery worker with retries
 │   ├── src/reports.js      sprint report & burndown rebuilt from the changelog
@@ -487,4 +494,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: a custom workflow editor (you can add statuses with `POST /rest/api/2/status`, and any status can move to any other), permission schemes beyond the three access levels and roles for projects and Docs spaces (no issue-level security), single sign-on with Bitrix24 and in the apps (planned, see docs/SSO-PLAN.md), field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: workflow conditions, validators and screens on transitions (Trackr's workflows are statuses and allowed moves, per project rather than per issue type), permission schemes beyond the three access levels and roles for projects and Docs spaces (no issue-level security), single sign-on with Bitrix24 and in the apps (planned, see docs/SSO-PLAN.md), field configurations per screen (Trackr has one per project), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

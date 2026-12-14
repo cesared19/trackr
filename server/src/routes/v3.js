@@ -18,6 +18,7 @@ import {
   serializeIssuesV3, parseFieldList, ALL_FIELDS, projectV3, allIssueTypes, issueTypeV3, issueTypeName, priorityName,
   priorityV3, statusV3, commentV3, fieldList, searchV3, STORY_POINTS_FIELD, SPRINT_FIELD, STATUS_CATEGORIES, FLAGGED_FIELD, SEVERITY_FIELD, customSchema,
 } from '../jira3.js';
+import { projectStatuses, transitionsFrom } from '../workflows.js';
 import { api as v2 } from './api.js';
 
 export const v3 = Router();
@@ -209,8 +210,7 @@ v3.get('/project/search', (req, res) => {
 });
 v3.get('/project/:key', (req, res) => res.json(projectV3(getProject(req.params.key))));
 v3.get('/project/:key/statuses', (req, res) => {
-  getProject(req.params.key);
-  const statuses = db.prepare('SELECT * FROM statuses ORDER BY position').all().map(statusV3);
+  const statuses = projectStatuses(getProject(req.params.key).id).map(statusV3);
   res.json(allIssueTypes().map((t) => ({ self: t.self, id: t.id, name: t.name, subtask: t.subtask, statuses })));
 });
 
@@ -353,11 +353,10 @@ v3.put('/issue/:key/assignee', (req, res) => {
 
 v3.get('/issue/:key/transitions', (req, res) => {
   const row = getIssueRow(req.params.key);
-  const statuses = db.prepare('SELECT * FROM statuses WHERE id != ? ORDER BY position').all(row.status_id);
   res.json({
     expand: 'transitions',
-    transitions: statuses.map((s) => ({
-      id: String(s.id), name: s.name, to: statusV3(s), hasScreen: false, isGlobal: true, isInitial: false,
+    transitions: transitionsFrom(row.project_id, row.status_id).map(({ id, name, to }) => ({
+      id: String(id), name, to: statusV3(to), hasScreen: false, isGlobal: true, isInitial: false,
       isAvailable: true, isConditional: false, isLooped: false,
     })),
   });
@@ -367,7 +366,7 @@ v3.post('/issue/:key/transitions', (req, res) => {
   const t = req.body?.transition;
   if (!t?.id) throw new HttpError(400, 'Transition id must be specified.');
   const target = db.prepare('SELECT * FROM statuses WHERE id = ?').get(Number(t.id) || -1);
-  if (!target || target.id === row.status_id) throw new HttpError(400, `Transition id '${t.id}' is not valid for this issue.`);
+  if (!target || !transitionsFrom(row.project_id, row.status_id).some((x) => x.id === target.id)) throw new HttpError(400, `Transition id '${t.id}' is not valid for this issue.`);
   tx(() => {
     const fields = fromV3Fields(req.body?.fields ?? {});
     applyUpdateOps(row, req.body?.update, fields, req.user.id);

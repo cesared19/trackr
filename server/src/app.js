@@ -31,6 +31,7 @@ import { scimApi, scimTokensApi } from './scim.js';
 import { invitationsApi, invitePublicApi } from './invitations.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
+import { workflowApi } from './workflows.js';
 import { publicUrl } from './issues.js';
 
 /** Headers every answer carries. Routes that serve files set a stricter Content-Security-Policy of their own. */
@@ -101,6 +102,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/scim-tokens', scimTokensApi); // System settings → Sign-in → Provisioning
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
+  app.use('/rest/trackr/1.0', workflowApi); // project workflows: statuses and transitions
   app.use('/rest/trackr/1.0', accessApi); // project access level and members
   app.use('/rest/trackr/1.0/user-types', userTypesApi); // which parts of Trackr each kind of person sees
   app.use('/rest/docs/1.0', docsApi);      // Docs (Trackr's Confluence)

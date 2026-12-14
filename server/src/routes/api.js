@@ -11,6 +11,7 @@ import { compileJql } from '../jql.js';
 import { currentViewer } from '../viewer.js';
 import { identitiesOf } from '../sso.js';
 import { can, permissionsIn, assertProject, assertIssue, browseSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
+import { projectStatuses, transitionsFrom } from '../workflows.js';
 import { removeStoredFiles } from './attachments.js';
 
 export const api = Router();
@@ -193,11 +194,18 @@ api.put('/issue/:key/assignee', (req, res) => {
   res.json(serializeIssue(updateIssue(req.params.key, { assignee: req.body?.accountId ?? null }, req.user.id)));
 });
 
-// Transitions: any status can move to any other (simplified workflow), same shape as Jira
+// The statuses a project's issues can be in, per issue type (all types share the project's workflow)
+api.get('/project/:key/statuses', (req, res) => {
+  const p = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(req.params.key, Number(req.params.key) || -1);
+  if (!p || !can(req.user, p, 'browse')) throw new HttpError(404, `No project could be found with key '${req.params.key}'.`);
+  const statuses = projectStatuses(p.id).map(serializeStatus);
+  res.json(['Epic', 'Story', 'Task', 'Bug', 'Subtask'].map((name) => ({ id: name, name, subtask: name === 'Subtask', statuses })));
+});
+
+// Transitions: the moves the project's workflow allows from the issue's status (workflows.js), same shape as Jira
 api.get('/issue/:key/transitions', (req, res) => {
   const row = getIssueRow(req.params.key);
-  const statuses = db.prepare('SELECT * FROM statuses WHERE id != ? ORDER BY position').all(row.status_id);
-  res.json({ transitions: statuses.map((s) => ({ id: String(s.id), name: s.name, to: serializeStatus(s) })) });
+  res.json({ transitions: transitionsFrom(row.project_id, row.status_id).map((t) => ({ id: String(t.id), name: t.name, to: serializeStatus(t.to) })) });
 });
 api.post('/issue/:key/transitions', (req, res) => {
   const t = req.body?.transition;

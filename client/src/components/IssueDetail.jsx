@@ -20,7 +20,7 @@ import DatePicker from './DatePicker.jsx';
 
 /** Full issue view; used both on /browse/KEY and inside the board/backlog modal. */
 export default function IssueDetail({ issueKey, onClose, onChanged }) {
-  const { user, statuses, toast, openCreate: openCreateAny, version, can, projects } = useApp();
+  const { user, toast, openCreate: openCreateAny, version, can, projects } = useApp();
   const nav = useNavigate();
   const [issue, setIssue] = useState(null);
   const [error, setError] = useState(null);
@@ -28,6 +28,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
   const [sprints, setSprints] = useState([]);
   const [tab, setTab] = useState('comments');
   const [linking, setLinking] = useState(false);
+  const [transitions, setTransitions] = useState(null);
   const attachRef = useRef(null);
   const meta = useFieldMeta(issue?.fields.project.key);
   const assignable = useAssignable(issue?.fields.project.key);
@@ -37,6 +38,8 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
       const i = await api.issue(issueKey);
       setIssue(i);
       setError(null);
+      // the moves the project's workflow allows from this status
+      api.transitions(issueKey).then((t) => setTransitions(t.transitions)).catch(() => setTransitions([]));
       const pk = i.fields.project.key;
       api.epics(pk).then((r) => setEpics(r.values)).catch(() => {});
       api.sprints(pk).then((r) => setSprints(r.values)).catch(() => {});
@@ -176,11 +179,13 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           <Dropdown trigger={({ toggle }) => (
             <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle}>{f.status.name} ▾</button>
           )}>
-            {statuses.filter((s) => s.id !== f.status.id).map((s) => (
-              <button key={s.id} data-close className="menu-item" onClick={() => transition(s.id)}>
-                <span className="muted">→</span> <StatusLozenge status={s} />
+            {(transitions ?? []).map((t) => (
+              <button key={t.id} data-close className="menu-item" onClick={() => transition(t.id)}>
+                {t.name !== t.to.name && <span className="transition-name">{t.name}</span>}
+                <span className="muted">→</span> <StatusLozenge status={t.to} />
               </button>
             ))}
+            {transitions && !transitions.length && <div className="menu-note muted small">The workflow has no moves from {f.status.name}.</div>}
           </Dropdown>
           {f.resolution && !(on('resolution') && isDone) && <span className="resolved">✓ {f.resolution.name}</span>}
           {on('resolution') && isDone && meta && (

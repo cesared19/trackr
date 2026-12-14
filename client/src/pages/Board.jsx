@@ -9,7 +9,7 @@ import Select from '../components/Select.jsx';
 
 export default function Board() {
   const { projectKey } = useParams();
-  const { statuses, user, users, projects, toast, version } = useApp();
+  const { user, users, projects, toast, version } = useApp();
   // people who may only view the project can open cards but not drag them
   const canWork = projects.find((p) => p.key === projectKey)?.myPermissions?.work !== false;
   const project = projects.find((p) => p.key === projectKey);
@@ -24,7 +24,16 @@ export default function Board() {
   const [dragKey, setDragKey] = useState(null);
   const [completing, setCompleting] = useState(false);
 
+  const [workflow, setWorkflow] = useState(null);
   const load = useCallback(() => api.boardIssues(projectKey).then((d) => { setData(d); setError(null); }).catch(setError), [projectKey]);
+  // the columns and the moves between them come from the project's workflow
+  useEffect(() => { api.workflow(projectKey).then(setWorkflow).catch(setError); }, [projectKey, version]);
+  const statuses = workflow?.statuses ?? [];
+  /** The statuses an issue in `fromId` may move to. */
+  const targets = useCallback((fromId) => new Set((workflow?.transitions ?? []).filter((t) => (t.from == null || t.from === fromId) && t.to !== fromId).map((t) => t.to)), [workflow]);
+  const dragFrom = dragKey && data?.issues.find((i) => i.key === dragKey)?.fields.status.id;
+  const allowed = dragFrom ? targets(dragFrom) : null;
+  const canDropIn = (statusId) => !allowed || statusId === dragFrom || allowed.has(statusId);
   useEffect(() => { load(); }, [load, version]);
   useEffect(() => localStorage.setItem('trackr.groupBy', groupBy), [groupBy]);
 
@@ -63,6 +72,7 @@ export default function Board() {
     if (!key) return;
     const issue = data.issues.find((i) => i.key === key);
     if (!issue) return;
+    if (issue.fields.status.id !== statusId && !targets(issue.fields.status.id).has(statusId)) return;
     const status = statuses.find((s) => s.id === statusId);
     // optimistic update
     setData((d) => ({ ...d, issues: d.issues.map((i) => (i.key === key ? { ...i, fields: { ...i.fields, status } } : i)) }));
@@ -74,7 +84,7 @@ export default function Board() {
   };
 
   if (error) return <div className="page"><ErrorBanner error={error} /></div>;
-  if (!data || !project) return <div className="page"><Spinner /></div>;
+  if (!data || !project || !workflow) return <div className="page"><Spinner /></div>;
   const sprint = data.sprint;
   const daysLeft = sprint?.endDate ? Math.ceil((Date.parse(sprint.endDate) - Date.now()) / 864e5) : null;
 
@@ -133,8 +143,9 @@ export default function Board() {
                 {lane.title && <div className="swimlane-head">{lane.user !== undefined && <Avatar user={lane.user} size={20} />} {lane.title} <span className="muted small">({lane.issues.length} issue{lane.issues.length === 1 ? '' : 's'})</span></div>}
                 <div className="board-columns">
                   {statuses.map((s) => (
-                    <div key={s.id} className={`board-col ${dragKey ? 'droppable' : ''}`}
-                      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); drop(s.id); }}>
+                    <div key={s.id} className={`board-col ${dragKey ? (canDropIn(s.id) ? 'droppable' : 'no-drop') : ''}`} data-status={s.name}
+                      title={dragKey && !canDropIn(s.id) ? `The workflow has no move from ${statuses.find((x) => x.id === dragFrom)?.name} to ${s.name}` : undefined}
+                      onDragOver={(e) => { if (canDropIn(s.id)) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(s.id); }}>
                       {lane.issues.filter((i) => i.fields.status.id === s.id).map((i) => (
                         <Card key={i.key} issue={i} onOpen={() => select(i.key)} dragging={dragKey === i.key} canDrag={canWork}
                           onDragStart={() => setDragKey(i.key)} onDragEnd={() => setDragKey(null)}

@@ -3,6 +3,7 @@
 // Two steps, like Jira's own CSV importer: analyze() shows what will happen; importJira() does it in one transaction.
 import { db, tx, now, HttpError } from './db.js';
 import { severityOptions, linkType } from './fields.js';
+import { adoptIssueStatuses } from './workflows.js';
 import { pickColor } from './auth.js';
 
 // ---------- CSV ----------
@@ -585,6 +586,8 @@ export function importJira(text, { people = {}, projects: projectOptions = {}, a
     }
     if (!stats.issues && !stats.updated && !stats.issueLinks) throw new HttpError(400, 'Nothing to import: every issue in this file was skipped (they may already be in Trackr).');
   });
+  // projects with their own workflow take in the statuses the imported issues use
+  for (const p of db.prepare('SELECT id FROM projects').all()) adoptIssueStatuses(p.id);
   for (const [key, list] of severityAdded) warnings.push({ key, reason: `Severities added to the project's options: ${[...new Set(list)].join(', ')}` });
   return { ...stats, skipped, warnings };
 }

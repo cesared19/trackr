@@ -2,6 +2,7 @@ import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 import { getSetting } from './settings.js';
 import { currentViewer } from './viewer.js';
 import { assertProject, canBrowseIssueId, can } from './permissions.js';
+import { assertStartStatus, assertTransition, initialStatus } from './workflows.js';
 import {
   RESOLUTIONS, severityOptions, timetracking, parseDuration, formatDuration, issueComponents, issueVersions,
   serializeComponent, serializeVersion, resolveComponents, resolveVersions, setComponents, setVersions,
@@ -201,7 +202,8 @@ export function createIssue(fields, reporterId) {
     if (parent && type !== 'Subtask' && parent.type !== 'Epic') throw new HttpError(400, 'Only epics can be the parent of standard issues.');
     if (parent && type === 'Subtask' && ['Epic', 'Subtask'].includes(parent.type)) throw new HttpError(400, 'Sub-tasks must belong to a standard issue.');
 
-    const status = fields.status ? resolveStatus(fields.status) : db.prepare('SELECT * FROM statuses ORDER BY position LIMIT 1').get();
+    const status = fields.status ? resolveStatus(fields.status) : initialStatus(project.id);
+    if (fields.status) assertStartStatus(project.id, status);
     const number = project.issue_counter + 1;
     db.prepare('UPDATE projects SET issue_counter = ? WHERE id = ?').run(number, project.id);
     const maxRank = db.prepare('SELECT COALESCE(MAX(rank), 0) AS r FROM issues WHERE project_id = ?').get(project.id).r;
@@ -304,6 +306,7 @@ export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
     }
     if ('status' in fields) {
       const s = resolveStatus(fields.status);
+      assertTransition(row.project_id, row.status_id, s); // the project's workflow decides which moves exist
       const old = db.prepare('SELECT name FROM statuses WHERE id = ?').get(row.status_id).name;
       change('status_id', 'status', row.status_id, s.id, old, s.name, true);
       if (s.id !== row.status_id) {

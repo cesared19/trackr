@@ -9,8 +9,9 @@ import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import { GroupIcon, KIND, flatTree, groupTree } from './Groups.jsx';
 import InviteModal, { PendingInvitations } from '../components/InviteModal.jsx';
+import Workflow from './Workflow.jsx';
 
-const TABS = [['details', 'Details'], ['access', 'Access'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
+const TABS = [['details', 'Details'], ['access', 'Access'], ['workflow', 'Workflow'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 const typeLabel = (t) => (t === 'Subtask' ? 'Sub-task' : t);
 const CUSTOM_TYPES = {
@@ -58,6 +59,7 @@ export default function ProjectSettings() {
       {!canEdit && <div className="banner">Only this project's admins can change these settings.</div>}
       {tab === 'details' && <Details p={p} setP={setP} canEdit={canEdit} />}
       {tab === 'access' && <Access p={p} setP={setP} canEdit={canEdit} />}
+      {tab === 'workflow' && <Workflow projectKey={p.key} canEdit={canEdit} />}
       {tab === 'fields' && <Fields projectKey={p.key} canEdit={canEdit} />}
       {tab === 'components' && <Components projectKey={p.key} canEdit={canEdit} />}
       {tab === 'versions' && <Versions projectKey={p.key} canEdit={canEdit} />}

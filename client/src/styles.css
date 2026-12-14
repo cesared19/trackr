@@ -272,6 +272,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .board-col { background: var(--bg-sunken); padding: 4px 8px 24px; min-height: 120px; display: flex; flex-direction: column; gap: 8px; }
 .swimlane:last-child .board-col, .board-columns:last-child .board-col { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
 .board-col.droppable { outline: 2px dashed var(--border-strong); outline-offset: -6px; border-radius: var(--radius-xl); }
+.board-col.no-drop { opacity: .5; cursor: not-allowed; background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--text-subtle) 8%, transparent) 10px 20px); }
 .swimlane-head { display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 14px 6px 6px; }
 .card { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 12px; cursor: pointer; transition: box-shadow .15s; }
 .card:hover { box-shadow: 0 4px 14px -4px rgba(17, 18, 26, .18); }
@@ -1365,3 +1366,27 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .space-access-badge.private { background: #fdecec; color: #a12b2b; }
 .space-access-badge.limited { background: #fff4dc; color: #7a5300; }
 .space-access .radio-card svg { flex: 0 0 auto; color: var(--gray-600); }
+.menu-item .transition-name { font-weight: 500; margin-right: 2px; }
+.menu-note { padding: 8px 12px; max-width: 240px; }
+/* Project settings → Workflow (Workflow.jsx) */
+.workflow-editor { max-width: 980px; }
+.workflow-editor h2 { margin: 22px 0 8px; font-size: 16px; }
+.wf-statuses { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; max-width: 720px; }
+.wf-status { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.wf-status .select { width: 150px; }
+.wf-order { display: flex; flex-direction: column; }
+.wf-order .icon-btn { height: 16px; padding: 0 4px; }
+.wf-cat { min-width: 80px; text-align: right; }
+.wf-add > input { flex: 1; min-width: 220px; }
+.wf-add > .select { flex: 0 0 150px; min-width: 150px; }
+.wf-grid th, .wf-grid td { text-align: center; white-space: nowrap; }
+.wf-grid th[scope="row"] { text-align: left; }
+.wf-grid tr.wf-any { background: var(--bg-sunken); }
+.wf-cell input { width: 16px; height: 16px; cursor: pointer; }
+.wf-cell input:disabled { cursor: default; opacity: .55; }
+.wf-names { margin-top: 12px; }
+.wf-names summary { cursor: pointer; font-weight: 600; }
+.wf-names ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; max-width: 720px; }
+.wf-names li { display: grid; grid-template-columns: 1fr 260px; gap: 10px; align-items: center; }
+.wf-route { display: inline-flex; align-items: center; gap: 6px; }
+.wf-actions { margin-top: 18px; max-width: 980px; }
