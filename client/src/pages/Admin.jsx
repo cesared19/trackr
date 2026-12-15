@@ -9,6 +9,7 @@ import SparkyImport from './SparkyImport.jsx';
 import UserTypes from './UserTypes.jsx';
 import Groups from './Groups.jsx';
 import SignInSettings from './SignInSettings.jsx';
+import IncomingEmail from './IncomingEmail.jsx';
 import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
 import Select from '../components/Select.jsx';
 
@@ -29,6 +30,7 @@ export default function Admin() {
         <NavLink to="/admin/import-tests" className={({ isActive }) => (isActive ? 'active' : '')}>Import from SparkyTC</NavLink>
         <NavLink to="/admin/webhooks" className={({ isActive }) => (isActive ? 'active' : '')}>Webhooks</NavLink>
         <NavLink to="/admin/email" className={({ isActive }) => (isActive ? 'active' : '')}>Email notifications</NavLink>
+        <NavLink to="/admin/incoming-email" className={({ isActive }) => (isActive ? 'active' : '')}>Incoming email</NavLink>
         <NavLink to="/admin/delivery" className={({ isActive }) => (isActive ? 'active' : '')}>Delivery log</NavLink>
       </div>
       {section === 'server' && <ServerSettings />}
@@ -40,6 +42,7 @@ export default function Admin() {
       {section === 'import-tests' && <SparkyImport />}
       {section === 'webhooks' && <Webhooks />}
       {section === 'email' && <Email />}
+      {section === 'incoming-email' && <IncomingEmail />}
       {section === 'delivery' && <DeliveryLog />}
     </div>
   );

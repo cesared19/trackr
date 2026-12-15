@@ -42,6 +42,7 @@ const SUITES = [
   ['security', 'issue security levels: who sees an issue'],
   ['ut', 'user types: what each kind of person sees'],
   ['invite', 'inviting guests and members by email'],
+  ['email-in', 'issues and comments from incoming email'],
   ['stock', 'Stock (SparkStock) inside Trackr'],
   ['sso', 'Continue with Google'],
   ['apps-sso', 'Google sign-in from the desktop and mobile apps'],

@@ -6,6 +6,8 @@ const store = new AsyncLocalStorage();
 /** Express middleware: gives each request its own slot. */
 export const viewerScope = (_req, _res, next) => store.run({ user: null }, next);
 export const setViewer = (user) => { const s = store.getStore(); if (s) s.user = user; };
+/** Runs `fn` as if `user` had made the request (background work such as incoming email), with fresh per-request caches. */
+export const runAs = (user, fn) => store.run({ user }, fn);
 /** The signed-in person of the request being handled, or null (background jobs, tests without a request). */
 export const currentViewer = () => store.getStore()?.user ?? null;
 /** A map that lives as long as the request being handled (a fresh one outside requests): for per-request caches. */

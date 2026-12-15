@@ -131,6 +131,19 @@ The workflow is enforced everywhere an issue changes status: the issue view only
 
 **Project settings → Security** keeps some issues to fewer people, like a vulnerability for the security team. A project's admins add levels and their members: people, groups, everyone with at least a project role, the issue's reporter or its assignee. An issue in a level is seen only by its members and the project's admins (and Trackr admins); for everyone else it doesn't exist: search and JQL, boards and backlogs, sprint reports, pickers and labels, links, Docs, Insights, dashboards, email and the v2, v3 and Agile APIs. Sub-tasks follow their parent's level. People pick a level in Create, or with the lock next to Watch on the issue, and only among levels they're in; one level can be the default for new issues. JQL: `level = "Security team"`, `level IS EMPTY`; Jira's `fields.security` and `GET /rest/api/{2,3}/project/{key}/securitylevel` work as in Jira.
 
+### Issues by email
+
+In ⚙ → **System settings → Incoming email**, give Trackr an address (say `trackr@example.com`). Mail to `trackr+KEY@example.com` becomes an issue in project KEY: the subject is the summary, the text the description and attachments its files. Notifications then carry that address as Reply-To, and a reply becomes a comment on the issue its subject names, without the quoted text. Other addresses your provider delivers to the same mailbox (`support@…`) can go to a project as a chosen issue type, and plain mail to a default project.
+
+Mail reaches Trackr either way:
+
+- **A mailbox Trackr reads**: an IMAP address such as `imaps://trackr%40example.com:app-password@imap.gmail.com:993/INBOX`. Trackr reads unread mail every minute and marks it read; **Check now** reads it at once.
+- **A webhook**: **Make a webhook address** gives a URL with a secret token for a mail service to post each raw message to (Mailgun, SendGrid inbound parse with raw MIME, Postmark, a Cloudflare Email Worker).
+
+Senders are matched to Trackr accounts by address and need the same rights as on the web (working in the project, or commenting, and its required fields). Mail from addresses without an account is turned away, without an answer, unless **People without an account → File it** is chosen. Then the **Email** account files it, with the sender at the top, and later mail from that address can comment on those issues. Mail the receiving server found forged (its `Authentication-Results` show DMARC failing, or SPF and DKIM both failing) is turned away, and so are automatic replies, bounces and Trackr's own mail. Each message is handled once. **Recent mail** shows what became of each.
+
+The settings can also come from `TRACKR_INBOUND_ADDRESS`, `TRACKR_IMAP_URL`, `TRACKR_INBOUND_TOKEN`, `TRACKR_INBOUND_PROJECT` and `TRACKR_INBOUND_UNKNOWN` (`reject` or `accept`).
+
 ### Docs space access
 
 Docs spaces work the same way, in **Space settings → Access** (and when creating a space):
@@ -301,7 +314,7 @@ Requires Node.js 22.13 or newer. There are no native dependencies; it uses Node'
 npm install
 npm run seed      # optional demo data: 12 users, 2 projects, sprints, issues
 npm run dev       # API on :8080, web UI with hot reload on :5173
-npm test          # API + JQL tests
+npm test          # API + JQL tests (the IMAP test also runs with TRACKR_TEST_IMAP_URL=imap://user:pass@host:port/INBOX)
 ```
 
 Demo login after seeding: `admin@example.com` / `password123` (every `*@example.com` user has the same password).
@@ -385,6 +398,8 @@ trackr/
 │   ├── src/auth.js         scrypt passwords, session tokens, Basic auth for scripts
 │   ├── src/issues.js       issue service: validation, hierarchy rules, changelog
 │   ├── src/workflows.js    per-project statuses and transitions, enforced on every status change
+│   ├── src/securityLevels.js  issue security levels (the checks themselves are in permissions.js)
+│   ├── src/inboundEmail.js issues and comments from email: IMAP mailbox or webhook
 │   ├── src/jql.js          JQL tokenizer → parser → SQL compiler
 │   ├── src/notify.js       email + webhook outbox, delivery worker with retries
 │   ├── src/reports.js      sprint report & burndown rebuilt from the changelog
@@ -530,4 +545,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: workflow conditions, validators and screens on transitions (Trackr's workflows are statuses and allowed moves, per project rather than per issue type), permission schemes beyond access levels, roles and security levels, single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: workflow conditions, validators and screens on transitions (Trackr's workflows are statuses and allowed moves, per project rather than per issue type), permission schemes beyond access levels, roles and security levels, single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

@@ -1401,3 +1401,10 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .level-member { display: inline-flex; align-items: center; gap: 4px; }
 .security-btn.on { color: var(--danger, #c9372c); font-weight: 600; }
 .menu-item.selected { background: var(--primary-soft); }
+/* System settings → Incoming email */
+.incoming-email .settings-card { margin-bottom: 14px; }
+.incoming-email h3 { font-size: 14px; margin: 10px 0 4px; }
+.mail-status { font-weight: 600; }
+.mail-status.issue, .mail-status.comment { color: var(--success, #1f845a); }
+.mail-status.rejected, .mail-status.error { color: var(--danger, #c9372c); }
+.mail-status.ignored { color: var(--text-subtle); }

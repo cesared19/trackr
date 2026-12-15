@@ -5,6 +5,7 @@ import { startOutboxWorker, smtpConfigured } from './notify.js';
 import { currentSetupCode } from './routes/setup.js';
 import { startBuiltinCobord, stopBuiltinCobord } from './builtinCobord.js';
 import { createDocsCollab } from './docsCollab.js';
+import { startMailboxPoller } from './inboundEmail.js';
 import { startBuiltinSparky, stopBuiltinSparky } from './builtinSparky.js';
 
 // Whiteboards start first, so the first request already finds them
@@ -17,6 +18,7 @@ const server = app.listen(port, () => {
   console.log(`Trackr API listening on http://localhost:${port}`);
   // test management (SparkyTC) starts in the background: Java takes a while, Trackr doesn't wait for it
   startBuiltinSparky({ port });
+  startMailboxPoller(); // incoming email, when a mailbox is set
   if (!smtpConfigured()) console.log('Email: no mail server set; notification emails will be logged instead of sent.');
   const code = currentSetupCode();
   if (code) {

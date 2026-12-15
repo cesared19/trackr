@@ -33,6 +33,7 @@ import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 import { workflowApi } from './workflows.js';
 import { securityApi, jiraSecurityApi } from './securityLevels.js';
+import { inboundWebhook, inboundAdmin } from './inboundEmail.js';
 import { publicUrl } from './issues.js';
 
 /** Headers every answer carries. Routes that serve files set a stricter Content-Security-Policy of their own. */
@@ -63,6 +64,7 @@ export function createApp() {
   mountSparky(app); // SparkyTC's web client at /sparkytc, likewise
   mountStock(app);  // SparkStock's web client at /sparkstock, likewise
   app.use('/rest/import/1.0', importer); // Jira CSV import (its own, larger body limit)
+  app.use('/rest/trackr/1.0/inbound-email', inboundWebhook); // mail services post raw messages here (inboundEmail.js)
   // strict: false accepts bare JSON strings, which some Jira endpoints take (e.g. POST .../watchers)
   app.use(express.json({ limit: '2mb', strict: false }));
   app.use(viewerScope);
@@ -106,6 +108,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/scim-tokens', scimTokensApi); // System settings → Sign-in → Provisioning
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
+  app.use('/rest/trackr/1.0/incoming-email', inboundAdmin); // System settings → Incoming email
   app.use('/rest/trackr/1.0', securityApi); // issue security levels
   app.use('/rest/trackr/1.0', workflowApi); // project workflows: statuses and transitions
   app.use('/rest/trackr/1.0', accessApi); // project access level and members

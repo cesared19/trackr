@@ -167,6 +167,8 @@ async function deliver(row) {
   if (row.kind === 'email') {
     const info = await getTransport().sendMail({
       from: mailFrom(), to: row.target,
+      // with incoming email on, replying to a notification comments on the issue (its key is in the subject)
+      ...(getSetting('inboundAddress') ? { replyTo: getSetting('inboundAddress') } : {}),
       subject: payload.subject, text: payload.text, html: payload.html,
     });
     if (!smtpConfigured() && process.env.NODE_ENV !== 'test') console.log(`[email not sent: SMTP_URL not set] to=${row.target} subject="${payload.subject}"`);

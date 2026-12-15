@@ -40,6 +40,12 @@ export const api = {
   setupTestEmail: (b) => request('POST', '/rest/setup/1.0/test-email', b),
   setupCheckCobord: (b) => request('POST', '/rest/setup/1.0/check-cobord', b),
   serverSettings: () => request('GET', '/rest/setup/1.0/settings'),
+  incomingEmail: () => request('GET', '/rest/trackr/1.0/incoming-email'),
+  checkIncomingEmail: () => request('POST', '/rest/trackr/1.0/incoming-email/check'),
+  newIncomingEmailToken: () => request('POST', '/rest/trackr/1.0/incoming-email/token'),
+  deleteIncomingEmailToken: () => request('DELETE', '/rest/trackr/1.0/incoming-email/token'),
+  saveIncomingEmailRoute: (address, b) => request('PUT', `/rest/trackr/1.0/incoming-email/routes/${encodeURIComponent(address)}`, b),
+  deleteIncomingEmailRoute: (address) => request('DELETE', `/rest/trackr/1.0/incoming-email/routes/${encodeURIComponent(address)}`),
   saveServerSettings: (b) => request('PUT', '/rest/setup/1.0/settings', b),
   // moving from Jira
   jiraImportPreview: (csv) => request('POST', '/rest/import/1.0/jira/preview', { csv }),

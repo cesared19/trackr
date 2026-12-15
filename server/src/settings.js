@@ -19,6 +19,14 @@ export const SETTINGS = {
   // who may still sign in with a password once single sign-on is on: everyone, or admins only (sso.js keeps it safe)
   passwordSignIn: { env: 'TRACKR_PASSWORD_SIGNIN', default: 'everyone', check: (v) => ['everyone', 'admins'].includes(v) || 'Use everyone or admins.' },
   cobordSsoSecret: { env: 'COBORD_SSO_SECRET', secret: true, check: (v) => v.length >= 16 || 'Use at least 16 characters.' },
+  // incoming email (inboundEmail.js): the address people write to (trackr+KEY@… files into project KEY; notifications
+  // say to reply to it), the mailbox Trackr reads, the webhook's token, the project for mail to the plain address,
+  // and whether mail from people without an account is filed (reported by the Email account) or turned away
+  inboundAddress: { env: 'TRACKR_INBOUND_ADDRESS', check: (v) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v) || 'Use a plain address like trackr@example.com.', clean: (v) => v.trim().toLowerCase() },
+  imapUrl: { env: 'TRACKR_IMAP_URL', secret: true, check: (v) => /^imaps?:\/\/\S+$/i.test(v) || 'Use imaps://user:password@imap.example.com:993/INBOX.' },
+  inboundToken: { env: 'TRACKR_INBOUND_TOKEN', secret: true, check: (v) => v.length >= 24 || 'Use at least 24 characters.' },
+  inboundProject: { env: 'TRACKR_INBOUND_PROJECT', check: (v) => /^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(v) || 'Use a project key.', clean: (v) => v.trim().toUpperCase() },
+  inboundUnknown: { env: 'TRACKR_INBOUND_UNKNOWN', default: 'reject', check: (v) => ['reject', 'accept'].includes(v) || 'Use reject or accept.' },
 };
 
 const fromEnv = (key) => {

@@ -169,6 +169,7 @@ export default function Layout() {
               <Link data-close to="/admin/server" className="menu-item">Server settings</Link>
               <Link data-close to="/admin/webhooks" className="menu-item">Webhooks & integrations</Link>
               <Link data-close to="/admin/email" className="menu-item">Email notifications</Link>
+              <Link data-close to="/admin/incoming-email" className="menu-item">Incoming email</Link>
               <Link data-close to="/admin/delivery" className="menu-item">Delivery log</Link>
               <Link data-close to="/admin/user-types" className="menu-item">User types</Link>
               <Link data-close to="/admin/groups" className="menu-item">Groups and teams</Link>
