@@ -12,6 +12,7 @@ import SignInSettings from './SignInSettings.jsx';
 import IncomingEmail from './IncomingEmail.jsx';
 import { CobordSection, EmailSection, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
 import Select from '../components/Select.jsx';
+import AuditLog from './AuditLog.jsx';
 
 export default function Admin() {
   const { section = 'server' } = useParams();
@@ -32,6 +33,7 @@ export default function Admin() {
         <NavLink to="/admin/email" className={({ isActive }) => (isActive ? 'active' : '')}>Email notifications</NavLink>
         <NavLink to="/admin/incoming-email" className={({ isActive }) => (isActive ? 'active' : '')}>Incoming email</NavLink>
         <NavLink to="/admin/delivery" className={({ isActive }) => (isActive ? 'active' : '')}>Delivery log</NavLink>
+        <NavLink to="/admin/audit" className={({ isActive }) => (isActive ? 'active' : '')}>Audit log</NavLink>
       </div>
       {section === 'server' && <ServerSettings />}
       {section === 'user-types' && <UserTypes />}
@@ -44,6 +46,7 @@ export default function Admin() {
       {section === 'email' && <Email />}
       {section === 'incoming-email' && <IncomingEmail />}
       {section === 'delivery' && <DeliveryLog />}
+      {section === 'audit' && <AuditLog />}
     </div>
   );
 }

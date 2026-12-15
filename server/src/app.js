@@ -35,6 +35,7 @@ import { workflowApi } from './workflows.js';
 import { securityApi, jiraSecurityApi } from './securityLevels.js';
 import { inboundWebhook, inboundAdmin } from './inboundEmail.js';
 import { automationApi, wireAutomation } from './automation.js';
+import { auditTrail, auditApi } from './audit.js';
 import { searchApi } from './search.js';
 import { publicUrl } from './issues.js';
 
@@ -62,6 +63,7 @@ export function createApp() {
   // comes from X-Forwarded-For; a proxy anywhere else isn't believed.
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
   app.use(securityHeaders);
+  app.use(auditTrail); // the audit log: watches admin changes and sign-ins (audit.js)
   // co-bord's API and real-time socket go straight through (before the body is parsed)
   app.cobordProxy = mountCobord(app);
   mountSparky(app); // SparkyTC's web client at /sparkytc, likewise
@@ -112,6 +114,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
   app.use('/rest/trackr/1.0/incoming-email', inboundAdmin); // System settings → Incoming email
+  app.use('/rest/trackr/1.0/audit', auditApi); // System settings → Audit log, and a project's own
   app.use('/rest/trackr/1.0/search', searchApi); // one search box for everything
   app.use('/rest/trackr/1.0', automationApi); // project automation rules
   app.use('/rest/trackr/1.0', securityApi); // issue security levels

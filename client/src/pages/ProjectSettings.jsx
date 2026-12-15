@@ -13,8 +13,9 @@ import Workflow from './Workflow.jsx';
 import SecurityLevels from './SecurityLevels.jsx';
 import PermissionScheme from './PermissionScheme.jsx';
 import Automation from './Automation.jsx';
+import AuditLog from './AuditLog.jsx';
 
-const TABS = [['details', 'Details'], ['access', 'Access'], ['permissions', 'Permissions'], ['workflow', 'Workflow'], ['automation', 'Automation'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
+const TABS = [['details', 'Details'], ['access', 'Access'], ['permissions', 'Permissions'], ['workflow', 'Workflow'], ['automation', 'Automation'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions'], ['audit', 'Audit log']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 const typeLabel = (t) => (t === 'Subtask' ? 'Sub-task' : t);
 const CUSTOM_TYPES = {
@@ -69,6 +70,7 @@ export default function ProjectSettings() {
       {tab === 'fields' && <Fields projectKey={p.key} canEdit={canEdit} />}
       {tab === 'components' && <Components projectKey={p.key} canEdit={canEdit} />}
       {tab === 'versions' && <Versions projectKey={p.key} canEdit={canEdit} />}
+      {tab === 'audit' && (canEdit ? <AuditLog projectKey={p.key} /> : <p className="muted">Only the project's admins see its audit log.</p>)}
     </div>
   );
 }

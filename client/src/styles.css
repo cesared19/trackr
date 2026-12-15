@@ -1486,3 +1486,10 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .sp-empty { padding: 14px 16px; }
 .sp-foot { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Audit log */
+.audit-filters { gap: 8px; flex-wrap: wrap; align-items: center; }
+.audit-filters .datepicker { width: auto; }
+.audit-table tbody tr { cursor: pointer; }
+.audit-table tbody tr:hover { background: var(--hover, rgba(0,0,0,.03)); }
+.audit-details { margin-top: 4px; white-space: pre-wrap; word-break: break-word; }

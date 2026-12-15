@@ -126,6 +126,12 @@ export const api = {
   deleteAutomationRule: (key, id) => request('DELETE', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}`),
   automationRuns: (key, id) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}/runs`),
   runAutomationRule: (key, id, b) => request('POST', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}/run`, b),
+  auditLog: (o) => request('GET', `/rest/trackr/1.0/audit?${new URLSearchParams(o)}`),
+  auditCsv: async (o) => {
+    const res = await fetch(`/rest/trackr/1.0/audit?${new URLSearchParams({ ...o, format: 'csv' })}`, { headers: { authorization: `Bearer ${getToken()}` } });
+    if (!res.ok) throw new ApiError(res.status, 'Could not download the audit log');
+    return res.blob();
+  },
   permissionScheme: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/permissions`),
   savePermissionScheme: (key, permissions) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/permissions`, { permissions }),
   securityLevels: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/security-levels`),

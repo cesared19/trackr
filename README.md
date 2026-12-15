@@ -135,6 +135,22 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 Rules act as the built-in **Automation** account, so their changes show in history and notifications like anyone's, and workflow validators still apply. A failing action undoes its whole run. What a rule changes never starts another rule, so rules can't loop. Each rule has an on/off switch, **Run now** (on an issue, or for a scheduled rule on what its JQL finds) and a **run log** of what it did, didn't match or failed at.
 
+### Audit log
+
+**System settings → Audit log** records who changed what, and when, from which address:
+
+- sign-ins (password and single sign-on), failed and blocked attempts, and sign-outs;
+- people, user types, groups, Google group sync, invitations and SCIM provisioning;
+- projects: created, changed or deleted, plus access, members, permissions, workflows, fields and screens, security levels and automation rules;
+- Docs space access and page restrictions;
+- server, sign-in and incoming-email settings;
+- API, SCIM and feed tokens, and webhooks;
+- imports and deleted issues (with their summary).
+
+Only successful changes are logged; reads are not. Secret values (passwords, tokens, keys, mail server addresses) are never written down, only which setting changed.
+
+You can filter by category, text and dates, open a line to see its details, and download CSV. Each project's admins see that project's lines in **Project settings → Audit log**. Lines are kept for `TRACKR_AUDIT_DAYS` days (default 400). The API is `GET /rest/trackr/1.0/audit?category=&q=&actor=&from=&to=&project=&before=&limit=&format=csv`.
+
 ### Search
 
 Press **Ctrl+K** (⌘K on a Mac) anywhere, or click the search field in the top bar. Results appear as you type: issues (with the matching text highlighted), Docs pages and blog posts, test cases, Stock devices, projects, spaces, saved filters and people. You only see what you may open.

@@ -48,6 +48,7 @@ const SUITES = [
   ['email-in', 'issues and comments from incoming email'],
   ['stock', 'Stock (SparkStock) inside Trackr'],
   ['search', 'the search palette: everything, as you type'],
+  ['audit', 'the audit log: system-wide and per project, filters, CSV'],
   ['sso', 'Continue with Google'],
   ['apps-sso', 'Google sign-in from the desktop and mobile apps'],
   ['gsync', 'Google Workspace groups kept in step'],
