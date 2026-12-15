@@ -35,6 +35,7 @@ const SUITES = [
   ['wf', 'workflow editor, board columns and transitions'],
   ['docs', 'Docs: spaces, pages, templates, editor, issues, history, export'],
   ['space', 'Docs space access: private, limited, viewers'],
+  ['blog', 'Docs blog posts and page and space analytics'],
   ['live', 'Docs live co-editing between two people'],
   ['wb-live', 'whiteboards edited by two people at once'],
   ['perm', 'project access levels and roles'],

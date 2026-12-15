@@ -60,7 +60,7 @@ function contentV1(p, expand = '') {
   const space = db.prepare('SELECT * FROM doc_spaces WHERE id = ?').get(p.space_id);
   const v = db.prepare('SELECT * FROM doc_page_versions WHERE page_id = ? AND version = ?').get(p.id, p.version);
   const out = {
-    id: String(p.id), type: 'page', status: p.status, title: p.title,
+    id: String(p.id), type: p.kind ?? 'page', status: p.status, title: p.title,
     space: spaceV1(space),
     version: { by: knownUser(p.updated_by), when: p.updated_at, number: p.version, message: v?.message ?? '', minorEdit: !!v?.minor },
     history: { latest: true, createdBy: knownUser(p.created_by), createdDate: p.created_at },
@@ -200,7 +200,7 @@ export function compileCql(cql, user) {
       return op === '!~' ? !hit : hit;
     };
     switch (field) {
-      case 'type': return (p) => match(p.__type ?? 'page');
+      case 'type': return (p) => match(p.kind ?? 'page');
       case 'space': case 'space.key': return (p) => match(spaceKeyOf(p.space_id));
       case 'space.id': return (p) => match(p.space_id);
       case 'id': case 'content': return (p) => match(p.id);
@@ -278,15 +278,18 @@ wikiV1.post('/space', (req, res) => {
 });
 wikiV1.get('/space/:key/content', (req, res) => {
   const s = docs.viewableSpace(req.params.key, req.user);
-  const rows = pageRows(req.user, "space_id = ? AND status = 'current'", [s.id]);
   const start = num(req.query.start, 0); const limit = num(req.query.limit, 25);
-  res.json({ page: { results: paged(rows, start, limit).map((p) => contentV1(p, req.query.expand ?? '')), start, limit, size: rows.length } });
+  const of = (kind) => {
+    const rows = pageRows(req.user, "space_id = ? AND status = 'current' AND kind = ?", [s.id, kind]);
+    return { results: paged(rows, start, limit).map((p) => contentV1(p, req.query.expand ?? '')), start, limit, size: rows.length };
+  };
+  res.json({ page: of('page'), blogpost: of('blogpost') });
 });
 
 wikiV1.get('/content', (req, res) => {
   const { spaceKey, title, type = 'page', status = 'current', expand = '' } = req.query;
-  if (type !== 'page') return res.json({ results: [], start: 0, limit: 25, size: 0 });
-  let rows = pageRows(req.user, 'status = ?', [status]);
+  if (type !== 'page' && type !== 'blogpost') return res.json({ results: [], start: 0, limit: 25, size: 0 });
+  let rows = pageRows(req.user, 'status = ? AND kind = ?', [status, type]);
   if (spaceKey) { const s = docs.viewableSpace(spaceKey, req.user); rows = rows.filter((p) => p.space_id === s.id); }
   if (title) rows = rows.filter((p) => p.title.toLowerCase() === String(title).toLowerCase());
   const start = num(req.query.start, 0); const limit = num(req.query.limit, 25);
@@ -309,7 +312,7 @@ wikiV1.get('/search', (req, res) => {
     results: paged(rows, start, limit).map((p) => {
       const key = spaceKeyOf(p.space_id);
       return {
-        content: { id: String(p.id), type: 'page', status: p.status, title: p.title, _links: { webui: webui(p, key), self: `${base()}/rest/api/content/${p.id}` } },
+        content: { id: String(p.id), type: p.kind ?? 'page', status: p.status, title: p.title, _links: { webui: webui(p, key), self: `${base()}/rest/api/content/${p.id}` } },
         title: p.title, excerpt: excerpt(p.body, 200), url: webui(p, key), entityType: 'content',
         resultGlobalContainer: { title: db.prepare('SELECT name FROM doc_spaces WHERE id = ?').get(p.space_id)?.name, displayUrl: `/spaces/${key}` },
         lastModified: p.updated_at, friendlyLastModified: p.updated_at,
@@ -319,6 +322,17 @@ wikiV1.get('/search', (req, res) => {
   });
 });
 
+// Confluence's page analytics: how many views, and how many different people, optionally since a date
+wikiV1.get(['/analytics/content/:id/views', '/analytics/content/:id/viewers'], (req, res) => {
+  req.params.what = req.path.endsWith('/viewers') ? 'viewers' : 'views';
+  const p = docs.viewablePage(req.params.id, req.user);
+  const since = req.query.fromDate ? String(req.query.fromDate).slice(0, 10) : '0000';
+  const r = db.prepare('SELECT COALESCE(SUM(count),0) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id = ? AND day >= ?').get(p.id, since);
+  // views from before per-day counting began are in the running totals
+  const all = db.prepare('SELECT COALESCE(SUM(count),0) views, COUNT(*) viewers FROM doc_views WHERE page_id = ?').get(p.id);
+  const n = req.query.fromDate ? r[req.params.what] : Math.max(r[req.params.what], all[req.params.what]);
+  res.json({ id: Number(p.id), count: n });
+});
 wikiV1.get('/content/:id', (req, res) => {
   const p = docs.viewablePage(req.params.id, req.user);
   if (req.query.version && Number(req.query.version) !== p.version) {
@@ -337,11 +351,11 @@ wikiV1.post('/content', (req, res) => {
     const p = docs.getPageRow(pageId);
     return res.json(commentV1(db.prepare('SELECT * FROM doc_comments WHERE id = ?').get(Number(c.id)), p));
   }
-  if (b.type && b.type !== 'page') throw new HttpError(400, `Trackr Docs has pages, not ${b.type}s.`);
+  if (b.type && !['page', 'blogpost'].includes(b.type)) throw new HttpError(400, `Trackr Docs has pages and blog posts, not ${b.type}s.`);
   const s = docs.viewableSpace(b.space?.key ?? b.space?.id ?? '', req.user);
   const parentId = b.ancestors?.at(-1)?.id;
   const value = bodyIn(b.body);
-  const page = docs.createPage({ spaceId: s.id, parentId, title: b.title, status: b.status === 'draft' ? 'draft' : 'current', body: incomingBody(value, s.id) }, req.user);
+  const page = docs.createPage({ spaceId: s.id, parentId, title: b.title, status: b.status === 'draft' ? 'draft' : 'current', body: incomingBody(value, s.id), kind: b.type === 'blogpost' ? 'blogpost' : 'page' }, req.user);
   res.json(contentV1(docs.getPageRow(page.id), 'body.storage,version,space,ancestors'));
 });
 
@@ -467,20 +481,24 @@ wikiV2.get('/spaces', (req, res) => {
 wikiV2.get('/spaces/:id', (req, res) => res.json(spaceV2(docs.viewableSpace(req.params.id, req.user))));
 wikiV2.get('/spaces/:id/pages', (req, res) => {
   const s = docs.viewableSpace(req.params.id, req.user);
-  res.json(cursorPage(req, pageRows(req.user, "space_id = ? AND status = 'current'", [s.id]), (p) => pageV2(p, req.query['body-format'])));
+  res.json(cursorPage(req, pageRows(req.user, "space_id = ? AND status = 'current' AND kind = 'page'", [s.id]), (p) => pageV2(p, req.query['body-format'])));
+});
+wikiV2.get('/spaces/:id/blogposts', (req, res) => {
+  const s = docs.viewableSpace(req.params.id, req.user);
+  res.json(cursorPage(req, pageRows(req.user, "space_id = ? AND status = 'current' AND kind = 'blogpost'", [s.id]).reverse(), (p) => pageV2(p, req.query['body-format'])));
 });
 
-wikiV2.get('/pages', (req, res) => {
+wikiV2.get(['/pages', '/blogposts'], (req, res) => {
   const spaceIds = list(req.query['space-id']);
   const ids = list(req.query.id);
   const statuses = list(req.query.status);
-  let rows = pageRows(req.user, statuses.length ? `status IN (${statuses.map(() => '?').join(',')})` : "status = 'current'", statuses);
+  let rows = pageRows(req.user, `kind = ${req.path.startsWith('/blogposts') ? "'blogpost'" : "'page'"} AND ${statuses.length ? `status IN (${statuses.map(() => '?').join(',')})` : "status = 'current'"}`, statuses);
   if (spaceIds.length) rows = rows.filter((p) => spaceIds.includes(String(p.space_id)));
   if (ids.length) rows = rows.filter((p) => ids.includes(String(p.id)));
   if (req.query.title) rows = rows.filter((p) => p.title.toLowerCase() === String(req.query.title).toLowerCase());
   res.json(cursorPage(req, rows, (p) => pageV2(p, req.query['body-format'])));
 });
-wikiV2.get('/pages/:id', (req, res) => {
+wikiV2.get(['/pages/:id', '/blogposts/:id'], (req, res) => {
   let p = docs.viewablePage(req.params.id, req.user);
   if (req.query.version && Number(req.query.version) !== p.version) {
     const v = docs.pageVersion(p.id, req.query.version, req.user);
@@ -488,14 +506,15 @@ wikiV2.get('/pages/:id', (req, res) => {
   }
   res.json(pageV2(p, req.query['body-format']));
 });
-wikiV2.post('/pages', (req, res) => {
+wikiV2.post(['/pages', '/blogposts'], (req, res) => {
   const b = req.body ?? {};
   const s = docs.viewableSpace(b.spaceId ?? '', req.user);
   const value = bodyIn(b.body);
-  const page = docs.createPage({ spaceId: s.id, parentId: b.parentId, title: b.title, status: b.status === 'draft' ? 'draft' : 'current', body: incomingBody(value, s.id) }, req.user);
+  const kind = req.path.startsWith('/blogposts') ? 'blogpost' : 'page';
+  const page = docs.createPage({ spaceId: s.id, parentId: b.parentId, title: b.title, status: b.status === 'draft' ? 'draft' : 'current', body: incomingBody(value, s.id), kind }, req.user);
   res.json(pageV2(docs.getPageRow(page.id), 'storage'));
 });
-wikiV2.put('/pages/:id', (req, res) => {
+wikiV2.put(['/pages/:id', '/blogposts/:id'], (req, res) => {
   const b = req.body ?? {};
   const p = docs.editablePage(req.params.id, req.user);
   if (!b.version?.number) throw new HttpError(400, 'Send version.number: the current version plus one.');
@@ -510,7 +529,7 @@ wikiV2.put('/pages/:id', (req, res) => {
   }, req.user);
   res.json(pageV2(docs.getPageRow(p.id), 'storage'));
 });
-wikiV2.delete('/pages/:id', (req, res) => {
+wikiV2.delete(['/pages/:id', '/blogposts/:id'], (req, res) => {
   const p = docs.getPageRow(req.params.id);
   if (req.query.purge === 'true' || p.status === 'trashed') docs.purgePage(p.id, req.user, { force: p.status === 'draft' });
   else docs.trashPage(p.id, req.user);

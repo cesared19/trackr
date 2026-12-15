@@ -10,7 +10,7 @@ import { DocContent, Toolbar, useDocEditor } from './DocEditor.jsx';
 import { IssuePickerDialog } from './dialogs.jsx';
 import Popover from './Popover.jsx';
 import { useSpace } from './Space.jsx';
-import { EMOJIS, forgetBlobs, pagePath, spacePath } from './lib.js';
+import { EMOJIS, forgetBlobs, pagePath, spacePath, contentPath } from './lib.js';
 
 const IMAGE = /^image\/(png|jpe?g|gif|webp|svg\+xml)$/;
 
@@ -224,7 +224,7 @@ function LiveEditor({ page, draft, doc, provider }) {
       });
       reloadTree();
       toast(isNew ? 'Published.' : 'Updated.', 'success');
-      nav(pagePath(space.key, p.id, p.title));
+      nav(contentPath(p, space.key));
     } catch (e) {
       setBusy(false);
       publishing.current = false;
@@ -232,7 +232,7 @@ function LiveEditor({ page, draft, doc, provider }) {
       else toast(e.message, 'error');
     }
   };
-  const close = () => nav(isNew ? (page.parentId && page.parentId !== space.homePageId ? pagePath(space.key, page.parentId) : spacePath(space.key)) : pagePath(space.key, page.id, page.title));
+  const close = () => nav(isNew ? (page.type === 'blogpost' ? `/wiki/spaces/${space.key}/blog` : page.parentId && page.parentId !== space.homePageId ? pagePath(space.key, page.parentId) : spacePath(space.key)) : contentPath(page, space.key));
   const discard = async () => {
     if (isNew) {
       if (!window.confirm(others.length ? 'Delete this draft? The others editing it lose it too.' : 'Delete this draft?')) return;
@@ -244,7 +244,7 @@ function LiveEditor({ page, draft, doc, provider }) {
       editor.commands.setContent(fresh.body ?? '', { emitUpdate: true });
       setTitle(fresh.title);
       doc.transact(() => meta.set('version', fresh.version));
-      nav(pagePath(space.key, page.id, fresh.title));
+      nav(contentPath({ ...page, title: fresh.title }, space.key));
     } catch (e) { toast(e.message, 'error'); }
   };
 

@@ -5,6 +5,8 @@ import { api } from '../api.js';
 export const pagePath = (spaceKey, id, title) => `/wiki/spaces/${spaceKey}/pages/${id}${title ? `/${encodeURIComponent(title.replace(/\s+/g, '+'))}` : ''}`;
 export const editPath = (spaceKey, id) => `/wiki/spaces/${spaceKey}/pages/edit-v2/${id}`;
 export const spacePath = (key) => `/wiki/spaces/${key}/overview`;
+/** Where a page or blog post (as the API serializes them) is read. */
+export const contentPath = (p, spaceKey = p.spaceKey) => (p.type === 'blogpost' ? `/wiki/spaces/${spaceKey}/blog/${p.id}` : pagePath(spaceKey, p.id, p.title));
 
 /** A tiny store for a suggestion popup (slash commands, mentions): TipTap calls render(); React reads the state. */
 export function createSuggestionStore() {

@@ -8,6 +8,7 @@ import { useApp } from '../App.jsx';
 import { Dropdown, ErrorBanner, Spinner } from '../components/ui.jsx';
 import { editPath, pagePath, spacePath } from './lib.js';
 import { SpaceAccessBadge } from './SpaceAccess.jsx';
+import { BarChart3, PenLine } from 'lucide-react';
 import { CreatePageDialog } from './dialogs.jsx';
 
 const SpaceCtx = createContext(null);
@@ -179,6 +180,8 @@ export function SpaceShell({ children }) {
               <button type="button" className="icon-btn" onClick={toggle} aria-label="Hide sidebar" title="Hide sidebar"><PanelLeftClose size={17} /></button>
             </div>
             <NavLink to={spacePath(space.key)} className="side-link"><span className="side-icon"><House size={16} /></span>Overview</NavLink>
+            <NavLink to={`/wiki/spaces/${space.key}/blog`} className="side-link"><span className="side-icon"><PenLine size={16} /></span>Blog{space.blogCount ? <span className="count">{space.blogCount}</span> : null}</NavLink>
+            <NavLink to={`/wiki/spaces/${space.key}/analytics`} className="side-link"><span className="side-icon"><BarChart3 size={16} /></span>Analytics</NavLink>
             <NavLink to={`/wiki/search?space=${space.key}`} className="side-link"><span className="side-icon"><Search size={16} /></span>Search this space</NavLink>
             {space.canEdit !== false && <NavLink to={`/wiki/spaces/${space.key}/trash`} className="side-link"><span className="side-icon"><Trash2 size={16} /></span>Trash</NavLink>}
             {space.canAdmin && <NavLink to={`/wiki/spaces/${space.key}/settings`} className="side-link"><span className="side-icon"><Settings size={16} /></span>Space settings</NavLink>}

@@ -584,6 +584,14 @@ CREATE TABLE IF NOT EXISTS doc_space_watchers (
   user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   PRIMARY KEY (space_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS doc_view_days (  -- views per page, person and day, for analytics (docs.js)
+  page_id INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day     TEXT NOT NULL,                    -- yyyy-mm-dd, in UTC
+  count   INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (page_id, day, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_doc_view_days_day ON doc_view_days(day);
 CREATE TABLE IF NOT EXISTS doc_views (
   page_id   INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
   user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -620,7 +628,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS doc_search USING fts5(title, text, tokenize =
 `);
 addColumn('invitations', 'spaces', "TEXT NOT NULL DEFAULT '[]'"); // JSON [{ spaceId, role }] (invitations.js)
 // Docs space permissions (docs.js): an access level, and roles for people and groups, like projects
-addColumn('doc_spaces', 'access', "TEXT NOT NULL DEFAULT 'open'"); // open | limited | private
+addColumn('doc_spaces', 'access', "TEXT NOT NULL DEFAULT 'open'");
+addColumn('doc_pages', 'kind', "TEXT NOT NULL DEFAULT 'page'"); // page, or blogpost (dated, outside the page tree) // open | limited | private
 db.exec(`CREATE TABLE IF NOT EXISTS doc_space_members (
   space_id INTEGER NOT NULL REFERENCES doc_spaces(id) ON DELETE CASCADE,
   user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

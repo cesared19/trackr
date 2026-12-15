@@ -33,7 +33,8 @@ export function serializeSpace(s, user) {
     homePageId: s.home_page_id ? String(s.home_page_id) : null,
     archived: !!s.archived,
     createdBy: userOf(s.created_by), created: s.created_at, updated: s.updated_at,
-    pageCount: db.prepare("SELECT COUNT(*) n FROM doc_pages WHERE space_id = ? AND status = 'current'").get(s.id).n,
+    pageCount: db.prepare("SELECT COUNT(*) n FROM doc_pages WHERE space_id = ? AND status = 'current' AND kind = 'page'").get(s.id).n,
+    blogCount: db.prepare("SELECT COUNT(*) n FROM doc_pages WHERE space_id = ? AND status = 'current' AND kind = 'blogpost'").get(s.id).n,
     watching: !!(user && db.prepare('SELECT 1 FROM doc_space_watchers WHERE space_id = ? AND user_id = ?').get(s.id, user.id)),
     canAdmin: canAdminSpace(user, s),
     access: s.access ?? 'open',
@@ -289,7 +290,7 @@ export function serializePage(p, user, { body = false } = {}) {
   const edits = restrictedTo(p.id, 'edit');
   const inherited = ancestorsOf(p).some((a) => restrictedTo(a.id, 'view').length);
   return {
-    id: String(p.id), type: 'page', spaceId: String(p.space_id), spaceKey: space?.key, spaceName: space?.name,
+    id: String(p.id), type: p.kind ?? 'page', spaceId: String(p.space_id), spaceKey: space?.key, spaceName: space?.name,
     parentId: p.parent_id ? String(p.parent_id) : null,
     title: p.title, status: p.status, version: p.version, emoji: p.emoji, fullWidth: !!p.full_width,
     createdBy: userOf(p.created_by), created: p.created_at, updatedBy: userOf(p.updated_by), updated: p.updated_at,
@@ -305,14 +306,14 @@ export function serializePage(p, user, { body = false } = {}) {
     childCount: db.prepare("SELECT COUNT(*) n FROM doc_pages WHERE parent_id = ? AND status = 'current'").get(p.id).n,
     commentCount: db.prepare('SELECT COUNT(*) n FROM doc_comments WHERE page_id = ?').get(p.id).n,
     views: db.prepare('SELECT COALESCE(SUM(count),0) n FROM doc_views WHERE page_id = ?').get(p.id).n,
-    url: `/wiki/spaces/${space?.key}/pages/${p.id}`,
+    url: `/wiki/spaces/${space?.key}/${p.kind === 'blogpost' ? 'blog' : 'pages'}/${p.id}`,
   };
 }
 
 /** The space's pages as a flat list (the client builds the tree): what `user` may see, plus their own drafts. */
 export function pageTree(spaceKey, user) {
   const s = viewableSpace(spaceKey, user);
-  const rows = db.prepare("SELECT id, parent_id, title, emoji, status, position, created_by, updated_at FROM doc_pages WHERE space_id = ? AND status != 'trashed' ORDER BY position, id").all(s.id);
+  const rows = db.prepare("SELECT id, parent_id, title, emoji, status, position, created_by, updated_at FROM doc_pages WHERE space_id = ? AND status != 'trashed' AND kind = 'page' ORDER BY position, id").all(s.id);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const restricted = new Set(db.prepare("SELECT DISTINCT r.page_id FROM doc_restrictions r JOIN doc_pages p ON p.id = r.page_id WHERE p.space_id = ? AND r.kind = 'view'").all(s.id).map((r) => r.page_id));
   const memo = new Map();
@@ -332,8 +333,10 @@ export function pageTree(spaceKey, user) {
   }));
 }
 
-function titleTaken(spaceId, title, exceptId) {
-  return !!db.prepare("SELECT 1 FROM doc_pages WHERE space_id = ? AND status = 'current' AND title = ? COLLATE NOCASE AND id != ?").get(spaceId, title, exceptId ?? -1);
+/** Whether a space already has a page with this title (blog posts may share titles, as in Confluence). */
+function titleTaken(spaceId, title, exceptId, kind = 'page') {
+  if (kind === 'blogpost') return false;
+  return !!db.prepare("SELECT 1 FROM doc_pages WHERE space_id = ? AND status = 'current' AND kind = 'page' AND title = ? COLLATE NOCASE AND id != ?").get(spaceId, title, exceptId ?? -1);
 }
 const cleanTitle = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 255);
 
@@ -360,7 +363,9 @@ function syncIssues(p) {
  * New page. `status: 'draft'` keeps it to its author until published. `body` is Trackr page HTML;
  * the Confluence API turns storage format into it first. `templateId` fills an empty title and body.
  */
-export function createPage({ spaceId, spaceKey, parentId, title, body, status = 'current', emoji = '', templateId, position }, user, { quiet = false } = {}) {
+export function createPage({ spaceId, spaceKey, parentId, title, body, status = 'current', emoji = '', templateId, position, kind = 'page' }, user, { quiet = false } = {}) {
+  if (!['page', 'blogpost'].includes(kind)) throw new HttpError(400, 'A new page is a page or a blogpost.');
+  if (kind === 'blogpost') parentId = null; // blog posts live outside the page tree
   const space = user ? editableSpace(spaceId ?? spaceKey, user) : getSpace(spaceId ?? spaceKey);
   let parent = null;
   if (parentId) {
@@ -377,12 +382,12 @@ export function createPage({ spaceId, spaceKey, parentId, title, body, status = 
   title = cleanTitle(title);
   if (status === 'current') {
     if (!title) throw new HttpError(400, 'Give the page a title.', { title: 'Required' });
-    if (titleTaken(space.id, title)) throw new HttpError(400, `A page with this title already exists: a page already exists with the same TITLE in this space (${title}).`, { title: 'Taken' });
+    if (titleTaken(space.id, title, null, kind)) throw new HttpError(400, `A page with this title already exists: a page already exists with the same TITLE in this space (${title}).`, { title: 'Taken' });
   }
   return tx(() => {
     const ts = now();
-    const id = Number(db.prepare(`INSERT INTO doc_pages (space_id, parent_id, position, title, body, status, version, emoji, created_by, updated_by, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,1,?,?,?,?,?)`).run(space.id, parent?.id ?? null, position ?? nextPosition(space.id, parent?.id), title, '', status, String(emoji).slice(0, 8), user.id, user.id, ts, ts).lastInsertRowid);
+    const id = Number(db.prepare(`INSERT INTO doc_pages (space_id, parent_id, position, title, body, status, version, emoji, created_by, updated_by, created_at, updated_at, kind)
+      VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?)`).run(space.id, parent?.id ?? null, position ?? nextPosition(space.id, parent?.id), title, '', status, String(emoji).slice(0, 8), user.id, user.id, ts, ts, kind).lastInsertRowid);
     // the body is cleaned once the page has an id (attachment images point at it)
     const clean = sanitizeBody(typeof body === 'function' ? body(id) : (body ?? ''));
     db.prepare('UPDATE doc_pages SET body = ? WHERE id = ?').run(clean, id);
@@ -425,7 +430,7 @@ export function updatePage(id, patch, user) {
   const body = patch.body !== undefined ? sanitizeBody(patch.body) : p.body;
   if (status === 'current') {
     if (!title) throw new HttpError(400, 'Give the page a title.', { title: 'Required' });
-    if (titleTaken(p.space_id, title, p.id)) throw new HttpError(400, `A page with this title already exists: a page already exists with the same TITLE in this space (${title}).`, { title: 'Taken' });
+    if (titleTaken(p.space_id, title, p.id, p.kind)) throw new HttpError(400, `A page with this title already exists: a page already exists with the same TITLE in this space (${title}).`, { title: 'Taken' });
   }
   const result = tx(() => {
     const ts = now();
@@ -492,7 +497,8 @@ export function movePage(id, { parentId = null, spaceKey, beforeId, afterId }, u
     if (parent.id === p.id || descendants(p.id).some((d) => d.id === parent.id)) throw new HttpError(400, 'A page can\'t move under itself or one of its children.');
     if (parent.space_id !== space.id) throw new HttpError(400, 'The new parent is in another space.');
   }
-  if (space.id !== p.space_id && p.status === 'current' && titleTaken(space.id, p.title)) {
+  if (p.kind === 'blogpost' && parentId) throw new HttpError(400, 'Blog posts are not part of the page tree: they move between spaces, not under pages.');
+  if (space.id !== p.space_id && p.status === 'current' && titleTaken(space.id, p.title, null, p.kind)) {
     throw new HttpError(400, `${space.name} already has a page called "${p.title}".`);
   }
   const siblings = db.prepare(`SELECT id, position FROM doc_pages WHERE space_id = ? AND ${parent ? 'parent_id = ?' : 'parent_id IS NULL'} AND id != ? AND status != 'trashed' ORDER BY position, id`)
@@ -519,7 +525,7 @@ export function copyPage(id, { title, parentId, spaceKey, includeChildren = fals
   const space = spaceKey ? editableSpace(spaceKey, user) : editableSpace(src.space_id, user);
   const free = (t) => { let name = t; let n = 2; while (titleTaken(space.id, name)) name = `${t} (${n++})`; return name; };
   const copyOne = (from, parent, newTitle) => {
-    const page = createPage({ spaceId: space.id, parentId: parent, title: free(newTitle ?? `Copy of ${from.title}`), body: '', emoji: from.emoji }, user, { quiet: true });
+    const page = createPage({ spaceId: space.id, parentId: parent, title: free(newTitle ?? `Copy of ${from.title}`), body: '', emoji: from.emoji, kind: from.kind ?? 'page' }, user, { quiet: true });
     const pid = Number(page.id);
     // images point at the copy's own files
     const body = from.body.replaceAll(`/rest/docs/1.0/pages/${from.id}/files/`, `/rest/docs/1.0/pages/${pid}/files/`);
@@ -565,7 +571,7 @@ export function restorePage(id, user) {
   const p = getPageRow(id);
   if (p.status !== 'trashed') throw new HttpError(400, 'The page isn\'t in the trash.');
   if (!canView(user, p)) throw new HttpError(404, 'Page not found.');
-  if (titleTaken(p.space_id, p.title)) throw new HttpError(400, `Another page is already called "${p.title}". Rename it first.`);
+  if (titleTaken(p.space_id, p.title, p.id, p.kind)) throw new HttpError(400, `Another page is already called "${p.title}". Rename it first.`);
   tx(() => {
     const parent = p.parent_id ? db.prepare('SELECT status FROM doc_pages WHERE id = ?').get(p.parent_id) : null;
     const together = [p, ...descendants(p.id).filter((d) => d.status === 'trashed' && d.trashed_at === p.trashed_at)];
@@ -652,8 +658,73 @@ export const watchPage = (id, on, user) => { const p = viewablePage(id, user); t
 export const watchSpace = (key, on, user) => { const s = viewableSpace(key, user); toggle('doc_space_watchers', { space_id: s.id, user_id: user.id }, on); return on; };
 
 export function recordView(p, user) {
+  const ts = now();
   db.prepare('INSERT INTO doc_views (page_id, user_id, viewed_at) VALUES (?, ?, ?) ON CONFLICT (page_id, user_id) DO UPDATE SET viewed_at = excluded.viewed_at, count = count + 1')
-    .run(p.id, user.id, now());
+    .run(p.id, user.id, ts);
+  db.prepare('INSERT INTO doc_view_days (page_id, user_id, day) VALUES (?, ?, ?) ON CONFLICT (page_id, day, user_id) DO UPDATE SET count = count + 1')
+    .run(p.id, user.id, ts.slice(0, 10));
+}
+
+// ---------------- blog posts ----------------
+/** A space's blog: published posts, newest first, that `user` may read (and their own drafts first). */
+export function blogPosts(spaceKey, user, { limit = 30, start = 0 } = {}) {
+  const s = viewableSpace(spaceKey, user);
+  const drafts = db.prepare("SELECT * FROM doc_pages WHERE space_id = ? AND kind = 'blogpost' AND status = 'draft' AND created_by = ? ORDER BY updated_at DESC").all(s.id, user.id);
+  const posts = db.prepare("SELECT * FROM doc_pages WHERE space_id = ? AND kind = 'blogpost' AND status = 'current' ORDER BY created_at DESC, id DESC").all(s.id).filter((p) => canView(user, p));
+  return {
+    drafts: start ? [] : drafts.map((p) => serializePage(p, user)),
+    posts: posts.slice(start, start + limit).map((p) => serializePage(p, user)),
+    total: posts.length,
+  };
+}
+
+// ---------------- analytics ----------------
+const dayList = (days) => Array.from({ length: days }, (_, i) => new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10));
+const clampDays = (d) => Math.min(Math.max(Number(d) || 30, 1), 365);
+/**
+ * Who read a page and when: views and readers over the last `days`, per day, and the readers themselves for people who
+ * can edit the page (as Confluence shows them to its editors). Anyone who can read the page sees the numbers.
+ */
+export function pageAnalytics(id, user, { days = 30 } = {}) {
+  const p = viewablePage(id, user);
+  days = clampDays(days);
+  const since = dayList(days)[0];
+  const per = new Map(db.prepare('SELECT day, SUM(count) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id = ? AND day >= ? GROUP BY day').all(p.id, since).map((r) => [r.day, r]));
+  const totals = db.prepare('SELECT COALESCE(SUM(count),0) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id = ? AND day >= ?').get(p.id, since);
+  const allTime = db.prepare('SELECT COALESCE(SUM(count),0) views, COUNT(*) viewers FROM doc_views WHERE page_id = ?').get(p.id);
+  const out = {
+    days, views: totals.views, viewers: totals.viewers, allTime: { views: allTime.views, viewers: allTime.viewers },
+    daily: dayList(days).map((d) => ({ day: d, views: per.get(d)?.views ?? 0, viewers: per.get(d)?.viewers ?? 0 })),
+    edits: db.prepare('SELECT COUNT(*) n FROM doc_page_versions WHERE page_id = ? AND created_at >= ?').get(p.id, since).n,
+    comments: db.prepare('SELECT COUNT(*) n FROM doc_comments WHERE page_id = ? AND created_at >= ?').get(p.id, since).n,
+  };
+  if (canEdit(user, p)) {
+    out.readers = db.prepare('SELECT user_id, count, viewed_at FROM doc_views WHERE page_id = ? ORDER BY viewed_at DESC LIMIT 100').all(p.id)
+      .map((r) => ({ user: userOf(r.user_id), views: r.count, lastViewed: r.viewed_at })).filter((r) => r.user);
+  }
+  return out;
+}
+/** A space's reading over the last `days`: totals, per day, the most read pages and posts, and who wrote most. */
+export function spaceAnalytics(spaceKey, user, { days = 30 } = {}) {
+  const s = viewableSpace(spaceKey, user);
+  days = clampDays(days);
+  const since = dayList(days)[0];
+  // only pages this person may read count toward what they see
+  const pages = db.prepare("SELECT * FROM doc_pages WHERE space_id = ? AND status = 'current'").all(s.id).filter((p) => canView(user, p));
+  const ids = pages.map((p) => p.id);
+  const inIds = ids.length ? ids.join(',') : 'NULL';
+  const per = new Map(db.prepare(`SELECT day, SUM(count) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id IN (${inIds}) AND day >= ? GROUP BY day`).all(since).map((r) => [r.day, r]));
+  const totals = db.prepare(`SELECT COALESCE(SUM(count),0) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id IN (${inIds}) AND day >= ?`).get(since);
+  const top = db.prepare(`SELECT page_id, SUM(count) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id IN (${inIds}) AND day >= ? GROUP BY page_id ORDER BY views DESC LIMIT 10`).all(since);
+  const byId = new Map(pages.map((p) => [p.id, p]));
+  return {
+    days, views: totals.views, viewers: totals.viewers,
+    daily: dayList(days).map((d) => ({ day: d, views: per.get(d)?.views ?? 0, viewers: per.get(d)?.viewers ?? 0 })),
+    topPages: top.map((t) => ({ page: { id: String(t.page_id), title: byId.get(t.page_id).title, type: byId.get(t.page_id).kind, emoji: byId.get(t.page_id).emoji }, views: t.views, viewers: t.viewers })),
+    contributors: db.prepare(`SELECT author_id, COUNT(*) n FROM doc_page_versions WHERE page_id IN (${inIds}) AND created_at >= ? GROUP BY author_id ORDER BY n DESC LIMIT 10`).all(since)
+      .map((r) => ({ user: userOf(r.author_id), edits: r.n })).filter((r) => r.user),
+    created: { pages: pages.filter((p) => p.kind === 'page' && p.created_at >= since).length, posts: pages.filter((p) => p.kind === 'blogpost' && p.created_at >= since).length },
+  };
 }
 
 /** Page restrictions: lists of account ids who may view / edit. Empty lists lift them. The person setting them always keeps access. */

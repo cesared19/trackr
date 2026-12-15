@@ -9,10 +9,10 @@ import { DocContent, useDocEditor } from './DocEditor.jsx';
 import { CreatePageDialog, CreateSpaceDialog, TemplateIcon } from './dialogs.jsx';
 import { SpaceIcon, useSpace } from './Space.jsx';
 import SpaceAccess, { SpaceAccessBadge } from './SpaceAccess.jsx';
-import { diffText, editPath, htmlText, pagePath, spacePath } from './lib.js';
+import { diffText, editPath, htmlText, pagePath, spacePath, contentPath } from './lib.js';
 
 function PageRow({ p, showSpace = true, extra }) {
-  const to = p.unpublished ? editPath(p.spaceKey, p.id) : p.draftUpdated ? editPath(p.spaceKey, p.id) : pagePath(p.spaceKey, p.id, p.title);
+  const to = p.unpublished ? editPath(p.spaceKey, p.id) : p.draftUpdated ? editPath(p.spaceKey, p.id) : contentPath(p);
   return (
     <li className="doc-row">
       <span className="tree-icon" aria-hidden="true">{p.emoji || <FileText size={16} />}</span>
@@ -196,7 +196,7 @@ export function DocsSearch() {
               <li key={p.id} className="doc-row">
                 <span className="tree-icon" aria-hidden="true">{p.emoji || <FileText size={16} />}</span>
                 <div className="grow">
-                  <Link to={pagePath(p.spaceKey, p.id, p.title)} className="doc-row-title">{p.title}</Link>
+                  <Link to={contentPath(p)} className="doc-row-title">{p.title}</Link>
                   <div className="muted small">{p.spaceName}{p.ancestors.length > 1 ? ` / ${p.ancestors.slice(1).map((a) => a.title).join(' / ')}` : ''} · {timeAgo(p.updated)}{p.labels.length ? ` · ${p.labels.join(', ')}` : ''}</div>
                   <Snippet text={p.excerpt} />
                 </div>
@@ -413,7 +413,7 @@ export function PageRedirect() {
   const { pageId } = useParams();
   const [to, setTo] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { docsApi.page(pageId, false).then((p) => setTo(p.status === 'draft' ? editPath(p.spaceKey, p.id) : pagePath(p.spaceKey, p.id, p.title))).catch(setError); }, [pageId]);
+  useEffect(() => { docsApi.page(pageId, false).then((p) => setTo(p.status === 'draft' ? editPath(p.spaceKey, p.id) : contentPath(p))).catch(setError); }, [pageId]);
   if (error) return <div className="page"><ErrorBanner error={error} /></div>;
   return to ? <Navigate to={to} replace /> : <div className="page"><Spinner /></div>;
 }

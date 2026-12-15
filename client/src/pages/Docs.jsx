@@ -4,6 +4,7 @@ import { AllSpaces, DocsHome, DocsSearch, PageHistory, PageRedirect, SpaceSettin
 import { SpaceShell } from '../docs/Space.jsx';
 import PageView from '../docs/PageView.jsx';
 import PageEdit from '../docs/PageEdit.jsx';
+import { Blog, SpaceAnalytics } from '../docs/Analytics.jsx';
 
 export default function Docs() {
   return (
@@ -26,6 +27,9 @@ function SpaceRoutes() {
       <Route path="pages/edit-v2/:pageId" element={<PageEdit />} />
       <Route path="pages/:pageId" element={<PageView />} />
       <Route path="pages/:pageId/*" element={<PageView />} />
+      <Route path="blog" element={<Blog />} />
+      <Route path="blog/:pageId" element={<PageView />} />
+      <Route path="analytics" element={<SpaceAnalytics />} />
       <Route path="history/:pageId" element={<PageHistory />} />
       <Route path="trash" element={<SpaceTrash />} />
       <Route path="settings" element={<SpaceSettings />} />

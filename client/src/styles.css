@@ -1408,3 +1408,35 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .mail-status.issue, .mail-status.comment { color: var(--success, #1f845a); }
 .mail-status.rejected, .mail-status.error { color: var(--danger, #c9372c); }
 .mail-status.ignored { color: var(--text-subtle); }
+/* Docs analytics and blog (docs/Analytics.jsx) */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.stat-tile { background: var(--bg-sunken); border-radius: var(--radius-xl); padding: 12px 14px; }
+.stat-value { font-size: 26px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-label { color: var(--text-subtle); font-size: 13px; }
+.views-chart { margin: 0 0 8px; }
+.views-chart-plot { position: relative; }
+.views-chart svg { width: 100%; height: 170px; display: block; overflow: visible; }
+.vc-bar { fill: var(--primary); }
+.vc-bar.on { fill: color-mix(in srgb, var(--primary) 75%, var(--text)); }
+.vc-hit { fill: transparent; }
+.vc-axis { stroke: var(--border-strong); stroke-width: 1; }
+.vc-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+.vc-tick { fill: var(--text-subtle); font-size: 11px; }
+.vc-tip { position: absolute; top: -6px; transform: translate(-50%, -100%); background: var(--bg-elevated, var(--bg)); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md, 0 4px 12px rgba(0,0,0,.12)); padding: 6px 10px; font-size: 12px; display: flex; flex-direction: column; pointer-events: none; white-space: nowrap; z-index: 2; }
+.vc-table summary { cursor: pointer; margin-top: 4px; }
+.vc-table table { max-width: 360px; margin-top: 6px; }
+.analytics .page-head { display: flex; align-items: center; gap: 12px; }
+.analytics .page-head h1 { display: inline-flex; align-items: center; gap: 8px; }
+.analytics .page-head .select { width: 180px; margin-left: auto; }
+.analytics-head { display: flex; justify-content: flex-end; }
+.analytics-head .select { width: 180px; }
+.analytics-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; margin-top: 10px; }
+@media (max-width: 800px) { .analytics-grid { grid-template-columns: 1fr; } }
+.reader-list { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
+.reader-list li { display: flex; align-items: center; gap: 8px; }
+.blog-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 14px; }
+.blog-card { background: var(--bg-sunken); border-radius: var(--radius-xl); padding: 16px 18px; }
+.blog-card h2 { font-size: 19px; margin: 8px 0 4px; }
+.blog-card h2 a { color: inherit; }
+.blog-meta { display: flex; align-items: center; gap: 8px; }
+.blog-foot { display: flex; align-items: center; gap: 4px; }

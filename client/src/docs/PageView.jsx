@@ -13,6 +13,8 @@ import { DocContent, useDocEditor } from './DocEditor.jsx';
 import { showInlineComments } from './nodes.jsx';
 import { MoveCopyDialog, RestrictionsDialog, SaveTemplateDialog } from './dialogs.jsx';
 import { useSpace } from './Space.jsx';
+import { PageAnalyticsDialog } from './Analytics.jsx';
+import { BarChart3 } from 'lucide-react';
 import {
   downloadText, editPath, exportHtml, fileSafe, findQuote, forgetBlobs, htmlToMarkdown, pagePath, spacePath,
 } from './lib.js';
@@ -334,6 +336,7 @@ export default function PageView({ home }) {
       <div className="doc-topbar">
         <nav className="breadcrumbs ellipsis" aria-label="Breadcrumbs">
           <Link to={spacePath(space.key)}>{space.name}</Link>
+          {page.type === 'blogpost' && <span> / <Link to={`/wiki/spaces/${space.key}/blog`}>Blog</Link></span>}
           {page.ancestors.filter((a) => a.id !== space.homePageId).map((a) => <span key={a.id}> / <Link to={pagePath(space.key, a.id, a.title)}>{a.title}</Link></span>)}
         </nav>
         <div className="doc-actions">
@@ -344,9 +347,10 @@ export default function PageView({ home }) {
           <button type="button" className="icon-btn" aria-label="Copy link" title="Copy link" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Link copied.'))}><Link2 size={17} /></button>
           <Dropdown align="right" trigger={({ toggle: t }) => <button type="button" className="icon-btn" aria-label="More actions" onClick={t}><MoreHorizontal size={18} /></button>}>
             <Link data-close className="menu-item" to={`/wiki/spaces/${space.key}/history/${page.id}`}><History size={15} /> Page history</Link>
+            <button data-close className="menu-item" onClick={() => setDialog('analytics')}><BarChart3 size={15} /> Analytics</button>
             {page.canEdit && <button data-close className="menu-item" onClick={() => setDialog('restrict')}><Lock size={15} /> Restrictions</button>}
             <button data-close className="menu-item" onClick={() => setDialog('copy')}><Copy size={15} /> Copy</button>
-            {page.canEdit && !home && <button data-close className="menu-item" onClick={() => setDialog('move')}><FolderInput size={15} /> Move</button>}
+            {page.canEdit && !home && page.type !== 'blogpost' && <button data-close className="menu-item" onClick={() => setDialog('move')}><FolderInput size={15} /> Move</button>}
             <button data-close className="menu-item" onClick={() => setDialog('template')}><LayoutTemplate size={15} /> Save as template</button>
             {page.canEdit && <button data-close className="menu-item" onClick={async () => { await docsApi.updatePage(page.id, { fullWidth: !page.fullWidth }); load(); }}><FileText size={15} /> {page.fullWidth ? 'Fixed width' : 'Full width'}</button>}
             <div className="menu-sep" />
@@ -456,6 +460,7 @@ export default function PageView({ home }) {
       </div>
 
       {dialog === 'restrict' && <RestrictionsDialog page={page} onClose={() => setDialog(null)} onSaved={() => { load(); reloadTree(); }} />}
+      {dialog === 'analytics' && <PageAnalyticsDialog page={page} onClose={() => setDialog(null)} />}
       {(dialog === 'move' || dialog === 'copy') && <MoveCopyDialog page={page} mode={dialog} onClose={() => setDialog(null)} onDone={() => reloadTree()} />}
       {dialog === 'template' && <SaveTemplateDialog page={page} onClose={() => setDialog(null)} />}
     </div>
