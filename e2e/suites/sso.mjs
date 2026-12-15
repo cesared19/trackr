@@ -36,7 +36,7 @@ for (const id of [1, 2]) await rest(ada, 'DELETE', `/rest/trackr/1.0/sign-in/ide
 
 await step('Ada sets up Google in System settings → Sign-in and runs a test sign-in', async () => {
   await ada.goto(`${B}/admin/sign-in`);
-  await ada.getByRole('heading', { name: /Google/ }).waitFor();
+  await ada.getByRole('heading', { name: 'Google', exact: true }).waitFor();
   await ada.getByText('How to get a client ID and secret').click();
   await ada.getByLabel('Client ID').first().fill('e2e-client.apps.example');
   await ada.getByLabel('Client secret').first().fill('e2e-secret');
