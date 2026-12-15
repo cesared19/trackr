@@ -9,7 +9,8 @@ import {
 } from './fields.js';
 import { compileJql } from './jql.js';
 import { currentViewer } from './viewer.js';
-import { canBrowseIssueId } from './permissions.js';
+import { issueSecurity } from './securityLevels.js';
+import { canBrowseIssueId, canPassLevel } from './permissions.js';
 
 export const STORY_POINTS_FIELD = 'customfield_10016';
 export const SPRINT_FIELD = 'customfield_10020';
@@ -210,6 +211,7 @@ export function serializeIssuesV3(rows, { fields, expand = '' } = {}) {
               : c.type === 'paragraph' ? textToAdf(v) : v;
     }
     if (has('duedate')) f.duedate = r.due_date ?? null;
+    if (has('security')) f.security = issueSecurity(r.security_level_id) && { ...issueSecurity(r.security_level_id), self: `${publicUrl()}/rest/api/3/securitylevel/${r.security_level_id}` };
     if (has('resolution')) f.resolution = r.resolution ? { id: String(10000 + Math.max(0, RESOLUTIONS.indexOf(r.resolution))), name: r.resolution, description: '' } : null;
     if (has('resolutiondate')) f.resolutiondate = r.resolved_at ?? null;
     if (has('created')) f.created = r.created_at;
@@ -221,7 +223,8 @@ export function serializeIssuesV3(rows, { fields, expand = '' } = {}) {
       f.statuscategorychangedate = moves.find((m) => !m.from_id || cat(m.from_id) !== cat(m.to_id))?.created_at ?? r.created_at;
     }
     if (has('subtasks')) {
-      f.subtasks = db.prepare("SELECT * FROM issues WHERE parent_id = ? AND type = 'Subtask' ORDER BY rank").all(r.id).map((s) => ({
+      const viewer = currentViewer();
+      f.subtasks = db.prepare("SELECT * FROM issues WHERE parent_id = ? AND type = 'Subtask' ORDER BY rank").all(r.id).filter((s) => !viewer || canPassLevel(viewer, s)).map((s) => ({
         id: String(s.id), key: s.key, self: `${publicUrl()}/rest/api/3/issue/${s.id}`,
         fields: { summary: s.summary, status: statusV3(statuses.get(s.status_id)), priority: priorityV3(s.priority), issuetype: issueTypeV3(s.type) },
       }));

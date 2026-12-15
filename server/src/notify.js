@@ -9,7 +9,7 @@
  *                      APP_URL=https://trackr.example.com   (used for links in emails)
  * Without SMTP_URL emails are rendered and logged to the console instead of sent (handy in development).
  */
-import { can } from './permissions.js';
+import { canSeeIssue } from './permissions.js';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { db, bus, now } from './db.js';
@@ -45,9 +45,8 @@ function recipients(issue, actorId, extraIds = []) {
   ids.delete(actorId);
   ids.delete(null);
   ids.delete(undefined);
-  const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(issue.project_id);
-  // nobody hears about an issue in a project they can't see (say, a watcher removed from a private project)
-  return [...ids].map(user).filter((u) => u && u.active && u.email_notifications && (!project || can(u, project, 'browse')));
+  // nobody hears about an issue they can't see (a watcher removed from a private project, or outside its security level)
+  return [...ids].map(user).filter((u) => u && u.active && u.email_notifications && canSeeIssue(u, issue));
 }
 
 // ---------------- Email rendering ----------------

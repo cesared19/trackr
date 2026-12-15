@@ -1,7 +1,7 @@
 // Jira Cloud REST API v3 (/rest/api/3): the surface tools built for Jira Cloud call — SparkyTC, co-bord,
 // ProDash and other scripts. Rich text is Atlassian Document Format; search is the enhanced /search/jql
 // with nextPageToken paging; users carry accountType and avatarUrls; errors use { errorMessages, errors }.
-import { can, browseSql, permissionsIn, assertProject, peopleVisibleTo } from '../permissions.js';
+import { can, browseSql, issueSeenSql, permissionsIn, assertProject, peopleVisibleTo } from '../permissions.js';
 import { currentViewer } from '../viewer.js';
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus } from '../db.js';
@@ -189,7 +189,8 @@ v3.get('/issuetype/:id', (req, res) => {
 });
 v3.get('/field', (_req, res) => res.json(fieldList()));
 v3.get('/label', (req, res) => {
-  const rows = db.prepare('SELECT DISTINCT j.value AS v FROM issues, json_each(issues.labels) j ORDER BY v').all();
+  const seen = issueSeenSql(req.user, 'issues'); // labels of issues someone can't see stay out
+  const rows = db.prepare(`SELECT DISTINCT j.value AS v FROM issues, json_each(issues.labels) j WHERE ${seen.sql} ORDER BY v`).all(...seen.params);
   res.json(page(rows.map((r) => r.v), req));
 });
 
@@ -322,7 +323,7 @@ v3.post('/issue/bulk', (req, res) => {
 // Before /issue/:key, which would otherwise take "picker" as a key
 v3.get('/issue/picker', (req, res) => {
   const q = String(req.query.query ?? '').trim();
-  const seen = browseSql(req.user, 'project_id');
+  const seen = issueSeenSql(req.user, 'issues');
   const rows = db.prepare(`SELECT * FROM issues WHERE (key LIKE ? OR summary LIKE ?) AND ${seen.sql} ORDER BY updated_at DESC LIMIT 20`).all(`${q.toUpperCase()}%`, `%${q}%`, ...seen.params);
   res.json({ sections: [{ label: 'History Search', id: 'hs', issues: rows.map((r) => ({ id: r.id, key: r.key, keyHtml: r.key, summary: r.summary, summaryText: r.summary, img: '' })) }] });
 });

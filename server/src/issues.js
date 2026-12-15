@@ -1,8 +1,9 @@
 import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 import { getSetting } from './settings.js';
 import { currentViewer } from './viewer.js';
-import { assertProject, canBrowseIssueId, can } from './permissions.js';
+import { assertProject, canBrowseIssueId, canPassLevel, can } from './permissions.js';
 import { assertStartStatus, assertTransition, initialStatus } from './workflows.js';
+import { assertLevelChange, defaultLevel, issueSecurity, resolveLevel } from './securityLevels.js';
 import {
   RESOLUTIONS, severityOptions, timetracking, parseDuration, formatDuration, issueComponents, issueVersions,
   serializeComponent, serializeVersion, resolveComponents, resolveVersions, setComponents, setVersions,
@@ -57,6 +58,9 @@ const userCache = () => {
 
 /** Turn issue rows into the `{ id, key, fields: {...} }` shape Jira's REST API uses. */
 export function serializeIssues(rows) {
+  // a last guard: issues behind a security level the person asking isn't in are left out of every list
+  const viewer = currentViewer();
+  if (viewer) rows = rows.filter((r) => r.security_level_id == null || canPassLevel(viewer, r));
   const user = userCache();
   const defs = new Map();
   const customDefs = (pid) => { if (!defs.has(pid)) defs.set(pid, projectCustomFields(pid)); return defs.get(pid); };
@@ -74,7 +78,7 @@ export function serializeIssues(rows) {
       sprints.set(r.sprint_id, s ? { id: s.id, name: s.name, state: s.state } : null);
     }
     if (r.parent_id != null && !parents.has(r.parent_id)) {
-      const p = db.prepare('SELECT id, key, summary, type, status_id FROM issues WHERE id = ?').get(r.parent_id);
+      const p = (!viewer || canBrowseIssueId(viewer, r.parent_id)) ? db.prepare('SELECT id, key, summary, type, status_id FROM issues WHERE id = ?').get(r.parent_id) : null;
       parents.set(r.parent_id, p ? {
         id: String(p.id), key: p.key,
         fields: { summary: p.summary, issuetype: { name: p.type }, status: statuses.get(p.status_id) },
@@ -117,6 +121,7 @@ export function serializeIssues(rows) {
         startDate: r.start_date ?? null,
         timetracking: timetracking(r),
         flagged: !!r.flagged,
+        security: issueSecurity(r.security_level_id),
         issuelinks: issueLinksOf(r.id, brief),
         custom: customOut,
       },
@@ -172,6 +177,8 @@ function resolveParent(v, projectId) {
   if (v == null || v === '') return null;
   const key = typeof v === 'object' ? (v.key ?? v.id) : v;
   const p = getIssueRow(key);
+  const viewer = currentViewer();
+  if (viewer && !canBrowseIssueId(viewer, p.id)) throw new HttpError(400, `Issue does not exist: ${key}`, { parent: 'Not found.' });
   if (p.project_id !== projectId) throw new HttpError(400, 'Parent must be in the same project.');
   return p;
 }
@@ -226,6 +233,11 @@ export function createIssue(fields, reporterId) {
       status.category === 'done' ? 'Done' : null, status.category === 'done' ? ts : null, ts, ts,
     );
     const id = Number(info.lastInsertRowid);
+    // sub-tasks share their parent's security level; other issues get the project's default unless the request chose
+    if (!('security' in fields)) {
+      const lvl = type === 'Subtask' ? parent.security_level_id : defaultLevel(project.id)?.id;
+      if (lvl != null) db.prepare('UPDATE issues SET security_level_id = ? WHERE id = ?').run(lvl, id);
+    }
     const extras = Object.fromEntries(Object.entries(fields).filter(([k]) => EXTRA_FIELDS.has(k) || k.startsWith('customfield_')));
     if (Object.keys(extras).length) updateIssue(id, extras, reporterId, { quiet: true });
     if (reporterId) db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(id, reporterId);
@@ -235,7 +247,7 @@ export function createIssue(fields, reporterId) {
 }
 
 /** Apply a partial update, recording each changed field in the changelog (Jira's "History" tab). */
-const EXTRA_FIELDS = new Set(['severity', 'components', 'fixVersions', 'versions', 'environment', 'startDate', 'timetracking', 'flagged', 'custom', 'resolution']);
+const EXTRA_FIELDS = new Set(['security', 'severity', 'components', 'fixVersions', 'versions', 'environment', 'startDate', 'timetracking', 'flagged', 'custom', 'resolution']);
 
 /** Flagged as Jira sends it: true/false, or the Flagged field's [{ value: 'Impediment' }]. */
 const flagValue = (v) => (Array.isArray(v) ? v.length > 0 : !!v && v !== 'false');
@@ -332,6 +344,15 @@ export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
       const d = fields.startDate ? String(fields.startDate).slice(0, 10) : null;
       if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new HttpError(400, 'Start date must be yyyy-mm-dd.', { startDate: 'Use a date like 2026-12-31.' });
       change('start_date', 'Start date', row.start_date, d);
+    }
+    if ('security' in fields) {
+      const level = resolveLevel(row.project_id, fields.security);
+      if ((level?.id ?? null) !== (row.security_level_id ?? null)) {
+        assertLevelChange(row, db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id), level);
+        change('security_level_id', 'Security Level', row.security_level_id ?? null, level?.id ?? null, issueSecurity(row.security_level_id)?.name ?? null, level?.name ?? null);
+        // its sub-tasks follow
+        if (row.type !== 'Subtask') db.prepare("UPDATE issues SET security_level_id = ? WHERE parent_id = ? AND type = 'Subtask'").run(level?.id ?? null, row.id);
+      }
     }
     if ('flagged' in fields) {
       const f = flagValue(fields.flagged) ? 1 : 0;

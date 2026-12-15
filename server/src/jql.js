@@ -15,7 +15,7 @@
  */
 import { HttpError, db } from './db.js';
 import { parseDuration, DEFAULT_SEVERITIES, CUSTOM_BASE } from './fields.js';
-import { browseSql, USER_GROUPS } from './permissions.js';
+import { browseSql, issueSeenSql, USER_GROUPS } from './permissions.js';
 
 export class JqlError extends HttpError {
   constructor(msg) { super(400, `Error in the JQL query: ${msg}`); }
@@ -161,7 +161,7 @@ const FIELD_ALIASES = {
   component: 'component', components: 'component', fixversion: 'fixversion', fixversions: 'fixversion',
   affectedversion: 'affectedversion', affectsversion: 'affectedversion', 'affects version': 'affectedversion', 'fix version': 'fixversion',
   severity: 'severity', customfield_10200: 'severity', 'cf[10200]': 'severity',
-  environment: 'environment', startdate: 'startdate', 'start date': 'startdate',
+  environment: 'environment', startdate: 'startdate', 'start date': 'startdate', level: 'level', 'security level': 'level',
   flagged: 'flagged', customfield_10021: 'flagged', 'cf[10021]': 'flagged',
   originalestimate: 'originalestimate', timeoriginalestimate: 'originalestimate', 'original estimate': 'originalestimate',
   remainingestimate: 'remainingestimate', timeestimate: 'remainingestimate', 'remaining estimate': 'remainingestimate',
@@ -275,7 +275,7 @@ export function compileJql(src, { currentUserId, unrestricted = false, depth = 0
       if (f === 'issuelinktype') return `${neg ? '' : 'NOT '}EXISTS (SELECT 1 FROM issue_links x WHERE x.source_id = i.id OR x.target_id = i.id)`;
       if (f === 'flagged') return `i.flagged = ${neg ? 1 : 0}`;
       if (f === 'environment') return neg ? "i.environment != ''" : "i.environment = ''";
-      const extra = { severity: 'i.severity', startdate: 'i.start_date', originalestimate: 'i.original_estimate', remainingestimate: 'i.remaining_estimate', timespent: 'i.time_spent' }[f];
+      const extra = { level: 'i.security_level_id', severity: 'i.severity', startdate: 'i.start_date', originalestimate: 'i.original_estimate', remainingestimate: 'i.remaining_estimate', timespent: 'i.time_spent' }[f];
       if (extra) return `${extra} IS ${neg ? 'NOT ' : ''}NULL`;
       if (!col) throw new JqlError(`field '${field}' cannot be EMPTY`);
       return `${col} IS ${neg ? 'NOT ' : ''}NULL`;
@@ -425,6 +425,8 @@ export function compileJql(src, { currentUserId, unrestricted = false, depth = 0
         return eqIn('lower(i.severity)', (it) => `lower(${P(lit(it))})`);
       case 'environment':
         return eqIn('lower(i.environment)', (it) => `lower(${P(lit(it))})`);
+      case 'level': // security level, by name or id (only issues someone may see are searched anyway)
+        return eqIn('i.security_level_id', (it) => `(SELECT l.id FROM security_levels l WHERE l.project_id = i.project_id AND (l.name = ${P(lit(it))} COLLATE NOCASE OR l.id = ${P(lit(it))}))`);
       case 'flagged': {
         const on = items.some((it) => /^(impediment|true|yes|1)$/i.test(lit(it)));
         return `i.flagged = ${on !== neg ? 1 : 0}`;
@@ -526,7 +528,7 @@ export function compileJql(src, { currentUserId, unrestricted = false, depth = 0
   orderSql.push('i.id DESC');
   let restricted = whereSql;
   if (currentUserId != null && !unrestricted) {
-    const b = browseSql(db.prepare('SELECT * FROM users WHERE id = ?').get(currentUserId));
+    const b = issueSeenSql(db.prepare('SELECT * FROM users WHERE id = ?').get(currentUserId), 'i'); // projects, and security levels
     restricted = `(${whereSql}) AND ${b.sql}`;
     params.push(...b.params);
   }

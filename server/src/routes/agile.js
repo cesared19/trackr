@@ -1,6 +1,6 @@
 // Agile API — mirrors Jira Software's /rest/agile/1.0 (boards, sprints, backlog, ranking).
 // Each project has exactly one board whose id is the project key.
-import { can } from '../permissions.js';
+import { can, issueLevelSql } from '../permissions.js';
 import { Router } from 'express';
 import { db, tx, now, HttpError, bus, afterCommit } from '../db.js';
 import { authenticate } from '../auth.js';
@@ -40,6 +40,9 @@ const serializeSprint = (s) => {
 
 // Optional extra JQL filter applied on top of board queries (quick filters / search box)
 function boardWhere(req, baseWhere, baseParams) {
+  const lvl = issueLevelSql(req.user, 'i'); // issues behind a security level someone isn't in stay off their board
+  baseWhere = `(${baseWhere}) AND ${lvl.sql}`;
+  baseParams = [...baseParams, ...lvl.params];
   if (!req.query.jql) return { where: baseWhere, params: baseParams };
   const q = compileJql(req.query.jql, { currentUserId: req.user.id });
   return { where: `(${baseWhere}) AND (${q.where})`, params: [...baseParams, ...q.params] };

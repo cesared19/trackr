@@ -32,6 +32,7 @@ import { invitationsApi, invitePublicApi } from './invitations.js';
 import { sprintReport } from './reports.js';
 import { wireNotifications } from './notify.js';
 import { workflowApi } from './workflows.js';
+import { securityApi, jiraSecurityApi } from './securityLevels.js';
 import { publicUrl } from './issues.js';
 
 /** Headers every answer carries. Routes that serve files set a stricter Content-Security-Policy of their own. */
@@ -77,11 +78,13 @@ export function createApp() {
   app.use('/rest/api/2', fieldsApi);
   app.use('/rest/api/2', filters);
   app.use('/rest/api/2', jiraGroupsApi);
+  app.use('/rest/api/2', jiraSecurityApi); // GET /project/{key}/securitylevel
   app.use('/rest/api/2', api);
   app.use('/rest/api/3', attachments);
   app.use('/rest/api/3', fieldsApi);
   app.use('/rest/api/3', filters);
   app.use('/rest/api/3', jiraGroupsApi);
+  app.use('/rest/api/3', jiraSecurityApi);
   app.use('/rest/api/3', v3);
   app.use('/rest', integrations);
   app.use('/rest', dashboards);
@@ -90,6 +93,7 @@ export function createApp() {
   app.use('/rest/api/latest', fieldsApi);
   app.use('/rest/api/latest', filters);
   app.use('/rest/api/latest', jiraGroupsApi);
+  app.use('/rest/api/latest', jiraSecurityApi);
   app.use('/rest/api/latest', api);
   app.use('/rest/agile/1.0', agile);
   app.use('/rest/insights/1.0', insights); // ProDash, built in
@@ -102,6 +106,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/scim-tokens', scimTokensApi); // System settings → Sign-in → Provisioning
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
+  app.use('/rest/trackr/1.0', securityApi); // issue security levels
   app.use('/rest/trackr/1.0', workflowApi); // project workflows: statuses and transitions
   app.use('/rest/trackr/1.0', accessApi); // project access level and members
   app.use('/rest/trackr/1.0/user-types', userTypesApi); // which parts of Trackr each kind of person sees

@@ -10,7 +10,7 @@ import {
 import { compileJql } from '../jql.js';
 import { currentViewer } from '../viewer.js';
 import { identitiesOf } from '../sso.js';
-import { can, permissionsIn, assertProject, assertIssue, browseSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
+import { can, permissionsIn, assertProject, assertIssue, browseSql, issueSeenSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
 import { projectStatuses, transitionsFrom } from '../workflows.js';
 import { removeStoredFiles } from './attachments.js';
 
@@ -78,7 +78,7 @@ api.get('/issuetype', (_req, res) => res.json(ISSUE_TYPES.map((name, i) => ({ id
 // All labels in use. With ?project=KEY, that project's labels come first (most used first), then the rest.
 api.get('/label', (req, res) => {
   const projectId = req.query.project ? getProject(String(req.query.project)).id : null;
-  const seen = browseSql(req.user, 'issues.project_id');
+  const seen = issueSeenSql(req.user, 'issues');
   const rows = db.prepare(`SELECT j.value AS v, SUM(issues.project_id = ?) AS here, COUNT(*) AS n
     FROM issues, json_each(issues.labels) j WHERE ${seen.sql} GROUP BY j.value
     ORDER BY here > 0 DESC, here DESC, v COLLATE NOCASE`).all(projectId ?? -1, ...seen.params);

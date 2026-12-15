@@ -1,6 +1,6 @@
 // The Jira client ProDash was written against, answered in-process from Trackr's database with the same
 // v3 shapes the HTTP API returns (see ../jira3.js), and with the signed-in user's identity.
-import { can, browseSql } from '../permissions.js';
+import { can, issueSeenSql } from '../permissions.js';
 import { db } from '../db.js';
 import { HttpError } from '../db.js';
 import { searchV3, allIssueTypes } from '../jira3.js';
@@ -32,7 +32,7 @@ export function createTrackrJiraClient(userId) {
       return allIssueTypes().map((t) => ({ id: t.id, name: t.name, subtask: t.subtask, hierarchyLevel: t.hierarchyLevel }));
     },
     async labels() {
-      const seen = browseSql(viewer(), 'issues.project_id');
+      const seen = issueSeenSql(viewer(), 'issues');
       return db.prepare(`SELECT DISTINCT j.value AS v FROM issues, json_each(issues.labels) j WHERE ${seen.sql} ORDER BY v`).all(...seen.params).map((r) => r.v);
     },
     async components() { return []; },

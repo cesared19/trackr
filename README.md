@@ -127,6 +127,10 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 The workflow is enforced everywhere an issue changes status: the issue view only offers its transitions, boards grey out the columns a card can't go to, and the v2 and v3 issue and transitions APIs refuse other moves with a message that says which move is missing. Boards, the Agile board configuration and `GET /rest/api/{2,3}/project/{key}/statuses` follow the project's statuses. Projects that never change their workflow keep the default: every shared status, and any status to any other. **Use the default workflow** goes back to it. Statuses made in one project's workflow don't become columns in other projects.
 
+### Issue security levels
+
+**Project settings → Security** keeps some issues to fewer people, like a vulnerability for the security team. A project's admins add levels and their members: people, groups, everyone with at least a project role, the issue's reporter or its assignee. An issue in a level is seen only by its members and the project's admins (and Trackr admins); for everyone else it doesn't exist: search and JQL, boards and backlogs, sprint reports, pickers and labels, links, Docs, Insights, dashboards, email and the v2, v3 and Agile APIs. Sub-tasks follow their parent's level. People pick a level in Create, or with the lock next to Watch on the issue, and only among levels they're in; one level can be the default for new issues. JQL: `level = "Security team"`, `level IS EMPTY`; Jira's `fields.security` and `GET /rest/api/{2,3}/project/{key}/securitylevel` work as in Jira.
+
 ### Docs space access
 
 Docs spaces work the same way, in **Space settings → Access** (and when creating a space):
@@ -526,4 +530,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: workflow conditions, validators and screens on transitions (Trackr's workflows are statuses and allowed moves, per project rather than per issue type), permission schemes beyond the three access levels and roles for projects and Docs spaces (no issue-level security), single sign-on with Bitrix24 and in the apps (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: workflow conditions, validators and screens on transitions (Trackr's workflows are statuses and allowed moves, per project rather than per issue type), permission schemes beyond access levels, roles and security levels, single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue), inbound email (creating issues by email), and in Docs, page analytics and blog posts. The schema and service layer are set up so each of these can be added without restructuring.

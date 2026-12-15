@@ -1394,3 +1394,10 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .screens-table td, .screens-table th { white-space: nowrap; }
 .screens-table .select { min-width: 128px; }
 .screens-table td.muted { text-align: center; }
+/* Security levels (SecurityLevels.jsx, SecurityLevel.jsx) */
+.security-levels .level-card { margin-bottom: 14px; }
+.security-levels .level-card h2 { display: inline-flex; align-items: center; gap: 6px; }
+.level-members { display: flex; flex-wrap: wrap; gap: 6px; }
+.level-member { display: inline-flex; align-items: center; gap: 4px; }
+.security-btn.on { color: var(--danger, #c9372c); font-weight: 600; }
+.menu-item.selected { background: var(--primary-soft); }

@@ -11,6 +11,7 @@ import { Router } from 'express';
 import { db, HttpError } from './db.js';
 import { authenticate } from './auth.js';
 import { serializeUser } from './issues.js';
+import { requestCache } from './viewer.js';
 
 export const ACCESS_LEVELS = ['open', 'limited', 'private'];
 const RANK = { viewer: 1, member: 2, admin: 3 };
@@ -60,8 +61,94 @@ export function browseSql(user, col = 'i.project_id') {
   };
 }
 export function canBrowseIssueId(user, issueId) {
-  const row = db.prepare('SELECT project_id FROM issues WHERE id = ?').get(issueId);
-  return !!row && can(user, projectById(row.project_id), 'browse');
+  const row = db.prepare('SELECT id, project_id, security_level_id, reporter_id, assignee_id FROM issues WHERE id = ?').get(issueId);
+  return !!row && canSeeIssue(user, row);
+}
+
+// ---------------- issue security levels (securityLevels.js) ----------------
+// An issue can carry one of its project's security levels; then only the level's members see it, on top of being
+// able to see the project. Members are people, groups, everyone with at least a project role (viewer, member or
+// admin), the issue's reporter, or its assignee. Project admins, Trackr admins and app accounts always see them, so
+// nothing can be locked away from the people who run the project.
+db.exec(`
+CREATE TABLE IF NOT EXISTS security_levels (
+  id          INTEGER PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  position    INTEGER NOT NULL DEFAULT 0,
+  is_default  INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (project_id, name)
+);
+CREATE TABLE IF NOT EXISTS security_level_members (
+  level_id INTEGER NOT NULL REFERENCES security_levels(id) ON DELETE CASCADE,
+  kind     TEXT NOT NULL CHECK (kind IN ('user','group','role','reporter','assignee')),
+  ref      TEXT NOT NULL DEFAULT '',   -- user id, group id, or the least role (viewer, member, admin)
+  PRIMARY KEY (level_id, kind, ref)
+);
+`);
+try { db.exec('ALTER TABLE issues ADD COLUMN security_level_id INTEGER REFERENCES security_levels(id) ON DELETE SET NULL'); } catch { /* there already */ }
+
+/**
+ * The levels someone sees outright, and those they see only on issues they reported or are assigned:
+ * { all: Set, asReporter: Set, asAssignee: Set }. Worked out once per request.
+ */
+export function visibleLevels(user) {
+  const cache = requestCache('securityLevels');
+  const key = user?.id ?? 0;
+  if (cache.has(key)) return cache.get(key);
+  const out = { all: new Set(), asReporter: new Set(), asAssignee: new Set() };
+  if (user) {
+    const groups = new Set(db.prepare(USER_GROUPS).all(user.id).map((g) => String(g.id)));
+    const roles = new Map();
+    const roleIn = (pid) => { if (!roles.has(pid)) roles.set(pid, projectRole(user, projectById(pid))); return roles.get(pid); };
+    for (const l of db.prepare('SELECT id, project_id FROM security_levels').all()) {
+      const role = roleIn(l.project_id);
+      if (!role) continue;
+      if (role === 'admin') { out.all.add(l.id); continue; }
+      for (const m of db.prepare('SELECT kind, ref FROM security_level_members WHERE level_id = ?').all(l.id)) {
+        if ((m.kind === 'user' && m.ref === String(user.id)) || (m.kind === 'group' && groups.has(m.ref))
+          || (m.kind === 'role' && (RANK[role] ?? 0) >= (RANK[m.ref] ?? 9))) out.all.add(l.id);
+        if (m.kind === 'reporter') out.asReporter.add(l.id);
+        if (m.kind === 'assignee') out.asAssignee.add(l.id);
+      }
+    }
+  }
+  cache.set(key, out);
+  return out;
+}
+export const clearLevelCache = () => requestCache('securityLevels').clear();
+
+/** Whether someone sees this issue: its project, and its security level if it has one. */
+export function canSeeIssue(user, issue) {
+  if (!issue || !can(user, projectById(issue.project_id), 'browse')) return false;
+  return canPassLevel(user, issue);
+}
+/** The security level part alone (the project is checked elsewhere). */
+export function canPassLevel(user, issue) {
+  if (issue.security_level_id == null || isSuper(user)) return true;
+  const v = visibleLevels(user);
+  return v.all.has(issue.security_level_id)
+    || (v.asReporter.has(issue.security_level_id) && issue.reporter_id === user?.id)
+    || (v.asAssignee.has(issue.security_level_id) && issue.assignee_id === user?.id);
+}
+/** SQL keeping issues (alias `a`) whose security level someone may see: { sql, params }. */
+export function issueLevelSql(user, a = 'i') {
+  if (isSuper(user)) return { sql: '1=1', params: [] };
+  const v = visibleLevels(user);
+  const list = (set) => [...set].join(',') || 'NULL';
+  return {
+    sql: `(${a}.security_level_id IS NULL OR ${a}.security_level_id IN (${list(v.all)})
+      OR (${a}.security_level_id IN (${list(v.asReporter)}) AND ${a}.reporter_id = ?)
+      OR (${a}.security_level_id IN (${list(v.asAssignee)}) AND ${a}.assignee_id = ?))`,
+    params: [user?.id ?? -1, user?.id ?? -1],
+  };
+}
+/** Both: the projects someone sees and the levels, for issues under alias `a`. */
+export function issueSeenSql(user, a = 'i') {
+  const b = browseSql(user, `${a}.project_id`);
+  const l = issueLevelSql(user, a);
+  return { sql: `(${b.sql}) AND ${l.sql}`, params: [...b.params, ...l.params] };
 }
 
 const projectById = (id) => db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
@@ -82,12 +169,14 @@ export function assertIssue(user, issue, action) {
   const project = projectById(issue.project_id);
   if (action === 'delete') {
     assertProject(user, project, 'browse', `Issue does not exist: ${issue.key}`);
+    if (!canPassLevel(user, issue)) throw new HttpError(404, `Issue does not exist: ${issue.key}`);
     if (!can(user, project, 'admin') && !(issue.reporter_id === user.id && can(user, project, 'work'))) {
       throw new HttpError(403, `Only ${project.key}'s admins and the person who reported it can delete ${issue.key}.`);
     }
-    return;
   }
-  assertProject(user, project, action, `Issue does not exist: ${issue.key}`);
+  assertProject(user, project, action === 'delete' ? 'browse' : action, `Issue does not exist: ${issue.key}`);
+  // an issue behind a security level someone isn't in doesn't exist for them
+  if (!canPassLevel(user, issue)) throw new HttpError(404, `Issue does not exist: ${issue.key}`);
 }
 
 // ---------------- the one place requests are checked ----------------

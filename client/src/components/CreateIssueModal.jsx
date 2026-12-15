@@ -11,6 +11,7 @@ import { ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PRIORITIES, PriorityIco
 import Select from './Select.jsx';
 import DatePicker from './DatePicker.jsx';
 import { useAssignable } from '../lib/assignable.js';
+import { useSecurityLevels } from './SecurityLevel.jsx';
 
 export default function CreateIssueModal({ defaults, onClose, onCreated }) {
   const { projects: allProjects, user, toast, refresh } = useApp();
@@ -33,6 +34,11 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
   const [over, setOver] = useState(false);
   const picker = useRef(null);
   const meta = useFieldMeta(f.project);
+  // security levels this person may use here; the project's default is chosen until they pick ('' = not restricted)
+  const levels = useSecurityLevels(f.project);
+  const [security, setSecurity] = useState(undefined);
+  useEffect(() => setSecurity(undefined), [f.project]);
+  const chosenLevel = security !== undefined ? security : (levels?.default && levels.usable.some((l) => l.id === levels.default.id) ? levels.default.id : '');
   const [epics, setEpics] = useState([]);
   const [sprints, setSprints] = useState([]);
   const [error, setError] = useState(null);
@@ -73,6 +79,7 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
         assignee: f.assignee, parent: f.parent || null, sprint: f.sprint || null,
       };
       if (on('priority')) fields.priority = f.priority;
+      if (levels?.usable.length && f.issuetype !== 'Subtask') fields.security = chosenLevel ? { id: chosenLevel } : null;
       if (on('labels')) fields.labels = f.labels;
       if (on('storyPoints')) fields.storyPoints = f.storyPoints === '' ? null : Number(f.storyPoints);
       if (on('duedate')) fields.duedate = f.duedate || null;
@@ -175,6 +182,15 @@ export default function CreateIssueModal({ defaults, onClose, onCreated }) {
           </label> : <span />}
           <label>Reporter <UserSelect value={f.reporter} onChange={set('reporter')} allowEmpty={false} /></label>
         </div>
+        {levels?.usable.length > 0 && !isSub && (
+          <label>Security level
+            <Select value={chosenLevel} onChange={(e) => setSecurity(e.target.value)} aria-label="Security level">
+              <option value="">Not restricted: everyone in the project</option>
+              {levels.usable.map((l) => <option key={l.id} value={l.id} hint={l.description}>{l.name}</option>)}
+            </Select>
+            <span className="muted small">{chosenLevel ? "Only this level's members will see the issue." : "Everyone who sees the project will see it."}</span>
+          </label>
+        )}
         <div className="form-grid">
           {on('priority') && (
             <label><span>Priority{req('priority')}</span>

@@ -5,6 +5,8 @@
  * so we can answer "was it in the sprint / done / how big at time t?" for any t.
  */
 import { db, HttpError } from './db.js';
+import { currentViewer } from './viewer.js';
+import { canPassLevel } from './permissions.js';
 import { serializeIssues } from './issues.js';
 
 const ms = (iso) => Date.parse(iso);
@@ -60,7 +62,8 @@ export function sprintReport(sprintId) {
     SELECT * FROM issues i WHERE i.type NOT IN ('Epic','Subtask') AND (
       i.sprint_id = ? OR EXISTS (SELECT 1 FROM changelog c WHERE c.issue_id = i.id AND c.field = 'Sprint'
         AND (c.from_id = ? OR c.to_id = ? OR c.from_value = ? OR c.to_value = ?)))`).all(sprint.id, sid, sid, sprint.name, sprint.name);
-  const hist = candidates.map((i) => issueHistory(i, sprint, statusById, statusByName));
+  const viewer = currentViewer();
+  const hist = candidates.filter((i) => !viewer || canPassLevel(viewer, i)).map((i) => issueHistory(i, sprint, statusById, statusByName));
 
   // Membership at close: the stored snapshot for closed sprints, live state for the active one
   const snapshot = closed && sprint.completion_snapshot ? JSON.parse(sprint.completion_snapshot) : null;

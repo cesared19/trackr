@@ -39,6 +39,7 @@ const SUITES = [
   ['wb-live', 'whiteboards edited by two people at once'],
   ['perm', 'project access levels and roles'],
   ['groups', 'organizations, teams and groups in project access'],
+  ['security', 'issue security levels: who sees an issue'],
   ['ut', 'user types: what each kind of person sees'],
   ['invite', 'inviting guests and members by email'],
   ['stock', 'Stock (SparkStock) inside Trackr'],

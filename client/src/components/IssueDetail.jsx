@@ -12,6 +12,7 @@ import {
 import { useFieldMeta, uses, customFieldsFor, severityOptions } from '../fieldsMeta.js';
 import { Flag, Link2, Lock, Paperclip, Plus } from 'lucide-react';
 import { useAssignable } from '../lib/assignable.js';
+import { SecurityLevelButton } from './SecurityLevel.jsx';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
@@ -99,6 +100,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
         </div>
         <div className="issue-actions">
           {f.flagged && <span className="flag-pill" title="Flagged"><Flag size={14} /> Flagged</span>}
+          <SecurityLevelButton projectKey={f.project.key} value={f.security} disabled={readOnly} onChange={(security) => save({ security })} />
           <button className="btn btn-subtle" onClick={async () => { await (watching ? api.unwatch(issue.key) : api.watch(issue.key)); load(); }}
             title={watching ? 'Stop watching' : 'Start watching'}>👁 {f.watchers.length}</button>
           <button className="btn btn-subtle" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/browse/${issue.key}`); toast('Link copied'); }}>🔗</button>
