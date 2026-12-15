@@ -120,6 +120,60 @@ export function saveScreens(project, screens) {
   db.prepare('UPDATE projects SET screens = ? WHERE id = ?').run(JSON.stringify(stored), project.id);
 }
 
+// ---------- the issue screen: what can be changed once the issue exists ----------
+// Per field and issue type: editable (the default), read-only (shown; changed only through a transition's form, or by
+// the project's admins) or hidden (not shown on the issue; transitions and admins can still set it). Kept in
+// `projects.edit_screens` like the Create screen above.
+export const EDIT_MODES = ['editable', 'readonly', 'hidden'];
+export function editModes(project) {
+  const stored = json(project.edit_screens || '{}', {});
+  const create = screenModes(project);
+  const out = {};
+  for (const [id, byType] of Object.entries(create)) {
+    out[id] = {};
+    for (const t of ISSUE_TYPE_NAMES) out[id][t] = byType[t] === 'off' ? 'off' : EDIT_MODES.includes(stored[id]?.[t]) ? stored[id][t] : 'editable';
+  }
+  return out;
+}
+export function saveEditScreens(project, screens) {
+  if (!screens || typeof screens !== 'object') throw new HttpError(400, 'editScreens must be an object.');
+  const known = new Set(screenFields(project).map((f) => f.id));
+  const stored = json(project.edit_screens || '{}', {});
+  for (const [id, byType] of Object.entries(screens)) {
+    if (!known.has(id)) throw new HttpError(400, `Unknown field: ${id}`);
+    stored[id] = {};
+    for (const [t, m] of Object.entries(byType ?? {})) {
+      if (!ISSUE_TYPE_NAMES.includes(t)) throw new HttpError(400, `Unknown issue type: ${t}`);
+      if (m === 'off') continue;
+      if (!EDIT_MODES.includes(m)) throw new HttpError(400, 'Choose editable, readonly or hidden.');
+      if (m !== 'editable') stored[id][t] = m;
+    }
+  }
+  db.prepare('UPDATE projects SET edit_screens = ? WHERE id = ?').run(JSON.stringify(stored), project.id);
+}
+/** The screen field a key of an update request belongs to (null: not one the screens cover, e.g. summary or status). */
+const EDIT_KEY = { description: 'description', assignee: 'assignee', priority: 'priority', labels: 'labels', components: 'components', fixVersions: 'fixVersions',
+  versions: 'versions', storyPoints: 'storyPoints', environment: 'environment', startDate: 'startDate', duedate: 'duedate', timetracking: 'timetracking',
+  originalEstimate: 'timetracking', severity: 'severity', resolution: 'resolution', flagged: 'flagged' };
+/**
+ * Changing an issue: fields its type's issue screen makes read-only or hidden can only change through the transition
+ * being made (its form's fields) or by the project's admins.
+ */
+export function assertEditable(project, issue, fields, { allowed = [], isAdmin = false } = {}) {
+  if (isAdmin) return;
+  const modes = editModes(project);
+  const names = new Map(screenFields(project).map((f) => [f.id, f.name]));
+  const keys = [...Object.keys(fields), ...Object.keys(fields.custom ?? {})];
+  for (const k of keys) {
+    const id = k.startsWith('customfield_') ? k : EDIT_KEY[k];
+    if (!id || allowed.includes(id)) continue;
+    const m = modes[id]?.[issue.type];
+    if (m === 'readonly' || m === 'hidden') {
+      throw new HttpError(403, `${names.get(id) ?? id} can't be changed on ${issue.key}${m === 'hidden' ? '' : ' here'}: ${project.key}'s issue screen makes it ${m === 'hidden' ? 'hidden' : 'read-only'}. A transition's form or a project admin can change it.`, { [id]: 'Read-only.' });
+    }
+  }
+}
+
 const blank = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'string' && !v.trim());
 /** A field's value in a create or update request, and whether the request mentions it at all. */
 function valueIn(fields, id) {

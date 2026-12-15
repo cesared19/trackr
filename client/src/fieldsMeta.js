@@ -49,6 +49,8 @@ export const uses = (meta, id, type) => screenMode(meta, id, type) !== 'off';
 /** Whether a field is on the Create screen for this issue type. */
 export const onCreate = (meta, id, type) => ['optional', 'required'].includes(screenMode(meta, id, type));
 export const isRequired = (meta, id, type) => screenMode(meta, id, type) === 'required';
+/** The issue screen: 'editable', 'readonly', 'hidden', or 'off' when the type doesn't use the field. */
+export const editMode = (meta, id, type) => meta?.editScreens?.[id]?.[type] ?? 'editable';
 export const customFieldsFor = (meta, type) => (meta?.custom ?? []).filter((c) => uses(meta, c.key, type));
 export const customFieldsOnCreate = (meta, type) => (meta?.custom ?? []).filter((c) => onCreate(meta, c.key, type));
 export const severityOptions = (meta) => meta?.fields.find((x) => x.id === 'severity')?.options ?? [];

@@ -1447,3 +1447,6 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .wf-names .wf-rules { grid-column: 1 / -1; margin-top: -4px; }
 .wf-rules-form fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
 .wf-rules-form legend { font-weight: 600; padding: 0 4px; }
+.ro-field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.inline-view.read-only { cursor: default; }
+.field-label svg { margin-left: 4px; vertical-align: -1px; }

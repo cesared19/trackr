@@ -9,7 +9,7 @@ import {
   CustomFieldEditor, LinkedIssues, NamedListField, SeverityBadge, SeveritySelect, TimeTracking, WorkLog,
   componentOptions, versionOptions,
 } from './IssueFields.jsx';
-import { useFieldMeta, uses, customFieldsFor, severityOptions } from '../fieldsMeta.js';
+import { useFieldMeta, uses, customFieldsFor, severityOptions, editMode } from '../fieldsMeta.js';
 import { Flag, Link2, Lock, Paperclip, Plus } from 'lucide-react';
 import { useAssignable } from '../lib/assignable.js';
 import { SecurityLevelButton } from './SecurityLevel.jsx';
@@ -75,8 +75,11 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
   const readOnly = perms ? !perms.work : false;
   const openCreate = readOnly ? null : openCreateAny;
   const type = f.issuetype.name;
-  const on = (id) => uses(meta, id, type);
-  const customs = customFieldsFor(meta, type);
+  // the issue screen (Project settings → Fields → Screens): hidden fields aren't shown; read-only ones can't be edited
+  // here (a project admin still can)
+  const em = (id) => { const m = editMode(meta, id, type); return m === 'readonly' && perms?.admin ? 'editable' : m; };
+  const on = (id) => uses(meta, id, type) && em(id) !== 'hidden';
+  const customs = customFieldsFor(meta, type).filter((c) => em(c.key) !== 'hidden');
   const sevOptions = severityOptions(meta);
   const isDone = catKey(f.status) === 'done';
   const saveCustom = (field, v) => save({ custom: { [field.key]: v } });
@@ -134,20 +137,20 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             {openCreate && !['Epic', 'Subtask'].includes(type) && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}><Plus size={16} /> Add sub-task</button>}
             {on('issuelinks') && <button className="btn btn-subtle" onClick={() => setLinking(true)}><Link2 size={16} /> Link issue</button>}
           </div>}
-          <section>
+          {em('description') !== 'hidden' && <section>
             <h3>Description</h3>
-            <InlineTextarea value={f.description} placeholder="Add a description…" onSave={(v) => save({ description: v })} />
-          </section>
+            <InlineTextarea value={f.description} placeholder="Add a description…" readOnly={em('description') === 'readonly'} onSave={(v) => save({ description: v })} />
+          </section>}
           {on('environment') && (
             <section>
               <h3>Environment</h3>
-              <InlineTextarea value={f.environment ?? ''} placeholder="Device, browser, OS or setup where it happens…" onSave={(v) => save({ environment: v })} />
+              <InlineTextarea value={f.environment ?? ''} placeholder="Device, browser, OS or setup where it happens…" readOnly={em('environment') === 'readonly'} onSave={(v) => save({ environment: v })} />
             </section>
           )}
           {customs.filter((c) => c.type === 'paragraph').map((c) => (
             <section key={c.id}>
               <h3>{c.name}</h3>
-              <InlineTextarea value={f.custom?.[c.key] ?? ''} placeholder={`Add ${c.name.toLowerCase()}…`} onSave={(v) => saveCustom(c, v)} />
+              <InlineTextarea value={f.custom?.[c.key] ?? ''} placeholder={`Add ${c.name.toLowerCase()}…`} readOnly={em(c.key) === 'readonly'} onSave={(v) => saveCustom(c, v)} />
             </section>
           ))}
 
@@ -203,7 +206,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
 
           <div className="details">
             <h4>Details</h4>
-            <Field label="Assignee">
+            <Field label="Assignee" mode={em('assignee')}>
               <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} aria-label="Assignee" only={assignable} />
               {f.assignee?.accountId !== user.accountId && (!assignable || assignable.has(user.accountId)) && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>Assign to me</button>}
             </Field>
@@ -216,33 +219,33 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
               </Select>
             </Field>
             {on('priority') && (
-              <Field label="Priority">
+              <Field label="Priority" mode={em('priority')}>
                 <Select value={f.priority.name} onChange={(e) => save({ priority: e.target.value })} aria-label="Priority">
                   {PRIORITIES.map((p) => <option key={p} icon={<PriorityIcon priority={p} />}>{p}</option>)}
                 </Select>
               </Field>
             )}
             {on('severity') && (
-              <Field label="Severity">
+              <Field label="Severity" mode={em('severity')}>
                 <SeveritySelect value={f.severity} options={sevOptions} onChange={(v) => save({ severity: v })} aria-label="Severity" />
               </Field>
             )}
             {on('components') && (
-              <Field label="Components">
+              <Field label="Components" mode={em('components')}>
                 <NamedListField items={f.components ?? []} options={componentOptions(meta)} placeholder={meta?.components.length ? 'Choose components' : 'Add components in Project settings'}
                   link={(c) => `/issues?jql=${encodeURIComponent(`project = ${f.project.key} AND component = "${c.name}"`)}`}
                   onSave={(v) => save({ components: v })} />
               </Field>
             )}
             {on('fixVersions') && (
-              <Field label="Fix versions">
+              <Field label="Fix versions" mode={em('fixVersions')}>
                 <NamedListField items={f.fixVersions ?? []} options={versionOptions(meta, (f.fixVersions ?? []).map((v) => v.id))} placeholder={meta?.versions.length ? 'Choose versions' : 'Add versions in Project settings'}
                   link={(v) => `/issues?jql=${encodeURIComponent(`project = ${f.project.key} AND fixVersion = "${v.name}"`)}`}
                   onSave={(v) => save({ fixVersions: v })} />
               </Field>
             )}
             {on('versions') && (
-              <Field label="Affects versions">
+              <Field label="Affects versions" mode={em('versions')}>
                 <NamedListField items={f.versions ?? []} options={versionOptions(meta, (f.versions ?? []).map((v) => v.id))} placeholder={meta?.versions.length ? 'Choose versions' : 'Add versions in Project settings'}
                   link={(v) => `/issues?jql=${encodeURIComponent(`project = ${f.project.key} AND affectedVersion = "${v.name}"`)}`}
                   onSave={(v) => save({ versions: v })} />
@@ -268,34 +271,34 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
               </Field>
             )}
             {on('storyPoints') && (
-              <Field label="Story points">
+              <Field label="Story points" mode={em('storyPoints')}>
                 <InlineText value={f.storyPoints == null ? '' : String(f.storyPoints)} placeholder="None" type="number"
                   onSave={(v) => save({ storyPoints: v === '' ? null : Number(v) })} />
               </Field>
             )}
             {on('labels') && (
-              <Field label="Labels">
+              <Field label="Labels" mode={em('labels')}>
                 <LabelsField labels={f.labels} project={f.project.key}
                   onSave={async (labels) => { await save({ labels }); forgetLabels(); }} />
               </Field>
             )}
             {on('startDate') && (
-              <Field label="Start date">
+              <Field label="Start date" mode={em('startDate')}>
                 <DatePicker aria-label="Start date" value={f.startDate ?? ''} onChange={(e) => save({ startDate: e.target.value || null })} />
               </Field>
             )}
             {on('duedate') && (
-              <Field label="Due date">
+              <Field label="Due date" mode={em('duedate')}>
                 <DatePicker aria-label="Due date" value={f.duedate ?? ''} onChange={(e) => save({ duedate: e.target.value || null })} />
               </Field>
             )}
             {customs.filter((c) => c.type !== 'paragraph').map((c) => (
-              <Field key={c.id} label={c.name}>
+              <Field key={c.id} label={c.name} mode={em(c.key)}>
                 <CustomFieldEditor field={c} value={f.custom?.[c.key]} onSave={(v) => saveCustom(c, v)} />
               </Field>
             ))}
             {on('timetracking') && (
-              <Field label="Time tracking">
+              <Field label="Time tracking" mode={em('timetracking')}>
                 <TimeTracking issue={issue} onChanged={() => { load(); onChanged?.(); }} />
               </Field>
             )}
@@ -313,8 +316,12 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
   );
 }
 
-function Field({ label, children }) {
-  return <div className="field"><div className="field-label">{label}</div><div className="field-value">{children}</div></div>;
+function Field({ label, children, mode = 'editable' }) {
+  if (mode === 'hidden') return null;
+  return (
+    <div className="field"><div className="field-label">{label}{mode === 'readonly' && <Lock size={11} className="muted" aria-label="Read-only" />}</div>
+      <div className="field-value">{mode === 'readonly' ? <fieldset disabled className="ro-field" title="Read-only: set by the workflow">{children}</fieldset> : children}</div></div>
+  );
 }
 
 function ChildList({ title, items, onAdd }) {
@@ -384,13 +391,13 @@ function LabelsField({ labels, project, onSave }) {
   return <LabelsInput autoFocus project={project} value={draft} onChange={setDraft} onDone={done} />;
 }
 
-function InlineTextarea({ value, onSave, placeholder }) {
+function InlineTextarea({ value, onSave, placeholder, readOnly }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
-  if (!editing) {
+  if (!editing || readOnly) {
     return (
-      <div className="inline-view description" tabIndex={0} onClick={() => setEditing(true)}>
+      <div className={`inline-view description${readOnly ? ' read-only' : ''}`} tabIndex={0} onClick={() => !readOnly && setEditing(true)} title={readOnly ? 'Read-only: set by the workflow' : undefined}>
         {value ? <RichText text={value} /> : <span className="muted">{placeholder}</span>}
       </div>
     );

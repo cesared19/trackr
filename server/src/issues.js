@@ -8,7 +8,7 @@ import {
   RESOLUTIONS, severityOptions, timetracking, parseDuration, formatDuration, issueComponents, issueVersions,
   serializeComponent, serializeVersion, resolveComponents, resolveVersions, setComponents, setVersions,
   issueLinksOf, projectCustomFields, customKey, customValue,
-  assertRequiredOnCreate, assertRequiredOnUpdate,
+  assertRequiredOnCreate, assertRequiredOnUpdate, assertEditable,
 } from './fields.js';
 
 export const ISSUE_TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -239,7 +239,7 @@ export function createIssue(fields, reporterId) {
       if (lvl != null) db.prepare('UPDATE issues SET security_level_id = ? WHERE id = ?').run(lvl, id);
     }
     const extras = Object.fromEntries(Object.entries(fields).filter(([k]) => EXTRA_FIELDS.has(k) || k.startsWith('customfield_')));
-    if (Object.keys(extras).length) updateIssue(id, extras, reporterId, { quiet: true });
+    if (Object.keys(extras).length) updateIssue(id, extras, reporterId, { quiet: true, creating: true });
     if (reporterId) db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(id, reporterId);
     afterCommit(() => bus.emit('issue_created', { issueId: id, actorId: reporterId }));
     return db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
@@ -252,7 +252,7 @@ const EXTRA_FIELDS = new Set(['security', 'severity', 'components', 'fixVersions
 /** Flagged as Jira sends it: true/false, or the Flagged field's [{ value: 'Impediment' }]. */
 const flagValue = (v) => (Array.isArray(v) ? v.length > 0 : !!v && v !== 'false');
 
-export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
+export function updateIssue(keyOrId, fields, actorId, { quiet = false, creating = false } = {}) {
   return tx(() => {
     const row = getIssueRow(keyOrId);
     // a status change follows the workflow of the issue's type: the move must exist and its conditions hold; it may
@@ -264,7 +264,15 @@ export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
       const a = assignmentAfter(transition, row, currentViewer());
       if (a !== undefined && !('assignee' in fields)) fields = { ...fields, assignee: a };
     }
-    if (currentViewer()) assertRequiredOnUpdate(db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id), row.type, fields);
+    if (currentViewer()) {
+      const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id);
+      assertRequiredOnUpdate(project, row.type, fields);
+      // read-only and hidden fields of the issue screen: only a transition's form, a project admin, or Create sets them
+      if (!creating) {
+        const form = transition ? [...transition.rules.screen, ...transition.rules.validators.fields, ...(transition.rules.assign ? ['assignee'] : [])] : [];
+        assertEditable(project, row, fields, { allowed: form, isAdmin: can(currentViewer(), project, 'admin') });
+      }
+    }
     const set = {};
     const log = [];
     const nameOf = (id) => (id == null ? null : db.prepare('SELECT display_name FROM users WHERE id = ?').get(id)?.display_name);

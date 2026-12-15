@@ -8,7 +8,7 @@ import {
   FIELDS, fieldConfig, saveFieldConfig, RESOLUTIONS, LINK_TYPES, linkType, addLink, removeLink,
   serializeComponent, serializeVersion, projectComponents, projectVersions,
   projectCustomFields, serializeCustomField, saveCustomField, CUSTOM_TYPES, ISSUE_TYPE_NAMES,
-  serializeWorklog, addWorklog, deleteWorklog, screenModes, saveScreens, ALWAYS_ON,
+  serializeWorklog, addWorklog, deleteWorklog, screenModes, saveScreens, editModes, saveEditScreens, ALWAYS_ON,
 } from '../fields.js';
 
 export const fieldsApi = Router();
@@ -45,6 +45,7 @@ export function projectFields(p) {
     customTypes: CUSTOM_TYPES,
     issueTypes: ISSUE_TYPE_NAMES,
     screens: screenModes(p), // { fieldId: { IssueType: off | optional | required | view } }
+    editScreens: editModes(p), // { fieldId: { IssueType: off | editable | readonly | hidden } }
     alwaysOn: ALWAYS_ON,
   };
 }
@@ -55,6 +56,7 @@ fieldsApi.put('/project/:key/fieldconfig', (req, res) => {
   tx(() => {
     if (req.body?.fields) saveFieldConfig(p, req.body.fields);
     if (req.body?.screens) saveScreens(getProject(p.id), req.body.screens);
+    if (req.body?.editScreens) saveEditScreens(getProject(p.id), req.body.editScreens);
   });
   res.json(projectFields(getProject(p.id)));
 });

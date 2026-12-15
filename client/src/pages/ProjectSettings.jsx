@@ -258,34 +258,51 @@ function TypePicker({ value, onChange, disabled, label }) {
 
 const SCREEN_MODES = [['optional', 'Optional'], ['required', 'Required'], ['view', 'Issue only']];
 const NO_REQUIRED = new Set(['priority', 'resolution', 'flagged', 'issuelinks']);
+const EDIT_MODES = [['editable', 'Editable'], ['readonly', 'Read-only'], ['hidden', 'Hidden']];
 /**
  * Fields → Screens: for each field and issue type, whether it's on the Create screen (optional or required) or only
  * on the issue, to fill in later. Required fields can't be emptied afterwards; the server checks both.
  */
 function Screens({ meta, projectKey, canEdit, dirty, onSaved }) {
   const { toast } = useApp();
-  const [draft, setDraft] = useState(meta.screens);
+  // two screens: Create (what a new issue asks for) and the issue itself (what can be changed afterwards)
+  const [screen, setScreen] = useState('create');
+  const source = screen === 'create' ? meta.screens : meta.editScreens;
+  const [drafts, setDrafts] = useState({ create: meta.screens, issue: meta.editScreens });
   const [error, setError] = useState(null);
-  useEffect(() => setDraft(meta.screens), [meta]);
+  useEffect(() => setDrafts({ create: meta.screens, issue: meta.editScreens }), [meta]);
+  const draft = drafts[screen];
+  const setDraft = (fn) => setDrafts((d) => ({ ...d, [screen]: fn(d[screen]) }));
   if (!draft) return null;
+  const MODES = screen === 'create' ? SCREEN_MODES : EDIT_MODES;
   const rows = [
     ...(meta.alwaysOn ?? []).map((f) => ({ id: f.id, name: f.name })),
     ...meta.fields.filter((f) => f.on).map((f) => ({ id: f.id, name: f.name })),
     ...meta.custom.filter((c) => c.on).map((c) => ({ id: c.key, name: c.name, custom: true })),
   ].filter((r) => draft[r.id]);
-  const changed = JSON.stringify(draft) !== JSON.stringify(meta.screens);
+  const changed = JSON.stringify(drafts.create) !== JSON.stringify(meta.screens) || JSON.stringify(drafts.issue) !== JSON.stringify(meta.editScreens);
+  void source;
   const set = (id, type, mode) => setDraft((d) => ({ ...d, [id]: { ...d[id], [type]: mode } }));
   const setRow = (id, mode) => setDraft((d) => ({ ...d, [id]: Object.fromEntries(Object.entries(d[id]).map(([t, m]) => [t, m === 'off' ? m : mode])) }));
   const save = async () => {
     try {
-      const m = await api.saveScreens(projectKey, draft);
+      const m = await api.saveScreens(projectKey, drafts.create, drafts.issue);
       onSaved(m); setError(null); toast('Screens saved', 'success');
     } catch (e) { setError(e); }
   };
   return (
     <section className="settings-card" id="screens">
-      <div className="section-head"><h2>Screens</h2></div>
-      <p className="muted small">What each issue type asks for when someone creates an issue, and what waits until the issue exists. <strong>Optional</strong>: on Create and on the issue. <strong>Required</strong>: must be filled in to create the issue, and can't be emptied later. <strong>Issue only</strong>: not on Create; set it on the issue (for example Fix versions, or a root cause found later). A dash means that issue type doesn't use the field (change that in the table above). The Jira API's create metadata and issue creation follow these screens too.</p>
+      <div className="section-head"><h2>Screens</h2>
+        <div className="seg" role="tablist" aria-label="Screen">
+          <button role="tab" aria-selected={screen === 'create'} className={screen === 'create' ? 'active' : ''} onClick={() => setScreen('create')}>Create screen</button>
+          <button role="tab" aria-selected={screen === 'issue'} className={screen === 'issue' ? 'active' : ''} onClick={() => setScreen('issue')}>Issue screen</button>
+        </div>
+      </div>
+      {screen === 'create' ? (
+        <p className="muted small">What each issue type asks for when someone creates an issue, and what waits until the issue exists. <strong>Optional</strong>: on Create and on the issue. <strong>Required</strong>: must be filled in to create the issue, and can't be emptied later. <strong>Issue only</strong>: not on Create; set it on the issue (for example Fix versions, or a root cause found later). A dash means that issue type doesn't use the field (change that in the table above). The Jira API's create metadata and issue creation follow these screens too.</p>
+      ) : (
+        <p className="muted small">What can be changed once the issue exists. <strong>Editable</strong>: by anyone who can change the issue. <strong>Read-only</strong>: shown, but changed only through a workflow transition that asks for it (Project settings → Workflow → Rules), or by the project's admins. <strong>Hidden</strong>: not shown on the issue; transitions and admins can still set it. Create follows the Create screen. The API refuses edits these settings don't allow.</p>
+      )}
       {dirty && <div className="banner small">Save or discard the field changes above first.</div>}
       <ErrorBanner error={error} />
       <div className="table-wrap"><table className="table screens-table">
@@ -300,7 +317,7 @@ function Screens({ meta, projectKey, canEdit, dirty, onSaved }) {
                 return (
                   <td key={t}>
                     <Select value={m} disabled={!canEdit} onChange={(e) => set(r.id, t, e.target.value)} aria-label={`${r.name} for ${typeLabel(t)}`}>
-                      {SCREEN_MODES.filter(([k]) => k !== 'required' || !NO_REQUIRED.has(r.id)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                      {MODES.filter(([k]) => k !== 'required' || !NO_REQUIRED.has(r.id)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </Select>
                   </td>
                 );
@@ -309,7 +326,7 @@ function Screens({ meta, projectKey, canEdit, dirty, onSaved }) {
                 <td>
                   <Select value="" onChange={(e) => e.target.value && setRow(r.id, e.target.value)} aria-label={`${r.name} for every issue type`}>
                     <option value="">Set all…</option>
-                    {SCREEN_MODES.filter(([k]) => k !== 'required' || !NO_REQUIRED.has(r.id)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    {MODES.filter(([k]) => k !== 'required' || !NO_REQUIRED.has(r.id)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </Select>
                 </td>
               )}
@@ -320,7 +337,7 @@ function Screens({ meta, projectKey, canEdit, dirty, onSaved }) {
       {canEdit && (
         <div className="btn-row">
           <button className="btn btn-primary" disabled={!changed} onClick={save}>Save screens</button>
-          {changed && <button className="btn btn-subtle" onClick={() => setDraft(meta.screens)}>Discard changes</button>}
+          {changed && <button className="btn btn-subtle" onClick={() => setDrafts({ create: meta.screens, issue: meta.editScreens })}>Discard changes</button>}
         </div>
       )}
     </section>
