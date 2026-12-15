@@ -20,6 +20,14 @@ const model = `Quest ${Date.now() % 100000}`;
 let deviceUrl = '';
 
 const ada = await login('ada@x.io', 'password1');
+// Stock runs as its own service next to Trackr and takes a while to start on a fresh server: wait for it (up to 4 min)
+for (let i = 0; i < 120; i++) {
+  const c = await rest(ada, 'GET', '/rest/sparkstock/1.0/config');
+  if (c.body?.status === 'ready') break;
+  if (i === 119) { console.log(`FAIL Stock never became ready: ${JSON.stringify(c.body)}`); process.exit(1); }
+  await new Promise((r) => setTimeout(r, 2000));
+}
+await ada.reload(); // the menu shows Stock once it's ready
 await step('Ada (Trackr admin) opens Stock from the menu and is an admin there', async () => {
   await ada.getByRole('link', { name: 'Stock', exact: true }).first().click();
   await ada.waitForURL(/\/stock/);
@@ -40,8 +48,8 @@ await step('she adds a VR headset; it gets the next asset tag', async () => {
   await f.getByText(model).first().waitFor();
   await ada.waitForTimeout(500);
   deviceUrl = ada.frames().find((x) => x.url().includes('/sparkstock/devices/'))?.url() ?? '';
-  if (!/\/sparkstock\/devices\/\d+/.test(deviceUrl)) throw new Error(`frame at ${deviceUrl}`);
-  if (!/\/stock\/devices\/\d+/.test(ada.url()) && !ada.url().endsWith('/stock/devices/new')) throw new Error(ada.url());
+  if (!/\/sparkstock\/devices\/[\w-]+/.test(deviceUrl)) throw new Error(`frame at ${deviceUrl}`);
+  if (!/\/stock\/devices\/[\w-]+/.test(ada.url()) && !ada.url().endsWith('/stock/devices/new')) throw new Error(ada.url());
   await ada.screenshot({ path: `${D}/stock-e2e-2.png` });
 });
 await step('Bob borrows it from his Stock page', async () => {
@@ -70,7 +78,7 @@ await step('opened on its own (a QR label), a Stock page goes to Trackr\'s Stock
   }, model);
   void tag;
   await ada.goto(deviceUrl);
-  await ada.waitForURL(new RegExp(`${B.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/stock/devices/\\d+`));
+  await ada.waitForURL(new RegExp(`${B.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/stock/devices/[\\w-]+`));
 });
 await step('a user type without Stock: no menu entry, no page, and the server refuses', async () => {
   const types = (await rest(ada, 'GET', '/rest/trackr/1.0/user-types')).body.types;
