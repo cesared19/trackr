@@ -11,7 +11,7 @@ import { compileJql } from '../jql.js';
 import { currentViewer } from '../viewer.js';
 import { identitiesOf } from '../sso.js';
 import { can, permissionsIn, assertProject, assertIssue, browseSql, issueSeenSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
-import { projectStatuses, transitionsFrom } from '../workflows.js';
+import { projectStatuses, transitionsFor, transitionForm } from '../workflows.js';
 import { removeStoredFiles } from './attachments.js';
 
 export const api = Router();
@@ -198,19 +198,23 @@ api.put('/issue/:key/assignee', (req, res) => {
 api.get('/project/:key/statuses', (req, res) => {
   const p = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(req.params.key, Number(req.params.key) || -1);
   if (!p || !can(req.user, p, 'browse')) throw new HttpError(404, `No project could be found with key '${req.params.key}'.`);
-  const statuses = projectStatuses(p.id).map(serializeStatus);
-  res.json(['Epic', 'Story', 'Task', 'Bug', 'Subtask'].map((name) => ({ id: name, name, subtask: name === 'Subtask', statuses })));
+  res.json(['Epic', 'Story', 'Task', 'Bug', 'Subtask'].map((name) => ({ id: name, name, subtask: name === 'Subtask', statuses: projectStatuses(p.id, name).map(serializeStatus) })));
 });
 
 // Transitions: the moves the project's workflow allows from the issue's status (workflows.js), same shape as Jira
 api.get('/issue/:key/transitions', (req, res) => {
   const row = getIssueRow(req.params.key);
-  res.json({ transitions: transitionsFrom(row.project_id, row.status_id).map((t) => ({ id: String(t.id), name: t.name, to: serializeStatus(t.to) })) });
+  // only the moves this person may make, each with the form it asks for (fields to fill, a comment)
+  res.json({ transitions: transitionsFor(row, req.user).map((t) => ({ id: String(t.id), name: t.name, to: serializeStatus(t.to), ...transitionForm(t, row.project_id) })) });
 });
 api.post('/issue/:key/transitions', (req, res) => {
   const t = req.body?.transition;
   if (!t?.id && !t?.name) throw new HttpError(400, 'transition.id is required.');
-  updateIssue(req.params.key, { status: t.id ?? t.name, ...(req.body.fields ?? {}) }, req.user.id);
+  const row = getIssueRow(req.params.key);
+  // by id (the target status), or by the transition's name ("Start work"), or the status's name
+  const byName = !t.id && transitionsFor(row, null).find((x) => x.name.toLowerCase() === String(t.name).toLowerCase());
+  const comment = req.body.update?.comment?.map((c) => c.add?.body).filter(Boolean).join('\n\n') ?? req.body.comment;
+  updateIssue(row.id, { status: t.id ?? byName?.id ?? t.name, ...(req.body.fields ?? {}), ...(comment ? { __comment: String(comment) } : {}) }, req.user.id);
   res.status(204).end();
 });
 

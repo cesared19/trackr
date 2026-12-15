@@ -18,7 +18,7 @@ import {
   serializeIssuesV3, parseFieldList, ALL_FIELDS, projectV3, allIssueTypes, issueTypeV3, issueTypeName, priorityName,
   priorityV3, statusV3, commentV3, fieldList, searchV3, STORY_POINTS_FIELD, SPRINT_FIELD, STATUS_CATEGORIES, FLAGGED_FIELD, SEVERITY_FIELD, customSchema,
 } from '../jira3.js';
-import { projectStatuses, transitionsFrom } from '../workflows.js';
+import { projectStatuses, transitionsFor, transitionForm } from '../workflows.js';
 import { api as v2 } from './api.js';
 
 export const v3 = Router();
@@ -211,8 +211,8 @@ v3.get('/project/search', (req, res) => {
 });
 v3.get('/project/:key', (req, res) => res.json(projectV3(getProject(req.params.key))));
 v3.get('/project/:key/statuses', (req, res) => {
-  const statuses = projectStatuses(getProject(req.params.key).id).map(statusV3);
-  res.json(allIssueTypes().map((t) => ({ self: t.self, id: t.id, name: t.name, subtask: t.subtask, statuses })));
+  const p = getProject(req.params.key);
+  res.json(allIssueTypes().map((t) => ({ self: t.self, id: t.id, name: t.name, subtask: t.subtask, statuses: projectStatuses(p.id, t.name).map(statusV3) })));
 });
 
 // Create metadata (what SparkyTC and similar tools call before creating an issue)
@@ -356,10 +356,14 @@ v3.get('/issue/:key/transitions', (req, res) => {
   const row = getIssueRow(req.params.key);
   res.json({
     expand: 'transitions',
-    transitions: transitionsFrom(row.project_id, row.status_id).map(({ id, name, to }) => ({
-      id: String(id), name, to: statusV3(to), hasScreen: false, isGlobal: true, isInitial: false,
-      isAvailable: true, isConditional: false, isLooped: false,
-    })),
+    transitions: transitionsFor(row, req.user).map((t) => {
+      const form = transitionForm(t, row.project_id);
+      return {
+        id: String(t.id), name: t.name, to: statusV3(t.to), hasScreen: form.hasScreen, isGlobal: true, isInitial: false,
+        isAvailable: true, isConditional: !!(t.rules.conditions.assignee || t.rules.conditions.reporter || t.rules.conditions.role || t.rules.conditions.groups.length || t.rules.conditions.subtasksDone), isLooped: false,
+        ...(String(req.query.expand ?? '').includes('transitions.fields') ? { fields: Object.fromEntries(Object.entries(form.fields).map(([k, f]) => [k, { required: f.required, name: f.name, key: k }])) } : {}),
+      };
+    }),
   });
 });
 v3.post('/issue/:key/transitions', (req, res) => {
@@ -367,11 +371,14 @@ v3.post('/issue/:key/transitions', (req, res) => {
   const t = req.body?.transition;
   if (!t?.id) throw new HttpError(400, 'Transition id must be specified.');
   const target = db.prepare('SELECT * FROM statuses WHERE id = ?').get(Number(t.id) || -1);
-  if (!target || !transitionsFrom(row.project_id, row.status_id).some((x) => x.id === target.id)) throw new HttpError(400, `Transition id '${t.id}' is not valid for this issue.`);
+  if (!target || !transitionsFor(row, null).some((x) => x.id === target.id)) throw new HttpError(400, `Transition id '${t.id}' is not valid for this issue.`);
   tx(() => {
     const fields = fromV3Fields(req.body?.fields ?? {});
-    applyUpdateOps(row, req.body?.update, fields, req.user.id);
-    updateIssue(row.id, { ...fields, status: target.id }, req.user.id);
+    // a comment sent with the move is written after it, and counts for a transition that requires one
+    const { comment, ...update } = req.body?.update ?? {};
+    const text = (comment ?? []).map((op) => (op.add ? adfToText(op.add.body) : '')).filter(Boolean).join('\n\n');
+    applyUpdateOps(row, update, fields, req.user.id);
+    updateIssue(row.id, { ...fields, status: target.id, ...(text ? { __comment: text } : {}) }, req.user.id);
   });
   res.status(204).end();
 });

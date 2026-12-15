@@ -6,6 +6,7 @@ import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, catKey } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
+import TransitionDialog from '../components/TransitionDialog.jsx';
 
 export default function Board() {
   const { projectKey } = useParams();
@@ -29,10 +30,18 @@ export default function Board() {
   // the columns and the moves between them come from the project's workflow
   useEffect(() => { api.workflow(projectKey).then(setWorkflow).catch(setError); }, [projectKey, version]);
   const statuses = workflow?.statuses ?? [];
-  /** The statuses an issue in `fromId` may move to. */
-  const targets = useCallback((fromId) => new Set((workflow?.transitions ?? []).filter((t) => (t.from == null || t.from === fromId) && t.to !== fromId).map((t) => t.to)), [workflow]);
-  const dragFrom = dragKey && data?.issues.find((i) => i.key === dragKey)?.fields.status.id;
-  const allowed = dragFrom ? targets(dragFrom) : null;
+  /** The moves open to an issue of a type in `fromId`, by its type's workflow: Map(target status id → needs a form). */
+  const moves = useCallback((fromId, type) => {
+    const wf = workflow?.byType?.[type] ?? { transitions: workflow?.transitions ?? [] };
+    const m = new Map();
+    for (const t of wf.transitions) if ((t.from == null || t.from === fromId) && t.to !== fromId && !(m.has(t.to) && t.from == null)) m.set(t.to, !!t.form);
+    return m;
+  }, [workflow]);
+  const targets = useCallback((fromId, type) => new Set(moves(fromId, type).keys()), [moves]);
+  const dragged = dragKey && data?.issues.find((i) => i.key === dragKey);
+  const dragFrom = dragged?.fields.status.id;
+  const allowed = dragged ? targets(dragFrom, dragged.fields.issuetype.name) : null;
+  const [moving, setMoving] = useState(null); // { issue, transition } waiting for its form
   const canDropIn = (statusId) => !allowed || statusId === dragFrom || allowed.has(statusId);
   useEffect(() => { load(); }, [load, version]);
   useEffect(() => localStorage.setItem('trackr.groupBy', groupBy), [groupBy]);
@@ -72,7 +81,15 @@ export default function Board() {
     if (!key) return;
     const issue = data.issues.find((i) => i.key === key);
     if (!issue) return;
-    if (issue.fields.status.id !== statusId && !targets(issue.fields.status.id).has(statusId)) return;
+    const type = issue.fields.issuetype.name;
+    if (issue.fields.status.id !== statusId && !targets(issue.fields.status.id, type).has(statusId)) return;
+    if (issue.fields.status.id !== statusId && moves(issue.fields.status.id, type).get(statusId)) {
+      // this move asks for fields or a comment: open its form; the card moves once it's sent
+      const t = (await api.transitions(key)).transitions.find((x) => x.id === statusId);
+      if (!t) { toast("You can't make that move on this issue.", 'error'); return; }
+      setMoving({ issue, transition: t });
+      return;
+    }
     const status = statuses.find((s) => s.id === statusId);
     // optimistic update
     setData((d) => ({ ...d, issues: d.issues.map((i) => (i.key === key ? { ...i, fields: { ...i.fields, status } } : i)) }));
@@ -162,6 +179,7 @@ export default function Board() {
       {completing && sprint && <CompleteSprintModal projectKey={projectKey} sprint={sprint} issues={data.issues} onClose={() => setCompleting(false)}
         onDone={() => { setCompleting(false); toast(`${sprint.name} completed.`, 'success'); load(); }} />}
       <IssueModal onChanged={load} />
+      {moving && <TransitionDialog issue={moving.issue} transition={moving.transition} onClose={() => setMoving(null)} onDone={() => { setMoving(null); load(); }} />}
     </div>
   );
 }

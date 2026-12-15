@@ -2,7 +2,7 @@ import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 import { getSetting } from './settings.js';
 import { currentViewer } from './viewer.js';
 import { assertProject, canBrowseIssueId, canPassLevel, can } from './permissions.js';
-import { assertStartStatus, assertTransition, initialStatus } from './workflows.js';
+import { assertStartStatus, assertTransition, assertValidators, assignmentAfter, initialStatus } from './workflows.js';
 import { assertLevelChange, defaultLevel, issueSecurity, resolveLevel } from './securityLevels.js';
 import {
   RESOLUTIONS, severityOptions, timetracking, parseDuration, formatDuration, issueComponents, issueVersions,
@@ -211,8 +211,8 @@ export function createIssue(fields, reporterId) {
     if (parent && type === 'Subtask' && ['Epic', 'Subtask'].includes(parent.type)) throw new HttpError(400, 'Sub-tasks must belong to a standard issue.');
     if (viewer) assertRequiredOnCreate(project, type, fields); // the project's Create screen (Fields → Screens)
 
-    const status = fields.status ? resolveStatus(fields.status) : initialStatus(project.id);
-    if (fields.status) assertStartStatus(project.id, status);
+    const status = fields.status ? resolveStatus(fields.status) : initialStatus(project.id, type);
+    if (fields.status) assertStartStatus(project.id, status, type);
     const number = project.issue_counter + 1;
     db.prepare('UPDATE projects SET issue_counter = ? WHERE id = ?').run(number, project.id);
     const maxRank = db.prepare('SELECT COALESCE(MAX(rank), 0) AS r FROM issues WHERE project_id = ?').get(project.id).r;
@@ -255,6 +255,15 @@ const flagValue = (v) => (Array.isArray(v) ? v.length > 0 : !!v && v !== 'false'
 export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
   return tx(() => {
     const row = getIssueRow(keyOrId);
+    // a status change follows the workflow of the issue's type: the move must exist and its conditions hold; it may
+    // assign the issue, and its required fields (and comment) are checked once everything has been applied
+    const comment = typeof fields.__comment === 'string' ? fields.__comment.trim() : '';
+    let transition = null;
+    if ('status' in fields) {
+      transition = assertTransition(row, resolveStatus(fields.status), currentViewer());
+      const a = assignmentAfter(transition, row, currentViewer());
+      if (a !== undefined && !('assignee' in fields)) fields = { ...fields, assignee: a };
+    }
     if (currentViewer()) assertRequiredOnUpdate(db.prepare('SELECT * FROM projects WHERE id = ?').get(row.project_id), row.type, fields);
     const set = {};
     const log = [];
@@ -321,7 +330,6 @@ export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
     }
     if ('status' in fields) {
       const s = resolveStatus(fields.status);
-      assertTransition(row.project_id, row.status_id, s); // the project's workflow decides which moves exist
       const old = db.prepare('SELECT name FROM statuses WHERE id = ?').get(row.status_id).name;
       change('status_id', 'status', row.status_id, s.id, old, s.name, true);
       if (s.id !== row.status_id) {
@@ -436,7 +444,10 @@ export function updateIssue(keyOrId, fields, actorId, { quiet = false } = {}) {
         afterCommit(() => bus.emit('issue_updated', { issueId: row.id, actorId, changes }));
       }
     }
-    return db.prepare('SELECT * FROM issues WHERE id = ?').get(row.id);
+    const after = db.prepare('SELECT * FROM issues WHERE id = ?').get(row.id);
+    assertValidators(transition, after, { comment }); // throws, undoing everything, if the move's rules aren't met
+    if (comment) addComment(after, actorId, comment);
+    return after;
   });
 }
 

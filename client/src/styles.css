@@ -1440,3 +1440,10 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .blog-card h2 a { color: inherit; }
 .blog-meta { display: flex; align-items: center; gap: 8px; }
 .blog-foot { display: flex; align-items: center; gap: 4px; }
+.wf-types { margin-bottom: 10px; flex-wrap: wrap; }
+.wf-types .count { font-size: 10px; }
+.wf-names h3 { font-size: 15px; margin: 16px 0 4px; }
+.wf-names li { grid-template-columns: minmax(160px, 1fr) 220px auto; }
+.wf-names .wf-rules { grid-column: 1 / -1; margin-top: -4px; }
+.wf-rules-form fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.wf-rules-form legend { font-weight: 600; padding: 0 4px; }

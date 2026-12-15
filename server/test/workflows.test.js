@@ -120,3 +120,81 @@ test('boards and the Jira statuses endpoints follow the workflow; reset brings t
   assert.deepEqual(r.body.statuses.map((s) => s.name), ['To Do', 'In Progress', 'In Review', 'Done'], 'Doing and QA were made for WF only, and no issue is in them');
   assert.deepEqual((await call('GET', W('OLD'))).body.statuses.map((s) => s.name), ['To Do', 'In Progress', 'In Review', 'Done'], "other projects' columns never changed");
 });
+
+test('an issue type can have a workflow of its own; others keep the project\'s', async () => {
+  await call('POST', '/rest/api/2/project', { key: 'TY', name: 'Typed', access: 'open' });
+  const bugFlow = {
+    issueType: 'Bug',
+    statuses: [{ name: 'Triage', category: 'todo' }, { id: S['In Progress'] }, { name: 'Verified', category: 'done' }],
+    transitions: [{ from: 'Triage', to: S['In Progress'], name: 'Accept' }, { from: S['In Progress'], to: 'Verified', name: 'Verify' }],
+  };
+  const r = await call('PUT', W('TY'), bugFlow);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.issueType, r.body.custom, r.body.statuses.map((s) => s.name)], ['Bug', true, ['Triage', 'In Progress', 'Verified']]);
+  const bug = await newIssue('TY', { issuetype: { name: 'Bug' } });
+  const task = await newIssue('TY');
+  assert.deepEqual([await statusOf(bug), await statusOf(task)], ['Triage', 'To Do'], 'each starts in its own first status');
+  assert.deepEqual((await call('GET', `/rest/api/2/issue/${bug}/transitions`)).body.transitions.map((t) => t.name), ['Accept']);
+  assert.equal((await call('PUT', `/rest/api/2/issue/${bug}`, { fields: { status: { name: 'Done' } } })).status, 400, 'Done is not in the bug workflow');
+  assert.equal((await call('PUT', `/rest/api/2/issue/${task}`, { fields: { status: { name: 'Done' } } })).status, 200, 'tasks still go anywhere');
+  // the board shows every workflow's statuses; Jira's statuses endpoint answers per type
+  const cols = (await call('GET', '/rest/agile/1.0/board/TY/configuration')).body.columnConfig.columns.map((c) => c.name);
+  assert.ok(cols.includes('Triage') && cols.includes('To Do'));
+  const per = Object.fromEntries((await call('GET', '/rest/api/2/project/TY/statuses')).body.map((t) => [t.name, t.statuses.map((s) => s.name)]));
+  assert.deepEqual(per.Bug, ['Triage', 'In Progress', 'Verified']);
+  assert.ok(per.Task.includes('In Review'));
+  // the type goes back to the project's workflow; its issues in statuses that one lacks must move
+  let reset = await call('DELETE', `${W('TY')}?issueType=Bug`);
+  assert.equal(reset.status, 409);
+  reset = await call('DELETE', `${W('TY')}?issueType=Bug&moves=${encodeURIComponent(JSON.stringify({ [(await call('GET', `/rest/api/2/issue/${bug}`)).body.fields.status.id]: S['To Do'] }))}`);
+  assert.equal(reset.status, 200, JSON.stringify(reset.body));
+  assert.equal(await statusOf(bug), 'To Do');
+});
+
+test('transition rules: who may, sub-tasks done, required fields and comment, a form, and assigning', async () => {
+  await call('POST', '/rest/api/2/project', { key: 'RU', name: 'Rules', access: 'open' });
+  const body = {
+    statuses: [{ id: S['To Do'] }, { id: S['In Progress'] }, { id: S.Done }],
+    transitions: [
+      { from: S['To Do'], to: S['In Progress'], name: 'Start work', rules: { assign: 'me' } },
+      { from: S['In Progress'], to: S.Done, name: 'Resolve', rules: { conditions: { assignee: true, subtasksDone: true }, validators: { fields: ['fixVersions'], comment: true }, screen: ['resolution'] } },
+      { from: null, to: S['To Do'], name: 'Reopen', rules: { conditions: { role: 'admin' } } },
+    ],
+  };
+  assert.equal((await call('PUT', W('RU'), { ...body, transitions: [{ ...body.transitions[0], rules: { screen: ['nope'] } }] })).status, 400, 'unknown field');
+  assert.equal((await call('PUT', W('RU'), body)).status, 200);
+  const ver = (await call('POST', '/rest/api/2/version', { project: 'RU', name: '1.0' })).body;
+  const key = await newIssue('RU');
+  // Start work assigns it to whoever starts it
+  assert.equal((await call('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { name: 'Start work' } }, 'mel')).status, 204);
+  assert.equal((await call('GET', `/rest/api/2/issue/${key}`)).body.fields.assignee?.displayName, 'mel');
+  // Ada isn't the assignee: Resolve isn't offered to her, and is refused
+  assert.ok(!(await call('GET', `/rest/api/2/issue/${key}/transitions`)).body.transitions.some((t) => t.name === 'Resolve'));
+  assert.equal((await call('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: S.Done } })).status, 403);
+  // Mel sees it with its form
+  const resolve = (await call('GET', `/rest/api/2/issue/${key}/transitions`, null, 'mel')).body.transitions.find((t) => t.name === 'Resolve');
+  assert.deepEqual([resolve.hasScreen, Object.keys(resolve.fields).sort()], [true, ['comment', 'fixVersions', 'resolution']]);
+  assert.equal(resolve.fields.fixVersions.required, true);
+  // an open sub-task holds it back
+  const sub = (await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'RU' }, summary: 'Part', issuetype: { name: 'Subtask' }, parent: { key } } })).body.key;
+  let r = await call('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: S.Done } }, 'mel');
+  assert.equal(r.status, 403);
+  assert.match(r.body.errorMessages[0], /sub-task/);
+  // sub-tasks here have a simple workflow of their own: straight to done
+  assert.equal((await call('PUT', W('RU'), { issueType: 'Subtask', statuses: [{ id: S['To Do'] }, { id: S.Done }], transitions: [{ from: null, to: S.Done, name: 'Finish' }] })).status, 200);
+  assert.equal((await call('PUT', `/rest/api/2/issue/${sub}`, { fields: { status: { name: 'Done' } } })).status, 200);
+  // missing the required fix version and comment: refused, and nothing changed
+  r = await call('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: S.Done } }, 'mel');
+  assert.equal(r.status, 400);
+  assert.match(r.body.errorMessages[0], /To Resolve, fill in Fix versions, a comment/);
+  assert.equal(await statusOf(key), 'In Progress');
+  // with them (v3, ADF comment): done, with the comment written
+  r = await call('POST', `/rest/api/3/issue/${key}/transitions`, { transition: { id: S.Done }, fields: { fixVersions: [{ id: ver.id }] },
+    update: { comment: [{ add: { body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Shipped in 1.0' }] }] } } }] } }, 'mel');
+  assert.equal(r.status, 204, JSON.stringify(r.body));
+  assert.equal(await statusOf(key), 'Done');
+  assert.equal((await call('GET', `/rest/api/2/issue/${key}/comment`)).body.comments.at(-1).body, 'Shipped in 1.0');
+  // Reopen: project admins only (Ada is a Trackr admin; Mel isn't)
+  assert.equal((await call('PUT', `/rest/api/2/issue/${key}`, { fields: { status: { name: 'To Do' } } }, 'mel')).status, 403);
+  assert.equal((await call('PUT', `/rest/api/2/issue/${key}`, { fields: { status: { name: 'To Do' } } })).status, 200);
+});

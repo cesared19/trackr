@@ -13,6 +13,7 @@ import { useFieldMeta, uses, customFieldsFor, severityOptions } from '../fieldsM
 import { Flag, Link2, Lock, Paperclip, Plus } from 'lucide-react';
 import { useAssignable } from '../lib/assignable.js';
 import { SecurityLevelButton } from './SecurityLevel.jsx';
+import TransitionDialog from './TransitionDialog.jsx';
 import {
   Avatar, Dropdown, ErrorBanner, IssueTypeIcon, ISSUE_TYPES, PriorityIcon, PRIORITIES, Spinner,
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
@@ -30,6 +31,8 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
   const [tab, setTab] = useState('comments');
   const [linking, setLinking] = useState(false);
   const [transitions, setTransitions] = useState(null);
+  const [moving, setMoving] = useState(null); // a transition that asks for fields or a comment
+  const [commentsRev, setCommentsRev] = useState(0); // remounts the comments after a move that wrote one
   const attachRef = useRef(null);
   const meta = useFieldMeta(issue?.fields.project.key);
   const assignable = useAssignable(issue?.fields.project.key);
@@ -170,7 +173,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
               <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>History</button>
               {on('timetracking') && <button className={tab === 'worklog' ? 'active' : ''} onClick={() => setTab('worklog')}>Work log</button>}
             </div>
-            {tab === 'comments' && <Comments issueKey={issue.key} onChange={load} />}
+            {tab === 'comments' && <Comments key={commentsRev} issueKey={issue.key} onChange={load} />}
             {tab === 'history' && <History issueKey={issue.key} updated={f.updated} />}
             {tab === 'worklog' && <WorkLog issueKey={issue.key} updated={f.updated} />}
           </section>
@@ -182,7 +185,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle}>{f.status.name} ▾</button>
           )}>
             {(transitions ?? []).map((t) => (
-              <button key={t.id} data-close className="menu-item" onClick={() => transition(t.id)}>
+              <button key={t.id} data-close className="menu-item" onClick={() => (t.hasScreen ? setMoving(t) : transition(t.id))}>
                 {t.name !== t.to.name && <span className="transition-name">{t.name}</span>}
                 <span className="muted">→</span> <StatusLozenge status={t.to} />
               </button>
@@ -305,6 +308,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           </fieldset>
         </div>
       </div>
+      {moving && <TransitionDialog issue={issue} transition={moving} onClose={() => setMoving(null)} onDone={async () => { setMoving(null); setCommentsRev((n) => n + 1); await load(); onChanged?.(); }} />}
     </div>
   );
 }

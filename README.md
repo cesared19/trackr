@@ -123,9 +123,17 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 ### Workflows
 
-**Project settings → Workflow** sets which statuses a project uses and how issues move between them. Statuses are the board's columns, in the order you give them, and new issues start in the first; add one by name (a status other projects already use, or a new one with its category: to do, in progress or done). Transitions are a grid: tick where an issue may go (columns) from where it is (rows), or from **Any status**; **Any status to any other** and **Step by step** fill it in for you, and each transition can have a name for the status menu ("Start work", "Send to QA"). If you drop a status that still holds issues, Trackr asks where to move them and records the move in their history.
+**Project settings → Workflow** sets which statuses issues use and how they move between them. Statuses are the board's columns, in the order you give them, and new issues start in the first; add one by name (a status other projects already use, or a new one with its category: to do, in progress or done). Transitions are a grid: tick where an issue may go (columns) from where it is (rows), or from **Any status**; **Any status to any other** and **Step by step** fill it in for you. If you drop a status that still holds issues, Trackr asks where to move them and records the move in their history.
 
-The workflow is enforced everywhere an issue changes status: the issue view only offers its transitions, boards grey out the columns a card can't go to, and the v2 and v3 issue and transitions APIs refuse other moves with a message that says which move is missing. Boards, the Agile board configuration and `GET /rest/api/{2,3}/project/{key}/statuses` follow the project's statuses. Projects that never change their workflow keep the default: every shared status, and any status to any other. **Use the default workflow** goes back to it. Statuses made in one project's workflow don't become columns in other projects.
+The tabs above choose whose workflow you edit: the **project's**, or an issue type's. A type without its own follows the project's; saving one gives it its own (bugs through triage and QA, stories straight to done), and **Use the project's workflow** gives it back. A board shows the statuses of every workflow in the project, and each card can only go where its type's workflow lets it.
+
+Each transition has a name for the status menu ("Start work") and **Rules**:
+
+- **Who may use it**: the issue's assignee, its reporter, people with at least a project role, or members of groups (any one is enough), and **only once all its sub-tasks are done**. Transitions someone can't use aren't offered to them.
+- **What it needs**: fields that must have a value afterwards (Resolution, Fix versions, a project field…) and a comment; and other fields to ask for. A short form opens for them when someone makes the move, from the issue's status menu or by dropping a card on a board.
+- **Afterwards**: assign the issue to the person who moved it, to its reporter, or to nobody.
+
+The workflow and its rules are enforced everywhere an issue changes status: the issue view, boards, and the v2 and v3 issue and transitions APIs (which describe each transition's form, `hasScreen` and `fields`, as Jira does). Imports aren't held back by conditions. Projects that never change their workflow keep the default: every shared status, and any status to any other. Statuses made in one project's workflow don't become columns in other projects.
 
 ### Issue security levels
 
@@ -545,4 +553,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: workflow conditions, validators and screens on transitions (Trackr's workflows are statuses and allowed moves, per project rather than per issue type), permission schemes beyond access levels, roles and security levels, single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue). The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: workflow post functions beyond assigning, permission schemes beyond access levels, roles and security levels, single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue). The schema and service layer are set up so each of these can be added without restructuring.

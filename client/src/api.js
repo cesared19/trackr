@@ -123,11 +123,13 @@ export const api = {
   createSecurityLevel: (key, b) => request('POST', `/rest/trackr/1.0/project/${enc(key)}/security-levels`, b),
   updateSecurityLevel: (key, id, b) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/security-levels/${enc(id)}`, b),
   deleteSecurityLevel: (key, id, moveTo) => request('DELETE', `/rest/trackr/1.0/project/${enc(key)}/security-levels/${enc(id)}${moveTo ? `?moveTo=${enc(moveTo)}` : ''}`),
-  workflow: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/workflow`),
+  workflow: (key, type = '') => request('GET', `/rest/trackr/1.0/project/${enc(key)}/workflow${type ? `?issueType=${enc(type)}` : ''}`),
   saveWorkflow: (key, b) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/workflow`, b),
-  resetWorkflow: (key) => request('DELETE', `/rest/trackr/1.0/project/${enc(key)}/workflow`),
+  resetWorkflow: (key, type = '', moves) => request('DELETE', `/rest/trackr/1.0/project/${enc(key)}/workflow?issueType=${enc(type)}${moves ? `&moves=${enc(JSON.stringify(moves))}` : ''}`),
   transitions: (key) => request('GET', `${A}/issue/${enc(key)}/transitions`),
-  transition: (key, statusId) => request('POST', `${A}/issue/${enc(key)}/transitions`, { transition: { id: String(statusId) } }),
+  transition: (key, statusId, { fields, comment } = {}) => request('POST', `${A}/issue/${enc(key)}/transitions`, {
+    transition: { id: String(statusId) }, ...(fields ? { fields } : {}), ...(comment ? { update: { comment: [{ add: { body: comment } }] } } : {}),
+  }),
   comments: (key) => request('GET', `${A}/issue/${enc(key)}/comment`),
   addComment: (key, body, attachmentIds) => request('POST', `${A}/issue/${enc(key)}/comment`, { body, ...(attachmentIds?.length ? { attachmentIds } : {}) }),
   // fields a project uses, components, versions, custom fields
