@@ -5,3 +5,6 @@ dist
 .env
 release
 backups
+
+# end-to-end runs: screenshots, logs, the throwaway Google key
+e2e/out/

@@ -9,7 +9,8 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
-    "test": "npm test -w server"
+    "test": "npm test -w server",
+    "e2e": "node e2e/run.mjs"
   },
   "devDependencies": { "concurrently": "^9.1.0" }
 }

@@ -324,6 +324,19 @@ Production without Docker:
 npm run build && npm start   # serves UI + API on :8080
 ```
 
+### End-to-end tests
+
+`e2e/` holds the browser suites: every page, issues and fields, workflows, Docs and live co-editing, whiteboards, permissions and groups, user types, invitations, Stock, Google sign-in (web and apps), Google group sync and SCIM. `npm run e2e` builds nothing: build the web app first, and have Playwright with Chromium.
+
+```bash
+npm i --no-save playwright && npx playwright install chromium   # once
+npm run build
+npm run e2e                     # every suite, about 3 minutes
+npm run e2e -- perm docs        # some of them; --list names them all, --keep keeps the data folder
+```
+
+The runner starts Trackr on a fresh database in a temporary folder (port 8115, or `E2E_PORT`), with stand-ins for Google sign-in (port 8199) and the Google Workspace directory, so nothing reaches Google. It sets the server up through the setup API, adds Ada (admin, `ada@x.io` / `password1`), Bob, Cy and the `SDCB` project with a running sprint, then runs each suite. Screenshots, each suite's output and the server log go to `e2e/out/`. The Stock suite needs Tests and Stock built (above). A suite can also run on its own against a server you started: `E2E_BASE=http://localhost:8080 node e2e/suites/perm.mjs`.
+
 ### Configuration
 
 The site name, public address, sign-up, email and time zone are set in the web UI (setup screen, then ⚙ → Server settings). The variables below override them; a setting fixed by a variable shows a lock in the UI.
