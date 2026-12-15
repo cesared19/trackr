@@ -107,3 +107,15 @@ test('roles as members, default levels, and deleting a level', async () => {
   assert.equal((await call('DELETE', `${L}/${ID.secLevel}`, null, 'lee')).status, 204);
   assert.equal((await call('GET', `/rest/api/2/issue/${K.vuln}`, null, 'mia')).status, 200, 'no level: the whole project sees it');
 });
+
+test("sprint totals don't count points from issues someone can't see", async () => {
+  // a level that keeps an issue from Vic (a viewer); Mia and Vic both look at the sprint
+  const lvl = (await call('POST', L, { name: 'Leads', members: [{ kind: 'role', ref: 'admin' }] }, 'lee')).body;
+  const sprint = (await call('POST', '/rest/agile/1.0/sprint', { name: 'Secure 1', originBoardId: 'SEC' }, 'lee')).body;
+  const open = (await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'SEC' }, summary: 'Seen', issuetype: { name: 'Task' }, storyPoints: 3 } }, 'lee')).body.key;
+  const hid = (await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'SEC' }, summary: 'Hidden', issuetype: { name: 'Task' }, storyPoints: 8, security: { id: lvl.id } } }, 'lee')).body.key;
+  await call('POST', `/rest/agile/1.0/sprint/${sprint.id}/issue`, { issues: [open, hid] }, 'lee');
+  const stats = async (who) => (await call('GET', '/rest/agile/1.0/board/SEC/sprint', null, who)).body.values.find((s) => s.id === sprint.id).stats;
+  assert.deepEqual([(await stats('lee')).points, (await stats('lee')).issues], [11, 2]);
+  assert.deepEqual([(await stats('vic')).points, (await stats('vic')).issues], [3, 1]);
+});

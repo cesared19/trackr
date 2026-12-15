@@ -7,6 +7,7 @@ import { authenticate } from '../auth.js';
 import { serializeIssues, getIssueRow, updateIssue, serializeStatus, publicUrl } from '../issues.js';
 import { compileJql } from '../jql.js';
 import { projectStatuses } from '../workflows.js';
+import { currentViewer } from '../viewer.js';
 import { sprintReport } from '../reports.js';
 
 export const agile = Router();
@@ -23,13 +24,16 @@ const getSprint = (id) => {
   if (!s) throw new HttpError(404, 'Sprint not found.');
   return s;
 };
+/** The security-level condition for the person asking (issues they can't see don't count toward sprint totals either). */
+const seenLevels = (a = 'i') => { const v = currentViewer(); return v ? issueLevelSql(v, a) : { sql: '1=1', params: [] }; };
 const serializeSprint = (s) => {
+  const lvl = seenLevels();
   const stats = db.prepare(
     `SELECT COUNT(*) AS issues, COALESCE(SUM(i.story_points), 0) AS points,
             COALESCE(SUM(CASE WHEN st.category = 'done' THEN i.story_points END), 0) AS donePoints,
             SUM(CASE WHEN st.category = 'done' THEN 1 ELSE 0 END) AS doneIssues
-     FROM issues i JOIN statuses st ON st.id = i.status_id WHERE i.sprint_id = ? AND i.type != 'Subtask'`
-  ).get(s.id);
+     FROM issues i JOIN statuses st ON st.id = i.status_id WHERE i.sprint_id = ? AND i.type != 'Subtask' AND ${lvl.sql}`
+  ).get(s.id, ...lvl.params);
   return {
     id: s.id, name: s.name, goal: s.goal, state: s.state, startDate: s.start_date, endDate: s.end_date,
     completeDate: s.completed_at, originBoardId: s.project_id, createdDate: s.created_at,
@@ -248,12 +252,13 @@ agile.get('/board/:key/velocity', (req, res) => {
   const closed = db.prepare("SELECT * FROM sprints WHERE project_id = ? AND state = 'closed' ORDER BY completed_at DESC LIMIT 7").all(p.id).reverse();
   res.json({
     sprints: closed.map((s) => {
+      const lvl = seenLevels();
       const done = db.prepare(`SELECT COALESCE(SUM(i.story_points),0) AS pts FROM issues i JOIN statuses st ON st.id = i.status_id
-        WHERE i.sprint_id = ? AND st.category = 'done' AND i.type != 'Subtask'`).get(s.id).pts;
+        WHERE i.sprint_id = ? AND st.category = 'done' AND i.type != 'Subtask' AND ${lvl.sql}`).get(s.id, ...lvl.params).pts;
       // Committed = completed + whatever was carried out of the sprint when it closed
       const carried = db.prepare(`SELECT COALESCE(SUM(i.story_points),0) AS pts FROM issues i
-        WHERE i.type != 'Subtask' AND EXISTS (SELECT 1 FROM changelog c WHERE c.issue_id = i.id AND c.field = 'Sprint'
-          AND c.from_value = ? AND c.created_at >= ?)`).get(s.name, s.start_date ?? s.created_at).pts;
+        WHERE i.type != 'Subtask' AND ${lvl.sql} AND EXISTS (SELECT 1 FROM changelog c WHERE c.issue_id = i.id AND c.field = 'Sprint'
+          AND c.from_value = ? AND c.created_at >= ?)`).get(...lvl.params, s.name, s.start_date ?? s.created_at).pts;
       return { id: s.id, name: s.name, completed: done, committed: done + carried, completeDate: s.completed_at };
     }),
   });

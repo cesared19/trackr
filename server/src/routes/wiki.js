@@ -7,7 +7,9 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import { db, HttpError } from '../db.js';
 import { authenticate } from '../auth.js';
-import { requireFeature } from '../userTypes.js';
+import { requireFeature, hasFeature } from '../userTypes.js';
+import crypto from 'node:crypto';
+import { runAs } from '../viewer.js';
 import { serializeUser, publicUrl } from '../issues.js';
 import * as docs from '../docs.js';
 import { fromStorage, toStorage, excerpt, sanitizeBody } from '../docsHtml.js';
@@ -572,6 +574,14 @@ wikiV2.get('/pages/:id/inline-comments', commentsV2(true));
 
 // ---------- downloads (/wiki/download/attachments/{pageId}/{filename}) ----------
 export const wikiDownloads = Router();
+// a space's blog as RSS, for feed readers: /wiki/feeds/blog/ENG.rss?token=<personal feed token>
+wikiDownloads.get('/feeds/blog/:file', (req, res) => {
+  const key = String(req.params.file).replace(/\.(rss|xml)$/i, '');
+  const hash = crypto.createHash('sha256').update(String(req.query.token ?? '')).digest('hex');
+  const user = req.query.token ? db.prepare("SELECT * FROM users WHERE feed_token = ? AND active = 1 AND kind = 'person'").get(hash) : null;
+  if (!user || !hasFeature(user, 'docs')) throw new HttpError(401, 'This feed address is not valid any more. Make a new one in Trackr (Docs → a space → Blog → Feed).');
+  res.type('application/rss+xml; charset=utf-8').send(runAs(user, () => docs.blogFeed(key, user)));
+});
 wikiDownloads.get('/download/attachments/:pageId/:name', authenticate, requireFeature('docs'), (req, res) => sendDocFile(req, res, docs.attachmentByName(req.params.pageId, req.params.name, req.user)));
 
 /** Errors in Confluence's shapes: v1 `{ statusCode, message }`, v2 `{ errors: [{ status, code, title }] }`. */

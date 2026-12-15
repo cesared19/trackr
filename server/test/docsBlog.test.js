@@ -99,3 +99,50 @@ test('space analytics: most read, contributors, and only pages the reader may se
   assert.equal(vi.views, 1);
   assert.equal((await call('GET', `${D}/pages/${P.page}/analytics`, null, 'vi')).status, 404);
 });
+
+test("views from before per-day counting are backfilled once, on each reader's last visit", async () => {
+  const { backfillViewDays } = await import('../src/docs.js');
+  // an older page whose only record is Vi's running total: 5 views, last on 2026-03-02
+  const old = (await call('POST', `${D}/pages`, { spaceKey: 'ENG', title: 'Old page' })).body.id;
+  db.prepare("INSERT INTO doc_views (page_id, user_id, viewed_at, count) VALUES (?, ?, '2026-03-02T10:00:00.000Z', 5)").run(Number(old), ID.vi);
+  backfillViewDays();
+  backfillViewDays(); // once only
+  const rows = db.prepare('SELECT day, count FROM doc_view_days WHERE page_id = ? AND user_id = ?').all(Number(old), ID.vi);
+  assert.deepEqual(rows.map((r) => [r.day, r.count]), [['2026-03-02', 5]]);
+  const a = (await call('GET', `${D}/pages/${old}/analytics?days=365`)).body;
+  assert.equal(a.views, 5);
+  assert.match(a.countedSince, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('following a blog: an email for each new post (not page changes), and a private RSS feed', async () => {
+  // Vi follows the blog (not the space)
+  assert.equal((await call('POST', `${D}/spaces/ENG/blog/follow`, { on: true }, 'vi')).body.following, true);
+  assert.equal((await call('GET', `${D}/spaces/ENG/blog`, null, 'vi')).body.following, true);
+  db.prepare("UPDATE users SET email_notifications = 1").run();
+  db.prepare('DELETE FROM outbox').run();
+  await call('POST', `${D}/pages`, { spaceKey: 'ENG', title: 'A page, not a post' }, 'bob');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM outbox WHERE target = 'vi@acme.com'").get().n, 0, 'page changes stay quiet');
+  const post = (await call('POST', `${D}/pages`, { spaceKey: 'ENG', kind: 'blogpost', title: 'Release 5 & more', body: '<p>All the news</p>' }, 'bob')).body;
+  const mail = db.prepare("SELECT payload FROM outbox WHERE target = 'vi@acme.com'").get();
+  assert.ok(mail, 'followers hear about new posts');
+  const m = JSON.parse(mail.payload);
+  assert.match(m.text, /published a blog post/);
+  assert.match(m.text, new RegExp(`/wiki/spaces/ENG/blog/${post.id}`));
+  // the feed: a personal token, read-only, posts Vi may read
+  const { token, blogFeed } = (await call('POST', `${D}/feed-token`, null, 'vi')).body;
+  assert.match(blogFeed, /\/wiki\/feeds\/blog\/\{SPACE\}\.rss\?token=/);
+  let res = await fetch(`${base}/wiki/feeds/blog/ENG.rss?token=${token}`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /application\/rss\+xml/);
+  let xml = await res.text();
+  assert.match(xml, /<title>Release 5 &amp; more<\/title>/);
+  assert.match(xml, /<dc:creator>bob<\/dc:creator>/);
+  // a post restricted away from Vi is left out of her feed
+  await call('PUT', `${D}/pages/${post.id}/restrictions`, { view: [String(ID.bob)] }, 'bob');
+  xml = await (await fetch(`${base}/wiki/feeds/blog/ENG.rss?token=${token}`)).text();
+  assert.ok(!xml.includes('Release 5'));
+  // a new token retires the old one; a wrong one gets nothing
+  await call('POST', `${D}/feed-token`, null, 'vi');
+  assert.equal((await fetch(`${base}/wiki/feeds/blog/ENG.rss?token=${token}`)).status, 401);
+  assert.equal((await fetch(`${base}/wiki/feeds/blog/ENG.rss`)).status, 401);
+});

@@ -63,6 +63,18 @@ await step('the space Analytics shows the post as most read', async () => {
   await ada.getByRole('cell', { name: /Release 4\.2 is out/ }).waitFor();
   await ada.screenshot({ path: `${D}/space-analytics.png`, fullPage: true });
 });
+await step('Ada follows the blog and gets a feed address that lists the post', async () => {
+  await ada.goto(`${B}/wiki/spaces/${KEY}/blog`);
+  await ada.getByRole('button', { name: 'Follow the blog' }).click();
+  await ada.getByRole('button', { name: 'Stop following' }).waitFor();
+  await ada.getByRole('button', { name: 'Feed' }).click();
+  await ada.getByRole('button', { name: 'Make my feed address' }).click();
+  const url = await ada.getByLabel('Feed address', { exact: true }).inputValue();
+  if (!url.includes(`/wiki/feeds/blog/${KEY}.rss?token=`)) throw new Error(url);
+  await ada.screenshot({ path: `${D}/feed.png` });
+  const xml = await (await fetch(url)).text();
+  if (!xml.includes('Release 4.2 is out')) throw new Error(xml.slice(0, 200));
+});
 log(errs.length ? `page errors:\n${errs.join('\n')}` : 'no page errors', failed ? `\n${failed} FAILED` : '\nall passed');
 await b.close();
 process.exitCode = failed || errs.length ? 1 : 0;

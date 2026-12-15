@@ -408,7 +408,10 @@ function publishedNow(p, user, { message, minor, previousBody, created = false, 
   // new mentions are told; watchers hear about anything but minor edits
   const before = new Set(mentionsIn(previousBody));
   const mentioned = mentionsIn(p.body).filter((id) => !before.has(id)).map(Number);
-  notifyPage(p, user, { headline: created ? 'created a page' : 'updated a page', mentioned, watchers: !minor, message });
+  const post = p.kind === 'blogpost';
+  // a new blog post also reaches the people who follow the space's blog (and not every page change)
+  const followers = post && created ? db.prepare('SELECT user_id FROM doc_blog_follows WHERE space_id = ?').all(p.space_id).map((r) => r.user_id) : [];
+  notifyPage(p, user, { headline: post ? (created ? 'published a blog post' : 'updated a blog post') : created ? 'created a page' : 'updated a page', mentioned, watchers: !minor, message, also: followers });
 }
 
 export function updatePage(id, patch, user) {
@@ -666,12 +669,51 @@ export function recordView(p, user) {
 }
 
 // ---------------- blog posts ----------------
+db.exec(`CREATE TABLE IF NOT EXISTS doc_blog_follows (
+  space_id INTEGER NOT NULL REFERENCES doc_spaces(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (space_id, user_id)
+)`);
+/** Follow a space's blog: an email for each new post, without the space's page changes. */
+export const followBlog = (key, on, user) => { const s = viewableSpace(key, user); toggle('doc_blog_follows', { space_id: s.id, user_id: user.id }, on); return on; };
+const followsBlog = (spaceId, user) => !!db.prepare('SELECT 1 FROM doc_blog_follows WHERE space_id = ? AND user_id = ?').get(spaceId, user.id);
+
+/**
+ * The blog as RSS 2.0, for a feed reader: posts newest first, those `user` may read. Feed readers can't sign in, so
+ * the address carries a personal feed token (users.feed_token holds its hash), which only ever reads.
+ */
+export function blogFeed(key, user) {
+  const s = viewableSpace(key, user);
+  const posts = db.prepare("SELECT * FROM doc_pages WHERE space_id = ? AND kind = 'blogpost' AND status = 'current' ORDER BY created_at DESC, id DESC LIMIT 50").all(s.id).filter((p) => canView(user, p));
+  const x = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+  const base = publicUrl();
+  const items = posts.map((p) => `
+    <item>
+      <title>${x(p.title)}</title>
+      <link>${base}/wiki/spaces/${x(s.key)}/blog/${p.id}</link>
+      <guid isPermaLink="false">trackr-blog-${p.id}</guid>
+      <pubDate>${new Date(p.created_at).toUTCString()}</pubDate>
+      <dc:creator>${x(userRow(p.created_by)?.display_name)}</dc:creator>
+      <description>${x(excerpt(p.body, 500))}</description>
+    </item>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>${x(s.name)} blog</title>
+    <link>${base}/wiki/spaces/${x(s.key)}/blog</link>
+    <description>${x(s.description || `Posts in ${s.name}`)}</description>
+    <lastBuildDate>${new Date(posts[0]?.created_at ?? Date.now()).toUTCString()}</lastBuildDate>${items}
+  </channel>
+</rss>
+`;
+}
 /** A space's blog: published posts, newest first, that `user` may read (and their own drafts first). */
 export function blogPosts(spaceKey, user, { limit = 30, start = 0 } = {}) {
   const s = viewableSpace(spaceKey, user);
   const drafts = db.prepare("SELECT * FROM doc_pages WHERE space_id = ? AND kind = 'blogpost' AND status = 'draft' AND created_by = ? ORDER BY updated_at DESC").all(s.id, user.id);
   const posts = db.prepare("SELECT * FROM doc_pages WHERE space_id = ? AND kind = 'blogpost' AND status = 'current' ORDER BY created_at DESC, id DESC").all(s.id).filter((p) => canView(user, p));
   return {
+    following: followsBlog(s.id, user),
     drafts: start ? [] : drafts.map((p) => serializePage(p, user)),
     posts: posts.slice(start, start + limit).map((p) => serializePage(p, user)),
     total: posts.length,
@@ -679,6 +721,27 @@ export function blogPosts(spaceKey, user, { limit = 30, start = 0 } = {}) {
 }
 
 // ---------------- analytics ----------------
+// Views have been counted per day since `docViewsSince` (kept in the settings table). Before that only each person's
+// running total and last visit were kept; those earlier views are put on the day of that visit (or the day before their
+// first counted one), once, so page and space analytics have a history. The answers say from when the days are exact.
+export function backfillViewDays() {
+  let since = db.prepare("SELECT value FROM settings WHERE key = 'docViewsSince'").get()?.value;
+  if (!since) {
+    since = db.prepare('SELECT MIN(day) d FROM doc_view_days').get().d ?? new Date().toISOString().slice(0, 10);
+    db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('docViewsSince', ?)").run(since);
+  }
+  const rows = db.prepare(`SELECT v.page_id, v.user_id, v.count, v.viewed_at,
+      (SELECT COALESCE(SUM(d.count), 0) FROM doc_view_days d WHERE d.page_id = v.page_id AND d.user_id = v.user_id) counted,
+      (SELECT MIN(d.day) FROM doc_view_days d WHERE d.page_id = v.page_id AND d.user_id = v.user_id) first
+    FROM doc_views v`).all().filter((r) => r.count > r.counted);
+  const add = db.prepare('INSERT INTO doc_view_days (page_id, user_id, day, count) VALUES (?, ?, ?, ?) ON CONFLICT (page_id, day, user_id) DO UPDATE SET count = count + excluded.count');
+  for (const r of rows) {
+    const day = r.first ? new Date(Date.parse(`${r.first}T12:00:00Z`) - 864e5).toISOString().slice(0, 10) : String(r.viewed_at).slice(0, 10);
+    add.run(r.page_id, r.user_id, day, r.count - r.counted);
+  }
+  return since;
+}
+const COUNTED_SINCE = backfillViewDays();
 const dayList = (days) => Array.from({ length: days }, (_, i) => new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10));
 const clampDays = (d) => Math.min(Math.max(Number(d) || 30, 1), 365);
 /**
@@ -693,7 +756,7 @@ export function pageAnalytics(id, user, { days = 30 } = {}) {
   const totals = db.prepare('SELECT COALESCE(SUM(count),0) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id = ? AND day >= ?').get(p.id, since);
   const allTime = db.prepare('SELECT COALESCE(SUM(count),0) views, COUNT(*) viewers FROM doc_views WHERE page_id = ?').get(p.id);
   const out = {
-    days, views: totals.views, viewers: totals.viewers, allTime: { views: allTime.views, viewers: allTime.viewers },
+    days, countedSince: COUNTED_SINCE, views: totals.views, viewers: totals.viewers, allTime: { views: allTime.views, viewers: allTime.viewers },
     daily: dayList(days).map((d) => ({ day: d, views: per.get(d)?.views ?? 0, viewers: per.get(d)?.viewers ?? 0 })),
     edits: db.prepare('SELECT COUNT(*) n FROM doc_page_versions WHERE page_id = ? AND created_at >= ?').get(p.id, since).n,
     comments: db.prepare('SELECT COUNT(*) n FROM doc_comments WHERE page_id = ? AND created_at >= ?').get(p.id, since).n,
@@ -718,7 +781,7 @@ export function spaceAnalytics(spaceKey, user, { days = 30 } = {}) {
   const top = db.prepare(`SELECT page_id, SUM(count) views, COUNT(DISTINCT user_id) viewers FROM doc_view_days WHERE page_id IN (${inIds}) AND day >= ? GROUP BY page_id ORDER BY views DESC LIMIT 10`).all(since);
   const byId = new Map(pages.map((p) => [p.id, p]));
   return {
-    days, views: totals.views, viewers: totals.viewers,
+    days, countedSince: COUNTED_SINCE, views: totals.views, viewers: totals.viewers,
     daily: dayList(days).map((d) => ({ day: d, views: per.get(d)?.views ?? 0, viewers: per.get(d)?.viewers ?? 0 })),
     topPages: top.map((t) => ({ page: { id: String(t.page_id), title: byId.get(t.page_id).title, type: byId.get(t.page_id).kind, emoji: byId.get(t.page_id).emoji }, views: t.views, viewers: t.viewers })),
     contributors: db.prepare(`SELECT author_id, COUNT(*) n FROM doc_page_versions WHERE page_id IN (${inIds}) AND created_at >= ? GROUP BY author_id ORDER BY n DESC LIMIT 10`).all(since)
@@ -1001,15 +1064,15 @@ export function editorsOf(pageId, user) {
 
 // ---------------- email ----------------
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function notifyPage(p, actor, { headline, body = '', quote, mentioned = [], watchers = true, message = '' }) {
+function notifyPage(p, actor, { headline, body = '', quote, mentioned = [], watchers = true, message = '', also = [] }) {
   const space = db.prepare('SELECT * FROM doc_spaces WHERE id = ?').get(p.space_id);
-  const ids = new Set(mentioned.map(Number));
+  const ids = new Set([...mentioned.map(Number), ...also]);
   if (watchers) {
     for (const r of db.prepare('SELECT user_id FROM doc_page_watchers WHERE page_id = ?').all(p.id)) ids.add(r.user_id);
     for (const r of db.prepare('SELECT user_id FROM doc_space_watchers WHERE space_id = ?').all(p.space_id)) ids.add(r.user_id);
   }
   ids.delete(actor.id);
-  const url = `${publicUrl()}/wiki/spaces/${space.key}/pages/${p.id}`;
+  const url = `${publicUrl()}/wiki/spaces/${space.key}/${p.kind === 'blogpost' ? 'blog' : 'pages'}/${p.id}`;
   const subject = `[Trackr] ${p.title}`;
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;color:#1f2633;max-width:600px">
   <p><b>${esc(actor.display_name)}</b> ${esc(headline)} in <b>${esc(space.name)}</b></p>
@@ -1017,8 +1080,8 @@ function notifyPage(p, actor, { headline, body = '', quote, mentioned = [], watc
   ${message ? `<p style="color:#5b6475">“${esc(message)}”</p>` : ''}
   ${quote ? `<div style="border-left:3px solid #f5c542;padding:4px 12px;margin:12px 0;color:#5b6475">${esc(quote)}</div>` : ''}
   ${body ? `<div style="border-left:3px solid #dfe1e6;padding:4px 12px;margin:12px 0;white-space:pre-wrap">${esc(body)}</div>` : `<p style="color:#5b6475">${esc(excerpt(p.body, 300))}</p>`}
-  <p><a href="${url}" style="display:inline-block;background:#4c3fd1;color:#fff;padding:8px 14px;border-radius:4px;text-decoration:none">View page</a></p>
-  <p style="color:#8590a2;font-size:12px">You're receiving this because you watch this page or space, or were mentioned. Turn off email notifications in your Trackr profile.</p>
+  <p><a href="${url}" style="display:inline-block;background:#4c3fd1;color:#fff;padding:8px 14px;border-radius:4px;text-decoration:none">${p.kind === 'blogpost' ? 'Read the post' : 'View page'}</a></p>
+  <p style="color:#8590a2;font-size:12px">You're receiving this because you watch this page or space${p.kind === 'blogpost' ? ', follow its blog' : ''}, or were mentioned. Turn off email notifications in your Trackr profile.</p>
 </div>`;
   const text = `${actor.display_name} ${headline} in ${space.name}\n\n${p.title}\n${message ? `"${message}"\n` : ''}${quote ? `> ${quote}\n` : ''}${body ? `\n${body}\n` : ''}\n${url}\n`;
   const ins = db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('email', ?, ?)");

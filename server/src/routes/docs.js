@@ -8,6 +8,8 @@ import { HttpError, ATTACHMENTS_DIR } from '../db.js';
 import { authenticate } from '../auth.js';
 import { requireFeature } from '../userTypes.js';
 import { MAX_ATTACHMENT_MB } from './attachments.js';
+import { publicUrl } from '../issues.js';
+import { db } from '../db.js';
 import * as docs from '../docs.js';
 
 export const docsApi = Router();
@@ -63,6 +65,13 @@ docsApi.delete('/spaces/:key', (req, res) => { docs.deleteSpace(req.params.key, 
 docsApi.post('/spaces/:key/watch', (req, res) => res.json({ watching: docs.watchSpace(req.params.key, on(req), req.user) }));
 docsApi.get('/spaces/:key/tree', (req, res) => res.json(docs.pageTree(req.params.key, req.user)));
 docsApi.get('/spaces/:key/blog', (req, res) => res.json(docs.blogPosts(req.params.key, req.user, { start: Number(req.query.start) || 0, limit: Math.min(Number(req.query.limit) || 30, 100) })));
+docsApi.post('/spaces/:key/blog/follow', (req, res) => res.json({ following: docs.followBlog(req.params.key, req.body?.on !== false, req.user) }));
+// a personal feed address for feed readers: a new token each time (the old one stops working)
+docsApi.post('/feed-token', (req, res) => {
+  const token = crypto.randomBytes(24).toString('base64url');
+  db.prepare('UPDATE users SET feed_token = ? WHERE id = ?').run(crypto.createHash('sha256').update(token).digest('hex'), req.user.id);
+  res.json({ token, blogFeed: `${publicUrl()}/wiki/feeds/blog/{SPACE}.rss?token=${token}` });
+});
 docsApi.get('/spaces/:key/analytics', (req, res) => res.json(docs.spaceAnalytics(req.params.key, req.user, { days: req.query.days })));
 docsApi.get('/spaces/:key/trash', (req, res) => res.json(docs.trash(req.params.key, req.user)));
 docsApi.get('/spaces/:key/labels', (req, res) => { docs.viewableSpace(req.params.key, req.user); res.json(docs.spaceLabels(req.params.key)); });

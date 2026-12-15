@@ -255,6 +255,8 @@ export const docsApi = {
   removeSpaceGroup: (key, groupId) => request('DELETE', `${DOC}/spaces/${enc(key)}/access/groups/${enc(groupId)}`),
   tree: (key) => request('GET', `${DOC}/spaces/${enc(key)}/tree`),
   blog: (key) => request('GET', `${DOC}/spaces/${enc(key)}/blog`),
+  followBlog: (key, on) => request('POST', `${DOC}/spaces/${enc(key)}/blog/follow`, { on }),
+  newFeedToken: () => request('POST', `${DOC}/feed-token`),
   spaceAnalytics: (key, days) => request('GET', `${DOC}/spaces/${enc(key)}/analytics?days=${days}`),
   pageAnalytics: (id, days) => request('GET', `${DOC}/pages/${id}/analytics?days=${days}`),
   trash: (key) => request('GET', `${DOC}/spaces/${enc(key)}/trash`),

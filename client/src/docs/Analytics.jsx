@@ -1,7 +1,7 @@
 // Docs analytics (page and space) and the space's blog.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BarChart3, Heart, MessageSquare, PenLine } from 'lucide-react';
+import { BarChart3, Bell, BellOff, Copy, Heart, MessageSquare, PenLine, Rss } from 'lucide-react';
 import { docsApi } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Modal, Spinner, formatDate, timeAgo } from '../components/ui.jsx';
@@ -66,6 +66,10 @@ export function ViewsChart({ daily, label = 'Views per day' }) {
   );
 }
 
+/** Days before views were counted per day hold estimates (each person's earlier visits, on the day of their last). */
+const EstimateNote = ({ d }) => (d.countedSince && d.daily[0]?.day < d.countedSince
+  ? <p className="muted small">Days before {dayLabel(d.countedSince)} are estimates: views from before Trackr counted them per day are shown on the day each person last opened the page.</p>
+  : null);
 const Stat = ({ value, label }) => <div className="stat-tile"><div className="stat-value">{value}</div><div className="stat-label">{label}</div></div>;
 
 /** A page's analytics, from its ••• menu. */
@@ -86,6 +90,7 @@ export function PageAnalyticsDialog({ page, onClose }) {
             <Stat value={d.views} label="views" /><Stat value={d.viewers} label="readers" /><Stat value={d.edits} label="versions" /><Stat value={d.comments} label="comments" />
           </div>
           <ViewsChart daily={d.daily} />
+          <EstimateNote d={d} />
           <p className="muted small">Since the page was created: {d.allTime.views} views by {d.allTime.viewers} {d.allTime.viewers === 1 ? 'person' : 'people'}. Opening the page counts; editing it doesn't.</p>
           {d.readers && (
             <>
@@ -123,6 +128,7 @@ export function SpaceAnalytics() {
           <Stat value={d.views} label="views" /><Stat value={d.viewers} label="readers" /><Stat value={d.created.pages} label="new pages" /><Stat value={d.created.posts} label="new blog posts" />
         </div>
         <ViewsChart daily={d.daily} label={`${space.name}: views per day`} />
+        <EstimateNote d={d} />
         <div className="analytics-grid">
           <section>
             <h2 className="section-title">Most read</h2>
@@ -156,7 +162,15 @@ export function Blog() {
   const nav = useNavigate();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
+  const [feed, setFeed] = useState(null); // false: the dialog is open without an address yet; else the address
   useEffect(() => { docsApi.blog(space.key).then(setD).catch(setError); }, [space.key]);
+  const follow = async () => {
+    try {
+      const r = await docsApi.followBlog(space.key, !d.following);
+      setD({ ...d, following: r.following });
+      toast(r.following ? `You'll get an email for each new post in ${space.name}.` : 'You no longer follow this blog.', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  };
   const write = async () => {
     try {
       const p = await docsApi.createPage({ spaceKey: space.key, kind: 'blogpost', status: 'draft' });
@@ -165,7 +179,30 @@ export function Blog() {
   };
   return (
     <div className="page narrow blog">
-      <div className="page-head"><h1>Blog</h1>{space.canEdit !== false && <button className="btn btn-primary" onClick={write}><PenLine size={15} /> Write a post</button>}</div>
+      <div className="page-head"><h1>Blog</h1>
+        <div className="btn-row" style={{ marginTop: 0 }}>
+          {d && <button className="btn btn-subtle" onClick={follow} aria-pressed={d.following} title="An email for each new post, without the space's page changes">{d.following ? <><BellOff size={15} /> Stop following</> : <><Bell size={15} /> Follow the blog</>}</button>}
+          <button className="btn btn-subtle" onClick={() => setFeed(false)}><Rss size={15} /> Feed</button>
+          {space.canEdit !== false && <button className="btn btn-primary" onClick={write}><PenLine size={15} /> Write a post</button>}
+        </div>
+      </div>
+      {feed !== null && (
+        <Modal title="Read the blog in a feed reader" onClose={() => setFeed(null)} width={560}>
+          <div className="form">
+            <p className="muted small">A private RSS address for your feed reader: it shows the posts you can read, and only reads. Making a new address stops your old one working (in this and every other space).</p>
+            {feed ? (
+              <div className="copy-field">
+                <input readOnly value={feed} aria-label="Feed address" onFocus={(e) => e.target.select()} />
+                <button type="button" className="btn" aria-label="Copy the feed address" onClick={() => { navigator.clipboard?.writeText(feed); toast('Copied'); }}><Copy size={15} /></button>
+              </div>
+            ) : (
+              <div><button className="btn btn-primary" onClick={async () => {
+                try { const r = await docsApi.newFeedToken(); setFeed(r.blogFeed.replace('{SPACE}', space.key)); } catch (e) { toast(e.message, 'error'); }
+              }}><Rss size={15} /> Make my feed address</button></div>
+            )}
+          </div>
+        </Modal>
+      )}
       <ErrorBanner error={error} />
       {!d ? <Spinner /> : (<>
         {d.drafts.length > 0 && (
