@@ -12,8 +12,9 @@ import InviteModal, { PendingInvitations } from '../components/InviteModal.jsx';
 import Workflow from './Workflow.jsx';
 import SecurityLevels from './SecurityLevels.jsx';
 import PermissionScheme from './PermissionScheme.jsx';
+import Automation from './Automation.jsx';
 
-const TABS = [['details', 'Details'], ['access', 'Access'], ['permissions', 'Permissions'], ['workflow', 'Workflow'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
+const TABS = [['details', 'Details'], ['access', 'Access'], ['permissions', 'Permissions'], ['workflow', 'Workflow'], ['automation', 'Automation'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 const typeLabel = (t) => (t === 'Subtask' ? 'Sub-task' : t);
 const CUSTOM_TYPES = {
@@ -64,6 +65,7 @@ export default function ProjectSettings() {
       {tab === 'workflow' && <Workflow projectKey={p.key} canEdit={canEdit} />}
       {tab === 'security' && <SecurityLevels projectKey={p.key} canEdit={canEdit} />}
       {tab === 'permissions' && <PermissionScheme projectKey={p.key} />}
+      {tab === 'automation' && (canEdit ? <Automation projectKey={p.key} /> : <p className="muted">Only the project's admins see its automation rules.</p>)}
       {tab === 'fields' && <Fields projectKey={p.key} canEdit={canEdit} />}
       {tab === 'components' && <Components projectKey={p.key} canEdit={canEdit} />}
       {tab === 'versions' && <Versions projectKey={p.key} canEdit={canEdit} />}

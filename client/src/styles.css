@@ -1454,3 +1454,19 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .perm-table td { vertical-align: middle; }
 .perm-least { width: 220px; }
 .perm-table tr.changed td:first-child strong::after { content: ' •'; color: var(--primary); }
+/* Project settings → Automation */
+.rule-list { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 10px; }
+.rule-card { background: var(--bg-sunken); border-radius: var(--radius-xl); padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+.rule-card.off { opacity: .65; }
+.rule-head { display: flex; align-items: center; gap: 8px; }
+.rule-form fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.rule-form legend { font-weight: 600; padding: 0 4px; }
+.rule-action { border-left: 3px solid var(--primary-soft); padding-left: 10px; display: flex; flex-direction: column; gap: 6px; }
+.rule-action-head { display: flex; gap: 4px; align-items: center; }
+.rule-action-head > .select { flex: 1; }
+.form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.inline-label { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px; }
+.run-status { font-weight: 600; }
+.run-status.success { color: var(--success, #1f845a); }
+.run-status.error { color: var(--danger, #c9372c); }
+.run-status.no-match { color: var(--text-subtle); }

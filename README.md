@@ -125,6 +125,16 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 **Project settings → Permissions** decides what each role may do in the project, permission by permission: create, edit, move (change status), assign, rank and plan into sprints, link and delete issues (their own, or any); set security levels; manage watchers; create, start and complete sprints; add comments and edit or delete their own or anyone's; attach and delete files; log work and change their own or anyone's work log. Each goes to viewers and up, members and up, or admins only. The defaults are what Trackr always did; project admins, Trackr admins and app accounts always have every permission. The server checks them on every API, Jira's `mypermissions` answers from them, and the screens hide what someone can't do (the status menu, comment box, Attach, sprint buttons, dragging).
 
+### Automation
+
+**Project settings → Automation** (project admins) holds rules that do routine work. A rule has:
+
+- **When**: an issue is created, changes status (optionally from or to a status), a field changes, someone comments, or **on a schedule** (every hour, every day at an hour, or every week on a day), narrowed to issue types if you like.
+- **If** (optional): JQL the issue must match. A scheduled rule runs on every issue of the project its JQL finds, such as `updated < -30d AND status != Done`.
+- **Then**: move the issue to a status, assign it (to its reporter, whoever triggered the rule, someone, or nobody), set its priority, add or remove a label, set its due date some days ahead, add a comment, move its sub-tasks, move its parent once all its sub-tasks are done, or send an email (to the assignee, reporter, watchers or an address). Comments and emails can use `{{issue.key}}`, `{{issue.summary}}`, `{{issue.status}}`, `{{issue.type}}`, `{{issue.assignee}}`, `{{issue.reporter}}`, `{{issue.url}}` and `{{actor}}`.
+
+Rules act as the built-in **Automation** account, so their changes show in history and notifications like anyone's, and workflow validators still apply. A failing action undoes its whole run. What a rule changes never starts another rule, so rules can't loop. Each rule has an on/off switch, **Run now** (on an issue, or for a scheduled rule on what its JQL finds) and a **run log** of what it did, didn't match or failed at.
+
 ### Workflows
 
 **Project settings → Workflow** sets which statuses issues use and how they move between them. Statuses are the board's columns, in the order you give them, and new issues start in the first; add one by name (a status other projects already use, or a new one with its category: to do, in progress or done). Transitions are a grid: tick where an issue may go (columns) from where it is (rows), or from **Any status**; **Any status to any other** and **Step by step** fill it in for you. If you drop a status that still holds issues, Trackr asks where to move them and records the move in their history.

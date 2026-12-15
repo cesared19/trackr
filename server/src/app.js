@@ -34,6 +34,7 @@ import { wireNotifications } from './notify.js';
 import { workflowApi } from './workflows.js';
 import { securityApi, jiraSecurityApi } from './securityLevels.js';
 import { inboundWebhook, inboundAdmin } from './inboundEmail.js';
+import { automationApi, wireAutomation } from './automation.js';
 import { publicUrl } from './issues.js';
 
 /** Headers every answer carries. Routes that serve files set a stricter Content-Security-Policy of their own. */
@@ -53,6 +54,7 @@ function securityHeaders(_req, res, next) {
 
 export function createApp() {
   wireNotifications();
+  wireAutomation();
   const app = express();
   app.disable('x-powered-by');
   // Behind a reverse proxy on the same machine or network (Caddy in docker-compose, nginx…), the client's address
@@ -109,6 +111,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
   app.use('/rest/trackr/1.0/incoming-email', inboundAdmin); // System settings → Incoming email
+  app.use('/rest/trackr/1.0', automationApi); // project automation rules
   app.use('/rest/trackr/1.0', securityApi); // issue security levels
   app.use('/rest/trackr/1.0', workflowApi); // project workflows: statuses and transitions
   app.use('/rest/trackr/1.0', accessApi); // project access level and members
