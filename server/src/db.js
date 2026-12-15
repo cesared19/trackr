@@ -374,7 +374,8 @@ addColumn('sprints', 'activated_at', 'TEXT');        // when Start sprint was cl
 // Jira-style fields a project can turn on or off (see fields.js)
 addColumn('projects', 'field_config', "TEXT NOT NULL DEFAULT '{}'");
 addColumn('projects', 'screens', "TEXT NOT NULL DEFAULT '{}'");
-addColumn('projects', 'edit_screens', "TEXT NOT NULL DEFAULT '{}'"); // the issue screen: read-only and hidden fields (fields.js) // fields per issue type on Create and on the issue (fields.js)
+addColumn('projects', 'edit_screens', "TEXT NOT NULL DEFAULT '{}'");
+addColumn('projects', 'permission_scheme', "TEXT NOT NULL DEFAULT '{}'"); // permission → least role (permissions.js) // the issue screen: read-only and hidden fields (fields.js) // fields per issue type on Create and on the issue (fields.js)
 addColumn('issues', 'severity', 'TEXT');
 addColumn('issues', 'environment', "TEXT NOT NULL DEFAULT ''");
 addColumn('issues', 'start_date', 'TEXT');

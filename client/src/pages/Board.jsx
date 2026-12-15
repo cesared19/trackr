@@ -12,7 +12,10 @@ export default function Board() {
   const { projectKey } = useParams();
   const { user, users, projects, toast, version } = useApp();
   // people who may only view the project can open cards but not drag them
-  const canWork = projects.find((p) => p.key === projectKey)?.myPermissions?.work !== false;
+  const perms = projects.find((p) => p.key === projectKey)?.myPermissions;
+  // dragging moves cards between columns (transitions) and ranks them; completing sprints is its own permission
+  const canWork = (perms?.transitionIssues ?? perms?.work) !== false || (perms?.scheduleIssues ?? perms?.work) !== false;
+  const canSprint = (perms?.manageSprints ?? perms?.work) !== false;
   const project = projects.find((p) => p.key === projectKey);
   const select = useSelectIssue();
   const [data, setData] = useState(null);
@@ -112,7 +115,7 @@ export default function Board() {
         <h1>{project.projectTypeKey === 'scrum' ? (sprint ? sprint.name : 'Active sprint') : `${projectKey} board`}</h1>
         <div className="head-actions">
           {sprint && <span className="muted small">🕑 {daysLeft >= 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : `${-daysLeft} days overdue`}</span>}
-          {canWork && sprint && <button className="btn" onClick={() => setCompleting(true)}>Complete sprint</button>}
+          {canSprint && sprint && <button className="btn" onClick={() => setCompleting(true)}>Complete sprint</button>}
         </div>
       </div>
       {sprint?.goal && <p className="sprint-goal"><strong>Sprint goal:</strong> {sprint.goal}</p>}

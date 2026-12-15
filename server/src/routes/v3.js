@@ -146,12 +146,18 @@ v3.get('/user/picker', (req, res) => {
 
 // Site admins can do everything; elsewhere it depends on the person's role in the project (permissions.js)
 const GLOBAL_ONLY = new Set(['ADMINISTER', 'SYSTEM_ADMIN']);
-const NEEDS = (key) => {
-  if (['BROWSE_PROJECTS', 'ADD_COMMENTS', 'VIEW_READONLY_WORKFLOW', 'VIEW_VOTERS_AND_WATCHERS'].includes(key)) return 'browse';
-  if (['ADMINISTER_PROJECTS', 'DELETE_ALL_COMMENTS', 'EDIT_ALL_COMMENTS', 'DELETE_ALL_ATTACHMENTS', 'MANAGE_SPRINTS_PERMISSION'].includes(key)) return 'admin';
-  if (key === 'DELETE_ISSUES') return 'admin';
-  return 'work';
+// Jira's permission keys, and the project permission (permissions.js PERMISSIONS) each one is
+const JIRA_PERMS = {
+  BROWSE_PROJECTS: 'browse', VIEW_READONLY_WORKFLOW: 'browse', VIEW_VOTERS_AND_WATCHERS: 'browse', ADMINISTER_PROJECTS: 'admin',
+  CREATE_ISSUES: 'createIssues', EDIT_ISSUES: 'editIssues', TRANSITION_ISSUES: 'transitionIssues', ASSIGN_ISSUES: 'assignIssues',
+  ASSIGNABLE_USER: 'work', SCHEDULE_ISSUES: 'scheduleIssues', LINK_ISSUES: 'linkIssues', DELETE_ISSUES: 'deleteIssues',
+  SET_ISSUE_SECURITY: 'setIssueSecurity', MANAGE_WATCHERS: 'manageWatchers', MANAGE_SPRINTS_PERMISSION: 'manageSprints',
+  ADD_COMMENTS: 'addComments', EDIT_OWN_COMMENTS: 'editOwnComments', EDIT_ALL_COMMENTS: 'editAllComments',
+  DELETE_OWN_COMMENTS: 'deleteOwnComments', DELETE_ALL_COMMENTS: 'deleteAllComments', CREATE_ATTACHMENTS: 'createAttachments',
+  DELETE_OWN_ATTACHMENTS: 'deleteOwnAttachments', DELETE_ALL_ATTACHMENTS: 'deleteAllAttachments', WORK_ON_ISSUES: 'workOnIssues',
+  EDIT_OWN_WORKLOGS: 'editOwnWorklogs', DELETE_OWN_WORKLOGS: 'editOwnWorklogs', EDIT_ALL_WORKLOGS: 'editAllWorklogs', DELETE_ALL_WORKLOGS: 'editAllWorklogs',
 };
+const NEEDS = (key) => JIRA_PERMS[key] ?? 'work';
 v3.get('/mypermissions', (req, res) => {
   let projects;
   if (req.query.issueKey) projects = [db.prepare('SELECT * FROM projects WHERE id = ?').get(getIssueRow(req.query.issueKey).project_id)];
@@ -256,13 +262,13 @@ const createFields = (type, project) => {
   return Object.entries(f).map(([fieldId, v]) => ({ fieldId, ...v }));
 };
 v3.get('/issue/createmeta/:key/issuetypes', (req, res) => {
-  assertProject(req.user, getProject(req.params.key), 'work');
+  assertProject(req.user, getProject(req.params.key), 'createIssues');
   const p = page(allIssueTypes(), req);
   res.json({ maxResults: p.maxResults, startAt: p.startAt, total: p.total, issueTypes: p.values });
 });
 v3.get('/issue/createmeta/:key/issuetypes/:typeId', (req, res) => {
   const project = getProject(req.params.key);
-  assertProject(req.user, project, 'work');
+  assertProject(req.user, project, 'createIssues');
   const type = ISSUE_TYPES[Number(req.params.typeId) - 1];
   if (!type) throw new HttpError(404, 'The issue type does not exist.');
   const p = page(createFields(type, project), req);
@@ -271,7 +277,7 @@ v3.get('/issue/createmeta/:key/issuetypes/:typeId', (req, res) => {
 v3.get('/issue/createmeta', (req, res) => {
   const keys = req.query.projectKeys ? String(req.query.projectKeys).split(',') : null;
   // only projects this person may create issues in, as in Jira
-  const projects = db.prepare('SELECT * FROM projects ORDER BY key').all().filter((p) => (!keys || keys.includes(p.key)) && can(req.user, p, 'work'));
+  const projects = db.prepare('SELECT * FROM projects ORDER BY key').all().filter((p) => (!keys || keys.includes(p.key)) && can(req.user, p, 'createIssues'));
   const withFields = String(req.query.expand ?? '').includes('fields');
   res.json({
     expand: 'projects',

@@ -36,7 +36,7 @@ export function resolveLevel(projectId, v) {
 
 /** Whether someone may put issues of the project in this level: they work in the project and are in the level. */
 export function canUseLevel(user, project, level) {
-  if (!can(user, project, 'work')) return false;
+  if (!can(user, project, 'setIssueSecurity')) return false;
   if (!level) return true;
   return canPassLevel(user, { security_level_id: level.id, reporter_id: null, assignee_id: null });
 }

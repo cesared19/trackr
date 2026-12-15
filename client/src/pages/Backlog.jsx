@@ -14,7 +14,10 @@ export default function Backlog() {
   const { projectKey } = useParams();
   const { projects, toast, version } = useApp();
   // people who may only view the project see the backlog without drag, sprint actions or inline create
-  const canWork = projects.find((p) => p.key === projectKey)?.myPermissions?.work !== false;
+  const perms = projects.find((p) => p.key === projectKey)?.myPermissions;
+  const canWork = (perms?.scheduleIssues ?? perms?.work) !== false;
+  const canSprint = (perms?.manageSprints ?? perms?.work) !== false;
+  const canCreate = (perms?.createIssues ?? perms?.work) !== false;
   const project = projects.find((p) => p.key === projectKey);
   const select = useSelectIssue();
   const [data, setData] = useState(null);
@@ -92,7 +95,7 @@ export default function Backlog() {
                 <span className="muted small">{e.key}</span>
               </button>
             ))}
-            {canWork && <InlineCreate projectKey={projectKey} type="Epic" label="Create epic" onCreated={load} />}
+            {canCreate && <InlineCreate projectKey={projectKey} type="Epic" label="Create epic" onCreated={load} />}
           </aside>
         )}
         <div className="backlog-main">
@@ -114,12 +117,12 @@ export default function Backlog() {
                   <span className="pts pts-todo" title="To Do points">{pts.todo}</span>
                   <span className="pts pts-inprogress" title="In Progress points">{pts.inprogress}</span>
                   <span className="pts pts-done" title="Done points">{pts.done}</span>
-                  {canWork && c.sprint?.state === 'future' && (
+                  {canSprint && c.sprint?.state === 'future' && (
                     <button className="btn" disabled={hasActive || !c.issues.length} title={hasActive ? 'Complete the active sprint first' : !c.issues.length ? 'Add issues to start this sprint' : ''}
                       onClick={() => setStarting(c.sprint)}>Start sprint</button>
                   )}
-                  {canWork && c.sprint?.state === 'active' && <button className="btn" onClick={() => setCompleting(c.sprint)}>Complete sprint</button>}
-                  {canWork && !c.sprint && <button className="btn" onClick={createSprint}>Create sprint</button>}
+                  {canSprint && c.sprint?.state === 'active' && <button className="btn" onClick={() => setCompleting(c.sprint)}>Complete sprint</button>}
+                  {canSprint && !c.sprint && <button className="btn" onClick={createSprint}>Create sprint</button>}
                   {canWork && c.sprint && (
                     <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Sprint actions">•••</button>}>
                       <button data-close className="menu-item" onClick={() => setEditing(c.sprint)}>Edit sprint</button>

@@ -36,19 +36,82 @@ export function projectRole(user, project) {
   return roles.reduce((best, r) => ((RANK[r] ?? 0) > (RANK[best] ?? 0) ? r : best), null);
 }
 
-/** browse: see it · comment · work: create and change issues · admin: settings and members */
+// ---------------- permission schemes ----------------
+// What each role may do in a project, finer than viewer / member / admin: each permission has the least role that
+// has it (viewers and up, members and up, or admins only), set in Project settings → Permissions. The defaults are
+// what Trackr has always done. Project admins (and Trackr admins and app accounts) always have every permission.
+export const PERMISSIONS = [
+  { key: 'createIssues', group: 'Issues', name: 'Create issues', default: 'member' },
+  { key: 'editIssues', group: 'Issues', name: 'Edit issues', about: 'Summary, description and fields', default: 'member' },
+  { key: 'transitionIssues', group: 'Issues', name: 'Move issues through the workflow', about: 'Change status (the workflow\'s rules still apply)', default: 'member' },
+  { key: 'assignIssues', group: 'Issues', name: 'Assign issues', default: 'member' },
+  { key: 'scheduleIssues', group: 'Issues', name: 'Rank issues and plan them into sprints', default: 'member' },
+  { key: 'linkIssues', group: 'Issues', name: 'Link issues', default: 'member' },
+  { key: 'deleteOwnIssues', group: 'Issues', name: 'Delete issues they reported', default: 'member' },
+  { key: 'deleteIssues', group: 'Issues', name: 'Delete any issue', default: 'admin' },
+  { key: 'setIssueSecurity', group: 'Issues', name: 'Set security levels', about: 'Only levels they are in', default: 'member' },
+  { key: 'manageWatchers', group: 'Issues', name: 'Add and remove other watchers', default: 'admin' },
+  { key: 'manageSprints', group: 'Sprints', name: 'Create, start and complete sprints', default: 'member' },
+  { key: 'addComments', group: 'Comments', name: 'Add comments', default: 'viewer' },
+  { key: 'editOwnComments', group: 'Comments', name: 'Edit their own comments', default: 'viewer' },
+  { key: 'editAllComments', group: 'Comments', name: "Edit anyone's comments", default: 'admin' },
+  { key: 'deleteOwnComments', group: 'Comments', name: 'Delete their own comments', default: 'viewer' },
+  { key: 'deleteAllComments', group: 'Comments', name: "Delete anyone's comments", default: 'admin' },
+  { key: 'createAttachments', group: 'Attachments', name: 'Attach files', default: 'member' },
+  { key: 'deleteOwnAttachments', group: 'Attachments', name: 'Delete files they attached', default: 'member' },
+  { key: 'deleteAllAttachments', group: 'Attachments', name: "Delete anyone's files", default: 'admin' },
+  { key: 'workOnIssues', group: 'Time tracking', name: 'Log work', default: 'member' },
+  { key: 'editOwnWorklogs', group: 'Time tracking', name: 'Edit and delete their own work log', default: 'member' },
+  { key: 'editAllWorklogs', group: 'Time tracking', name: "Edit and delete anyone's work log", default: 'admin' },
+];
+const PERM_KEYS = new Set(PERMISSIONS.map((p) => p.key));
+export const PERMISSION_ROLES = ['viewer', 'member', 'admin'];
+/** The project's scheme: { permission: least role }, defaults filled in. */
+export function permissionScheme(project) {
+  let stored = {};
+  try { stored = JSON.parse(project?.permission_scheme || '{}'); } catch { /* defaults */ }
+  return Object.fromEntries(PERMISSIONS.map((p) => [p.key, PERMISSION_ROLES.includes(stored[p.key]) ? stored[p.key] : p.default]));
+}
+export function hasPermission(user, project, key) {
+  if (isSuper(user)) return true;
+  const role = projectRole(user, project);
+  if (!role) return false;
+  if (role === 'admin') return true;
+  // guests never get more than viewers of a scheme's admin-only permissions, like everyone else
+  return RANK[role] >= RANK[permissionScheme(project)[key] ?? 'admin'];
+}
+const PERM_TEXT = Object.fromEntries(PERMISSIONS.map((p) => [p.key, p.name.toLowerCase()]));
+/** Throws 403 (or 404 when they can't see the project) unless someone has a permission in it. */
+export function assertPermission(user, project, key, message) {
+  if (!project) return;
+  if (!can(user, project, 'browse')) throw new HttpError(404, `No project could be found with key '${project.key}'.`);
+  if (!hasPermission(user, project, key)) throw new HttpError(403, message ?? `You don't have permission to ${PERM_TEXT[key]} in ${project.key}. A project admin can change who may in Project settings → Permissions.`);
+}
+
+/** browse: see it · comment · work: create and change issues · admin: settings and members · or a scheme permission */
 export function can(user, project, action) {
   const role = projectRole(user, project);
   if (!role) return false;
-  if (action === 'browse' || action === 'comment') return true;
+  if (PERM_KEYS.has(action)) return hasPermission(user, project, action);
+  if (action === 'browse') return true;
+  if (action === 'comment') return hasPermission(user, project, 'addComments');
   if (action === 'work') return RANK[role] >= RANK.member;
   if (action === 'admin') return role === 'admin';
   return false;
 }
 export const permissionsIn = (user, project) => {
   const role = projectRole(user, project);
-  return { role, browse: !!role, comment: !!role, work: (RANK[role] ?? 0) >= RANK.member, admin: role === 'admin' };
+  return {
+    role, browse: !!role, comment: !!role && hasPermission(user, project, 'addComments'), work: (RANK[role] ?? 0) >= RANK.member, admin: role === 'admin',
+    // each scheme permission, for the screens to show only what someone may do
+    ...(role ? Object.fromEntries(PERMISSIONS.map((p) => [p.key, hasPermission(user, project, p.key)])) : {}),
+  };
 };
+/** Changing or deleting a comment, work log or file: their own, or anyone's, by the scheme. */
+export function assertOwnOrAll(user, project, authorId, own, all, what) {
+  const key = authorId === user.id ? own : all;
+  if (!hasPermission(user, project, key)) throw new HttpError(403, authorId === user.id ? `You don't have permission to ${PERM_TEXT[own]} in ${project.key}.` : `You can only change your own ${what} in ${project.key}.`);
+}
 
 /** SQL limiting a project id column to the projects someone may see: { sql, params }. */
 export function browseSql(user, col = 'i.project_id') {
@@ -157,6 +220,7 @@ const issueByKeyOrId = (v) => (v == null ? null : /^\d+$/.test(String(v))
   ? db.prepare('SELECT * FROM issues WHERE id = ?').get(Number(v))
   : db.prepare('SELECT * FROM issues WHERE key = ? COLLATE NOCASE').get(String(v)));
 
+const describeLeast = (project, key) => ({ viewer: 'access to the project', member: 'being a member', admin: 'being an admin' }[permissionScheme(project)[key]]);
 const ACTION_TEXT = { work: 'change issues in', admin: 'change the settings of', comment: 'comment in' };
 /** Throws unless someone may do this in the project: 404 when they may not even see it. */
 export function assertProject(user, project, action, notFound) {
@@ -170,9 +234,14 @@ export function assertIssue(user, issue, action) {
   if (action === 'delete') {
     assertProject(user, project, 'browse', `Issue does not exist: ${issue.key}`);
     if (!canPassLevel(user, issue)) throw new HttpError(404, `Issue does not exist: ${issue.key}`);
-    if (!can(user, project, 'admin') && !(issue.reporter_id === user.id && can(user, project, 'work'))) {
-      throw new HttpError(403, `Only ${project.key}'s admins and the person who reported it can delete ${issue.key}.`);
+    if (!hasPermission(user, project, 'deleteIssues') && !(issue.reporter_id === user.id && hasPermission(user, project, 'deleteOwnIssues'))) {
+      throw new HttpError(403, `You don't have permission to delete ${issue.key}. In ${project.key} that takes ${describeLeast(project, 'deleteIssues')}${permissionScheme(project).deleteOwnIssues !== 'admin' ? ', or having reported it' : ''}.`);
     }
+  }
+  if (PERM_KEYS.has(action)) {
+    assertProject(user, project, 'browse', `Issue does not exist: ${issue.key}`);
+    if (!canPassLevel(user, issue)) throw new HttpError(404, `Issue does not exist: ${issue.key}`);
+    return assertPermission(user, project, action);
   }
   assertProject(user, project, action === 'delete' ? 'browse' : action, `Issue does not exist: ${issue.key}`);
   // an issue behind a security level someone isn't in doesn't exist for them
@@ -187,12 +256,30 @@ const ROUTES = [
   [new RegExp(`^/(?:${API}|agile/1\\.0)/issue/([^/]+)(?:/(.*))?$`), (req, [key, sub = '']) => {
     if (!ISSUE_KEY.test(key)) return;
     const issue = issueByKeyOrId(key);
-    let action = 'work';
-    if (req.method === 'GET') action = 'browse';
-    else if (/^comment/.test(sub)) action = 'comment';
-    else if (/^watchers/.test(sub)) action = 'browse';
-    else if (!sub && req.method === 'DELETE') action = 'delete';
-    assertIssue(req.user, issue, action);
+    if (req.method === 'GET') return assertIssue(req.user, issue, 'browse');
+    if (!sub && req.method === 'DELETE') return assertIssue(req.user, issue, 'delete');
+    // comments, work logs and files: adding needs its permission; changing one is checked against its author later
+    if (/^comment/.test(sub)) return assertIssue(req.user, issue, req.method === 'POST' && !/\/\d+/.test(sub) ? 'addComments' : 'browse');
+    if (/^worklog/.test(sub)) return assertIssue(req.user, issue, req.method === 'POST' && !/\/\d+/.test(sub) ? 'workOnIssues' : 'browse');
+    if (/^attachments?/.test(sub)) return assertIssue(req.user, issue, 'createAttachments');
+    if (/^watchers/.test(sub)) {
+      // watching yourself is for anyone who sees the issue; adding or removing someone else isn't
+      const who = req.method === 'DELETE' ? (req.query.accountId ?? req.query.username) : req.body;
+      return assertIssue(req.user, issue, who != null && who !== '' && String(who) !== String(req.user.id) ? 'manageWatchers' : 'browse');
+    }
+    if (/^transitions/.test(sub)) return assertIssue(req.user, issue, 'transitionIssues');
+    if (/^assignee/.test(sub)) return assertIssue(req.user, issue, 'assignIssues');
+    if (/^remotelink/.test(sub)) return assertIssue(req.user, issue, 'linkIssues');
+    if (!sub && req.method === 'PUT') {
+      // an edit needs the permission for each kind of change it makes
+      const keys = [...Object.keys(req.body?.fields ?? {}), ...Object.keys(req.body?.update ?? {})];
+      assertIssue(req.user, issue, 'browse');
+      const needs = new Set(keys.map((k) => (k === 'assignee' ? 'assignIssues' : k === 'status' ? 'transitionIssues' : k === 'security' ? 'setIssueSecurity' : k === 'sprint' || k === 'customfield_10020' ? 'scheduleIssues' : 'editIssues')));
+      if (!needs.size) needs.add('editIssues');
+      for (const k of needs) assertIssue(req.user, issue, k);
+      return;
+    }
+    assertIssue(req.user, issue, 'editIssues');
   }],
   [new RegExp(`^/(?:${API}|trackr/1\\.0)/project/([^/]+)(?:/(.*))?$`), (req, [key]) => {
     assertProject(req.user, projectByKeyOrId(key), req.method === 'GET' ? 'browse' : 'admin');
@@ -200,7 +287,10 @@ const ROUTES = [
   [/^\/agile\/1\.0\/board\/([^/]+)/, (req, [key]) => assertProject(req.user, projectByKeyOrId(key), 'browse', `Board not found: ${key}`)],
   [/^\/agile\/1\.0\/sprint\/(\d+)/, (req, [id]) => {
     const s = db.prepare('SELECT project_id FROM sprints WHERE id = ?').get(Number(id));
-    if (s) assertProject(req.user, projectById(s.project_id), req.method === 'GET' ? 'browse' : 'work', 'Sprint not found.');
+    if (!s) return;
+    if (req.method === 'GET') return assertProject(req.user, projectById(s.project_id), 'browse', 'Sprint not found.');
+    // putting issues into a sprint is planning; changing the sprint itself (start, complete, rename) is managing
+    assertPermission(req.user, projectById(s.project_id), /\/issue$/.test(req.path) ? 'scheduleIssues' : 'manageSprints');
   }],
   [/^\/greenhopper\/1\.0\/rapid\/charts\/sprintreport$/, (req) => {
     const s = db.prepare('SELECT project_id FROM sprints WHERE id = ?').get(Number(req.query.sprintId));
@@ -209,7 +299,7 @@ const ROUTES = [
   [/^\/insights\/1\.0\/projects\/([^/]+)/, (req, [key]) => assertProject(req.user, projectByKeyOrId(key), 'browse')],
   [new RegExp(`^/${API}/attachment/(?:content/)?(\\d+)`), (req, [id]) => {
     const a = db.prepare('SELECT issue_id FROM attachments WHERE id = ?').get(Number(id));
-    if (a) assertIssue(req.user, issueByKeyOrId(a.issue_id), req.method === 'GET' ? 'browse' : 'work');
+    if (a) assertIssue(req.user, issueByKeyOrId(a.issue_id), 'browse'); // deleting is checked against the uploader in attachments.js
   }],
   [new RegExp(`^/${API}/(component|version)/(\\d+)`), (req, [kind, id]) => {
     const row = db.prepare(`SELECT project_id FROM ${kind}s WHERE id = ?`).get(Number(id));
@@ -229,8 +319,8 @@ const ROUTES = [
       ends = [issueByKeyOrId(b.inwardIssue?.key ?? b.inwardIssue?.id), issueByKeyOrId(b.outwardIssue?.key ?? b.outwardIssue?.id)];
     } else return;
     for (const i of ends) assertIssue(req.user, i, 'browse');
-    if (req.method !== 'GET' && !ends.some((i) => i && can(req.user, projectById(i.project_id), 'work'))) {
-      throw new HttpError(403, "You can only link or unlink issues in a project you work in.");
+    if (req.method !== 'GET' && !ends.some((i) => i && hasPermission(req.user, projectById(i.project_id), 'linkIssues'))) {
+      throw new HttpError(403, "You don't have permission to link issues in these projects.");
     }
   }],
   // creating issues is checked in createIssue (issues.js), one issue at a time so bulk creates report each
@@ -238,11 +328,11 @@ const ROUTES = [
   [/^\/agile\/1\.0\/(sprint|backlog\/issue|issue\/rank)$/, (req, [what]) => {
     if (req.method === 'GET') return;
     const b = req.body ?? {};
-    if (what === 'sprint') return assertProject(req.user, projectByKeyOrId(b.originBoardId), 'work', 'Board not found.');
-    for (const k of [...(b.issues ?? []), b.rankBeforeIssue, b.rankAfterIssue].filter(Boolean)) assertIssue(req.user, issueByKeyOrId(k), 'work');
+    if (what === 'sprint') return assertPermission(req.user, projectByKeyOrId(b.originBoardId), 'manageSprints');
+    for (const k of [...(b.issues ?? []), b.rankBeforeIssue, b.rankAfterIssue].filter(Boolean)) assertIssue(req.user, issueByKeyOrId(k), 'scheduleIssues');
   }],
   [/^\/agile\/1\.0\/sprint\/\d+\/issue$/, (req) => {
-    if (req.method === 'POST') for (const k of req.body?.issues ?? []) assertIssue(req.user, issueByKeyOrId(k), 'work');
+    if (req.method === 'POST') for (const k of req.body?.issues ?? []) assertIssue(req.user, issueByKeyOrId(k), 'scheduleIssues');
   }],
 ];
 
@@ -336,3 +426,27 @@ export function peopleVisibleTo(viewer) {
   const projects = db.prepare('SELECT * FROM projects').all().filter((p) => can(viewer, p, 'browse'));
   return (u) => u.id === viewer.id || projects.some((p) => can(u, p, 'browse'));
 }
+
+// ---------------- Project settings → Permissions ----------------
+const schemeOut = (p, user) => ({
+  permissions: PERMISSIONS.map((x) => ({ ...x, least: permissionScheme(p)[x.key] })),
+  roles: PERMISSION_ROLES, canEdit: can(user, p, 'admin'),
+});
+accessApi.get('/project/:key/permissions', (req, res) => {
+  const p = getProjectOr404(req);
+  res.json(schemeOut(p, req.user));
+});
+accessApi.put('/project/:key/permissions', (req, res) => {
+  const p = getProjectOr404(req);
+  assertProject(req.user, p, 'admin');
+  const next = permissionScheme(p);
+  for (const [k, v] of Object.entries(req.body?.permissions ?? {})) {
+    if (!PERM_KEYS.has(k)) throw new HttpError(400, `Unknown permission: ${k}`);
+    if (!PERMISSION_ROLES.includes(v)) throw new HttpError(400, `${k}: choose viewer, member or admin.`);
+    next[k] = v;
+  }
+  // only what differs from the defaults is kept, so later defaults reach projects that never changed them
+  const stored = Object.fromEntries(Object.entries(next).filter(([k, v]) => PERMISSIONS.find((x) => x.key === k).default !== v));
+  db.prepare('UPDATE projects SET permission_scheme = ? WHERE id = ?').run(JSON.stringify(stored), p.id);
+  res.json(schemeOut(db.prepare('SELECT * FROM projects WHERE id = ?').get(p.id), req.user));
+});

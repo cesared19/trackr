@@ -1450,3 +1450,7 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .ro-field { border: 0; padding: 0; margin: 0; min-width: 0; }
 .inline-view.read-only { cursor: default; }
 .field-label svg { margin-left: 4px; vertical-align: -1px; }
+.permission-scheme .settings-card { margin-bottom: 12px; }
+.perm-table td { vertical-align: middle; }
+.perm-least { width: 220px; }
+.perm-table tr.changed td:first-child strong::after { content: ' •'; color: var(--primary); }

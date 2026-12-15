@@ -16,7 +16,7 @@ import { useSecurityLevels } from './SecurityLevel.jsx';
 export default function CreateIssueModal({ defaults, onClose, onCreated }) {
   const { projects: allProjects, user, toast, refresh } = useApp();
   // only projects this person can create issues in
-  const projects = allProjects.filter((p) => p.myPermissions?.work !== false);
+  const projects = allProjects.filter((p) => (p.myPermissions?.createIssues ?? p.myPermissions?.work) !== false);
   const [f, setF] = useState({
     project: (projects.some((p) => p.key === defaults.project) ? defaults.project : null) ?? projects[0]?.key ?? '',
     issuetype: defaults.issuetype ?? 'Story',

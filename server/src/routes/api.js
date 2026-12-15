@@ -10,7 +10,7 @@ import {
 import { compileJql } from '../jql.js';
 import { currentViewer } from '../viewer.js';
 import { identitiesOf } from '../sso.js';
-import { can, permissionsIn, assertProject, assertIssue, browseSql, issueSeenSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
+import { can, permissionsIn, assertProject, assertIssue, assertOwnOrAll, browseSql, issueSeenSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
 import { projectStatuses, transitionsFor, transitionForm } from '../workflows.js';
 import { removeStoredFiles } from './attachments.js';
 
@@ -242,7 +242,10 @@ api.post('/issue/:key/comment', (req, res) => {
 const getOwnComment = (req) => {
   const c = db.prepare('SELECT * FROM comments WHERE id = ? AND issue_id = ?').get(Number(req.params.id), getIssueRow(req.params.key).id);
   if (!c) throw new HttpError(404, 'Comment not found.');
-  if (c.author_id !== req.user.id && req.user.role !== 'admin') throw new HttpError(403, 'You can only change your own comments.');
+  const project = db.prepare('SELECT * FROM projects WHERE id = (SELECT project_id FROM issues WHERE id = ?)').get(c.issue_id);
+  // the project's scheme decides: their own comments, or anyone's
+  if (req.method === 'DELETE') assertOwnOrAll(req.user, project, c.author_id, 'deleteOwnComments', 'deleteAllComments', 'comments');
+  else assertOwnOrAll(req.user, project, c.author_id, 'editOwnComments', 'editAllComments', 'comments');
   return c;
 };
 api.put('/issue/:key/comment/:id', (req, res) => {

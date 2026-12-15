@@ -201,7 +201,7 @@ export function createIssue(fields, reporterId) {
     const project = db.prepare('SELECT * FROM projects WHERE key = ? OR id = ?').get(String(pRef ?? ''), Number(pRef) || -1);
     if (!project) throw new HttpError(400, 'A valid project is required.');
     const viewer = currentViewer(); // the person asking, when there is one (not seeding or imports)
-    if (viewer) assertProject(viewer, project, 'work');
+    if (viewer) assertProject(viewer, project, 'createIssues');
     if (!fields.summary || !String(fields.summary).trim()) throw new HttpError(400, 'Summary is required.');
     const type = enumField(fields.issuetype ?? 'Task', ISSUE_TYPES, 'issue type');
     const parent = resolveParent(fields.parent, project.id);

@@ -41,6 +41,7 @@ const SUITES = [
   ['perm', 'project access levels and roles'],
   ['groups', 'organizations, teams and groups in project access'],
   ['security', 'issue security levels: who sees an issue'],
+  ['permscheme', 'permission schemes: what each role may do'],
   ['ut', 'user types: what each kind of person sees'],
   ['invite', 'inviting guests and members by email'],
   ['email-in', 'issues and comments from incoming email'],

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, now, HttpError, ATTACHMENTS_DIR, bus } from '../db.js';
 import { authenticate } from '../auth.js';
+import { assertOwnOrAll } from '../permissions.js';
 import { getIssueRow, serializeUser } from '../issues.js';
 
 export const MAX_ATTACHMENT_MB = Number(process.env.MAX_ATTACHMENT_MB) || 25;
@@ -89,7 +90,8 @@ attachments.get('/attachment/content/:id', (req, res) => {
 
 attachments.delete('/attachment/:id', (req, res) => {
   const a = getAttachment(req.params.id);
-  if (a.author_id !== req.user.id && req.user.role !== 'admin') throw new HttpError(403, 'Only the uploader or an admin can delete this attachment.');
+  const project = db.prepare('SELECT * FROM projects WHERE id = (SELECT project_id FROM issues WHERE id = ?)').get(a.issue_id);
+  assertOwnOrAll(req.user, project, a.author_id, 'deleteOwnAttachments', 'deleteAllAttachments', 'files');
   db.prepare('DELETE FROM attachments WHERE id = ?').run(a.id);
   db.prepare('INSERT INTO changelog (issue_id, author_id, field, from_value, to_value) VALUES (?,?,?,?,?)').run(a.issue_id, req.user.id, 'Attachment', a.filename, null);
   removeStoredFiles([a.storage]);

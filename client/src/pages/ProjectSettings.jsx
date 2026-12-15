@@ -11,8 +11,9 @@ import { GroupIcon, KIND, flatTree, groupTree } from './Groups.jsx';
 import InviteModal, { PendingInvitations } from '../components/InviteModal.jsx';
 import Workflow from './Workflow.jsx';
 import SecurityLevels from './SecurityLevels.jsx';
+import PermissionScheme from './PermissionScheme.jsx';
 
-const TABS = [['details', 'Details'], ['access', 'Access'], ['workflow', 'Workflow'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
+const TABS = [['details', 'Details'], ['access', 'Access'], ['permissions', 'Permissions'], ['workflow', 'Workflow'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 const typeLabel = (t) => (t === 'Subtask' ? 'Sub-task' : t);
 const CUSTOM_TYPES = {
@@ -62,6 +63,7 @@ export default function ProjectSettings() {
       {tab === 'access' && <Access p={p} setP={setP} canEdit={canEdit} />}
       {tab === 'workflow' && <Workflow projectKey={p.key} canEdit={canEdit} />}
       {tab === 'security' && <SecurityLevels projectKey={p.key} canEdit={canEdit} />}
+      {tab === 'permissions' && <PermissionScheme projectKey={p.key} />}
       {tab === 'fields' && <Fields projectKey={p.key} canEdit={canEdit} />}
       {tab === 'components' && <Components projectKey={p.key} canEdit={canEdit} />}
       {tab === 'versions' && <Versions projectKey={p.key} canEdit={canEdit} />}

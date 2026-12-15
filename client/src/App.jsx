@@ -110,7 +110,7 @@ export default function App() {
     refresh: () => setVersion((v) => v + 1),
     // null when this person may not create issues: callers hide their Create buttons
     // (and in no project where they can work, per its access and their role)
-    openCreate: can('createIssues') && (meta.projects ?? []).some((p) => p.myPermissions?.work !== false)
+    openCreate: can('createIssues') && (meta.projects ?? []).some((p) => (p.myPermissions?.createIssues ?? p.myPermissions?.work) !== false)
       ? (defaults = {}) => setCreateDefaults(defaults) : null,
     logout: async () => {
       try { await api.logout(); } catch { /* ignore */ }

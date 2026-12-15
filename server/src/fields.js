@@ -2,7 +2,7 @@
 // start date, time tracking, resolution, flag, linked issues and a project's own custom fields.
 // Each project chooses which ones it uses and for which issue types (`projects.field_config`).
 import { currentViewer } from './viewer.js';
-import { canBrowseIssueId } from './permissions.js';
+import { canBrowseIssueId, assertOwnOrAll } from './permissions.js';
 import { db, now, HttpError } from './db.js';
 
 export const ISSUE_TYPE_NAMES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
@@ -369,7 +369,7 @@ export function addWorklog(issueRow, actorId, { timeSpent, timeSpentSeconds, sta
 export function deleteWorklog(issueRow, id, actor) {
   const w = db.prepare('SELECT * FROM worklogs WHERE id = ? AND issue_id = ?').get(Number(id), issueRow.id);
   if (!w) throw new HttpError(404, 'Worklog not found.');
-  if (w.author_id !== actor.id && actor.role !== 'admin') throw new HttpError(403, 'You can only delete your own work.');
+  assertOwnOrAll(actor, db.prepare('SELECT * FROM projects WHERE id = ?').get(issueRow.project_id), w.author_id, 'editOwnWorklogs', 'editAllWorklogs', 'work log');
   db.prepare('DELETE FROM worklogs WHERE id = ?').run(w.id);
   syncTimeSpent(issueRow.id, actor.id, w.time_spent);
 }

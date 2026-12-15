@@ -119,6 +119,8 @@ export const api = {
   createIssue: (fields) => request('POST', `${A}/issue`, { fields }),
   updateIssue: (key, fields) => request('PUT', `${A}/issue/${enc(key)}`, { fields }),
   deleteIssue: (key, deleteSubtasks) => request('DELETE', `${A}/issue/${enc(key)}${deleteSubtasks ? '?deleteSubtasks=true' : ''}`),
+  permissionScheme: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/permissions`),
+  savePermissionScheme: (key, permissions) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/permissions`, { permissions }),
   securityLevels: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/security-levels`),
   createSecurityLevel: (key, b) => request('POST', `/rest/trackr/1.0/project/${enc(key)}/security-levels`, b),
   updateSecurityLevel: (key, id, b) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/security-levels/${enc(id)}`, b),

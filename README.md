@@ -121,6 +121,10 @@ Members have a role: **Viewer** (sees the issues and comments), **Member** (also
 
 The server enforces this everywhere issues show up: issue pages and the v2, v3 and Agile APIs, search and JQL, boards, backlogs and sprints, Insights, dashboard gadgets, labels and the issue picker, attachments, issue links (a link to an issue someone can't see is left out), Docs pages that mention issues, and email notifications. Someone who may only view gets the issue read-only, with a note saying so, and boards and backlogs without dragging, sprint buttons or inline create; Create only offers projects they can work in, and assignee lists only offer people who can work in the project. Admin-made webhooks still see every project.
 
+### Permissions
+
+**Project settings → Permissions** decides what each role may do in the project, permission by permission: create, edit, move (change status), assign, rank and plan into sprints, link and delete issues (their own, or any); set security levels; manage watchers; create, start and complete sprints; add comments and edit or delete their own or anyone's; attach and delete files; log work and change their own or anyone's work log. Each goes to viewers and up, members and up, or admins only. The defaults are what Trackr always did; project admins, Trackr admins and app accounts always have every permission. The server checks them on every API, Jira's `mypermissions` answers from them, and the screens hide what someone can't do (the status menu, comment box, Attach, sprint buttons, dragging).
+
 ### Workflows
 
 **Project settings → Workflow** sets which statuses issues use and how they move between them. Statuses are the board's columns, in the order you give them, and new issues start in the first; add one by name (a status other projects already use, or a new one with its category: to do, in progress or done). Transitions are a grid: tick where an issue may go (columns) from where it is (rows), or from **Any status**; **Any status to any other** and **Step by step** fill it in for you. If you drop a status that still holds issues, Trackr asks where to move them and records the move in their history.
@@ -553,4 +557,4 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: workflow post functions beyond assigning, permission schemes beyond access levels, roles and security levels, single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue). The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira: workflow post functions beyond assigning, per-person or per-group permission grants (Trackr's permissions go by project role), single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue). The schema and service layer are set up so each of these can be added without restructuring.

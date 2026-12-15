@@ -63,7 +63,7 @@ test('a limited project: everyone can read and comment; only members change thin
   assert.equal((await call('POST', '/rest/api/2/issue/DOC-1/comment', { body: 'a question' }, 'out')).status, 201);
   const edit = await call('PUT', '/rest/api/2/issue/DOC-1', { fields: { summary: 'changed' } }, 'out');
   assert.equal(edit.status, 403);
-  assert.match(edit.body.errorMessages[0], /permission to change issues in DOC/);
+  assert.match(edit.body.errorMessages[0], /permission to edit issues in DOC/);
   assert.equal((await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'DOC' }, summary: 'new', issuetype: { name: 'Task' } } }, 'out')).status, 403);
   assert.equal((await call('GET', '/rest/api/2/project/DOC', null, 'out')).body.myPermissions.work, false);
   // made a member, they can

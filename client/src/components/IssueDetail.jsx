@@ -72,8 +72,10 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
   const f = issue.fields;
   // someone who may only view this project's issues (Limited access, or the Viewer role) sees them read-only
   const perms = projects.find((p) => p.key === f.project.key)?.myPermissions;
-  const readOnly = perms ? !perms.work : false;
-  const openCreate = readOnly ? null : openCreateAny;
+  // the project's permission scheme: editing, moving, assigning, deleting… each may be allowed or not
+  const may = (k) => (perms ? perms[k] ?? perms.work : true);
+  const readOnly = perms ? !may('editIssues') : false;
+  const openCreate = perms && !may('createIssues') ? null : openCreateAny;
   const type = f.issuetype.name;
   // the issue screen (Project settings → Fields → Screens): hidden fields aren't shown; read-only ones can't be edited
   // here (a project admin still can)
@@ -117,7 +119,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             {!readOnly && on('flagged') && (
               <button data-close className="menu-item" onClick={() => save({ flagged: !f.flagged })}><Flag size={16} /> {f.flagged ? 'Remove flag' : 'Add flag'}</button>
             )}
-            {(perms?.admin || (!readOnly && f.reporter?.accountId === user.accountId) || !perms) && <button data-close className="menu-item danger" onClick={del}>Delete</button>}
+            {(may('deleteIssues') || (may('deleteOwnIssues') && f.reporter?.accountId === user.accountId)) && <button data-close className="menu-item danger" onClick={del}>Delete</button>}
             {readOnly && <div className="menu-item muted small">You can view and comment only</div>}
           </Dropdown>
           {onClose && <button className="btn btn-subtle" onClick={onClose} aria-label="Close">✕</button>}
@@ -132,7 +134,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           <fieldset className="ro-fieldset" disabled={readOnly}>
           <InlineText className="issue-summary" value={f.summary} onSave={(v) => save({ summary: v })} />
           {!readOnly && <div className="quick-actions">
-            <button className="btn btn-subtle" onClick={() => attachRef.current?.()}><Paperclip size={16} /> Attach</button>
+            {may('createAttachments') && <button className="btn btn-subtle" onClick={() => attachRef.current?.()}><Paperclip size={16} /> Attach</button>}
             {openCreate && type === 'Epic' && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key })}><Plus size={16} /> Add child issue</button>}
             {openCreate && !['Epic', 'Subtask'].includes(type) && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}><Plus size={16} /> Add sub-task</button>}
             {on('issuelinks') && <button className="btn btn-subtle" onClick={() => setLinking(true)}><Link2 size={16} /> Link issue</button>}
@@ -176,16 +178,16 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
               <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>History</button>
               {on('timetracking') && <button className={tab === 'worklog' ? 'active' : ''} onClick={() => setTab('worklog')}>Work log</button>}
             </div>
-            {tab === 'comments' && <Comments key={commentsRev} issueKey={issue.key} onChange={load} />}
+            {tab === 'comments' && <Comments key={commentsRev} issueKey={issue.key} onChange={load} canAdd={may('addComments')} />}
             {tab === 'history' && <History issueKey={issue.key} updated={f.updated} />}
             {tab === 'worklog' && <WorkLog issueKey={issue.key} updated={f.updated} />}
           </section>
         </div>
 
         <div className="issue-side">
-          <fieldset className="ro-fieldset" disabled={readOnly}>
           <Dropdown trigger={({ toggle }) => (
-            <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle}>{f.status.name} ▾</button>
+            <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle} disabled={!may('transitionIssues')}
+              title={may('transitionIssues') ? undefined : "You don't have permission to move issues in this project"}>{f.status.name} ▾</button>
           )}>
             {(transitions ?? []).map((t) => (
               <button key={t.id} data-close className="menu-item" onClick={() => (t.hasScreen ? setMoving(t) : transition(t.id))}>
@@ -195,6 +197,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             ))}
             {transitions && !transitions.length && <div className="menu-note muted small">The workflow has no moves from {f.status.name}.</div>}
           </Dropdown>
+          <fieldset className="ro-fieldset" disabled={readOnly}>
           {f.resolution && !(on('resolution') && isDone) && <span className="resolved">✓ {f.resolution.name}</span>}
           {on('resolution') && isDone && meta && (
             <label className="resolution-pick">Resolution
@@ -206,7 +209,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
 
           <div className="details">
             <h4>Details</h4>
-            <Field label="Assignee" mode={em('assignee')}>
+            <Field label="Assignee" mode={em('assignee') === 'editable' && !may('assignIssues') ? 'readonly' : em('assignee')}>
               <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} aria-label="Assignee" only={assignable} />
               {f.assignee?.accountId !== user.accountId && (!assignable || assignable.has(user.accountId)) && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>Assign to me</button>}
             </Field>
@@ -442,7 +445,7 @@ export function RichText({ text }) {
   return <div className="rich">{blocks}</div>;
 }
 
-function Comments({ issueKey, onChange }) {
+function Comments({ issueKey, onChange, canAdd = true }) {
   const { user, toast } = useApp();
   const [comments, setComments] = useState(null);
   const [draft, setDraft] = useState('');
@@ -468,7 +471,8 @@ function Comments({ issueKey, onChange }) {
   const open = draft || files.length;
   return (
     <div className="comments">
-      <div className={`comment-new${over ? ' drag-over' : ''}`}
+      {!canAdd && <p className="muted small">You don't have permission to comment in this project.</p>}
+      {canAdd && <div className={`comment-new${over ? ' drag-over' : ''}`}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); setOver(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); setOver(false); addFiles(filesFromEvent(e)); } }}>
@@ -492,7 +496,7 @@ function Comments({ issueKey, onChange }) {
           ) : null}
           {over && <div className="drop-hint-inline">Drop to attach to your comment</div>}
         </div>
-      </div>
+      </div>}
       {[...comments].reverse().map((c) => (
         <div key={c.id} className="comment">
           <Avatar user={c.author} size={32} />
