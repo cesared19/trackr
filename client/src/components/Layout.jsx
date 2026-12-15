@@ -7,6 +7,7 @@ import {
 import { useApp } from '../App.jsx';
 import { api, docsApi } from '../api.js';
 import { useTheme } from '../lib/theme.js';
+import SearchPalette from './SearchPalette.jsx';
 import { Avatar, Dropdown } from './ui.jsx';
 
 /** Your starred filters, at the top of the Filters menu (loaded each time it opens). */
@@ -83,6 +84,13 @@ export default function Layout() {
   const projectKey = projectMatch?.params.projectKey;
   const project = projects.find((p) => p.key === projectKey);
   const [q, setQ] = useState('');
+  const [palette, setPalette] = useState(null); // the search palette, with what was typed so far
+  // Ctrl+K / ⌘K opens it from anywhere
+  useEffect(() => {
+    const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => (p === null ? '' : p)); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   // Tests (SparkyTC) shows when this server runs it (or is starting it)
   const [hasTests, setHasTests] = useState(false);
@@ -111,12 +119,13 @@ export default function Layout() {
   const searchForm = (
     <form className="topnav-search" onSubmit={onSearch} role="search">
       <Search size={15} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search issues or keys" aria-label="Search" />
+      <input value={q} onChange={(e) => { setQ(e.target.value); setPalette(e.target.value); }} onFocus={() => setPalette(q)} placeholder="Search everything (Ctrl+K)" aria-label="Search" />
     </form>
   );
 
   return (
     <div className="app">
+      {palette !== null && <SearchPalette initial={palette} jqlLink={jqlLink} onClose={() => { setPalette(null); setQ(''); }} />}
       <header className="topnav">
         <Link to={home} className="logo" aria-label="Trackr home">
           <Logo />

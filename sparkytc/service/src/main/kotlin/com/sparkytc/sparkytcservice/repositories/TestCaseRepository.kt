@@ -8,6 +8,7 @@ import jakarta.transaction.Transactional
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import org.springframework.data.domain.Pageable
 import java.util.UUID
 
 interface TestCaseRepository : JpaRepository<TestCase, Long> {
@@ -26,4 +27,8 @@ interface TestCaseRepository : JpaRepository<TestCase, Long> {
 
     // what another app created with this reference; archived test cases free it
     fun findByProjectAndSourceRefAndIsArchivedFalse(project: WorkspaceProject, sourceRef: String): TestCase?
+
+    // Trackr's search box: titles containing the words, or the exact number, in the given projects (not archived)
+    @Query("select t from test_cases t where t.project in :projects and t.isArchived = false and (lower(t.title) like :pattern or t.testCaseNumber = :number) order by t.modifyDate desc")
+    fun search(@Param("projects") projects: List<WorkspaceProject>, @Param("pattern") pattern: String, @Param("number") number: Long, pageable: Pageable): List<TestCase>
 }

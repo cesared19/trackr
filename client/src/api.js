@@ -40,6 +40,7 @@ export const api = {
   setupTestEmail: (b) => request('POST', '/rest/setup/1.0/test-email', b),
   setupCheckCobord: (b) => request('POST', '/rest/setup/1.0/check-cobord', b),
   serverSettings: () => request('GET', '/rest/setup/1.0/settings'),
+  searchEverything: (q, limit = 6) => request('GET', `/rest/trackr/1.0/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   incomingEmail: () => request('GET', '/rest/trackr/1.0/incoming-email'),
   checkIncomingEmail: () => request('POST', '/rest/trackr/1.0/incoming-email/check'),
   newIncomingEmailToken: () => request('POST', '/rest/trackr/1.0/incoming-email/token'),

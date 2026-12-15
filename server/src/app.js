@@ -35,6 +35,7 @@ import { workflowApi } from './workflows.js';
 import { securityApi, jiraSecurityApi } from './securityLevels.js';
 import { inboundWebhook, inboundAdmin } from './inboundEmail.js';
 import { automationApi, wireAutomation } from './automation.js';
+import { searchApi } from './search.js';
 import { publicUrl } from './issues.js';
 
 /** Headers every answer carries. Routes that serve files set a stricter Content-Security-Policy of their own. */
@@ -111,6 +112,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/directory', directoryApi); // Google Workspace groups kept in step with Trackr groups
   app.use('/rest/trackr/1.0/groups', groupsApi); // orgs, teams and groups of people
   app.use('/rest/trackr/1.0/incoming-email', inboundAdmin); // System settings → Incoming email
+  app.use('/rest/trackr/1.0/search', searchApi); // one search box for everything
   app.use('/rest/trackr/1.0', automationApi); // project automation rules
   app.use('/rest/trackr/1.0', securityApi); // issue security levels
   app.use('/rest/trackr/1.0', workflowApi); // project workflows: statuses and transitions

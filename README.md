@@ -135,6 +135,16 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 Rules act as the built-in **Automation** account, so their changes show in history and notifications like anyone's, and workflow validators still apply. A failing action undoes its whole run. What a rule changes never starts another rule, so rules can't loop. Each rule has an on/off switch, **Run now** (on an issue, or for a scheduled rule on what its JQL finds) and a **run log** of what it did, didn't match or failed at.
 
+### Search
+
+Press **Ctrl+K** (⌘K on a Mac) anywhere, or click the search field in the top bar. Results appear as you type: issues (with the matching text highlighted), Docs pages and blog posts, test cases, Stock devices, projects, spaces, saved filters and people. You only see what you may open.
+
+- Arrow keys move through the results and Enter opens one.
+- An issue key such as `WEB-12` goes straight to that issue.
+- The footer links to every matching issue (as a JQL search) and to Docs search.
+
+Issues are indexed with SQLite full-text search (FTS5) over summary, description and labels, so any prefix of a word matches. The index stays up to date on its own. The API is `GET /rest/trackr/1.0/search?q=…&limit=…`. Test cases come from Tests through `GET /api/v1/workspace/search` and devices from Stock; each source gets two seconds and is skipped if it doesn't answer.
+
 ### Workflows
 
 **Project settings → Workflow** sets which statuses issues use and how they move between them. Statuses are the board's columns, in the order you give them, and new issues start in the first; add one by name (a status other projects already use, or a new one with its category: to do, in progress or done). Transitions are a grid: tick where an issue may go (columns) from where it is (rows), or from **Any status**; **Any status to any other** and **Step by step** fill it in for you. If you drop a status that still holds issues, Trackr asks where to move them and records the move in their history.
