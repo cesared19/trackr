@@ -1,9 +1,11 @@
 /*
- * Trackr UI — co-bord's look and feel (tonal borderless surfaces, rounder corners, Google Sans Flex,
+ * Trackr UI — co-bord's look and feel (tonal borderless surfaces, rounder corners, IBM Plex Sans,
  * pill navigation, tonal secondary buttons) on Trackr's indigo palette.
  * Dark mode: the .dark class on <html>, chosen with the theme switch (localStorage "theme", shared with co-bord).
  */
-@import '@fontsource-variable/google-sans-flex/rond.css';
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
 
 :root {
   /* Trackr palette */
@@ -63,8 +65,8 @@
   --radius-ctl: .75rem;
   --topbar-h: 56px;
 
-  --font-sans: 'Google Sans Flex Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-family: var(--font-sans);
   font-variation-settings: 'ROND' 100;
   font-size: 14px;

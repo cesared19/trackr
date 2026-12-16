@@ -119,7 +119,7 @@ export default function Layout() {
   const searchForm = (
     <form className="topnav-search" onSubmit={onSearch} role="search">
       <Search size={15} />
-      <input value={q} onChange={(e) => { setQ(e.target.value); setPalette(e.target.value); }} onFocus={() => setPalette(q)} placeholder="Search everything (Ctrl+K)" aria-label="Search" />
+      <input value={q} onChange={(e) => { setQ(e.target.value); setPalette(e.target.value); }} onFocus={() => setPalette(q)} placeholder="Search (Ctrl+K)" aria-label="Search" />
     </form>
   );
 
