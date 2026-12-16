@@ -99,6 +99,19 @@ await step('a user type without Stock: no menu entry, no page, and the server re
   await stock(p).getByText(/My devices/).waitFor();
   await rest(ada, 'PUT', `/rest/trackr/1.0/user-types/${st.id}`, { features: st.features });
 });
+await step('a browser set to Spanish: Stock and Insights speak Trackr\'s English until Spanish is picked', async () => {
+  const p = await login('bob@x.io', 'password2', { locale: 'es-ES', extraHTTPHeaders: { 'Accept-Language': 'es-ES,es;q=0.9' } });
+  await p.goto(`${B}/stock`);
+  const f = stock(p);
+  await f.getByText(/My devices/).waitFor();
+  await f.getByRole('button', { name: 'ES', exact: true }).click(); // the person's own choice still counts
+  await f.getByText(/Mis dispositivos/).waitFor();
+  await f.getByRole('button', { name: 'EN', exact: true }).click();
+  await f.getByText(/My devices/).waitFor();
+  await p.goto(`${B}/projects/SDCB/insights`);
+  await p.getByRole('button', { name: /Customize/ }).first().waitFor();
+  if (await p.getByRole('button', { name: /Personalizar/ }).count()) throw new Error('Insights in Spanish');
+});
 await step('phone: Stock fits', async () => {
   const p = await login('bob@x.io', 'password2', { viewport: { width: 390, height: 844 }, isMobile: true });
   await p.goto(`${B}/stock`);

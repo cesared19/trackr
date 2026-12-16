@@ -23,6 +23,7 @@ When a version changes something to do by hand on the server, its entry says so 
 - When Tests or Stock can't start (a part not built, Java missing, or turned off), the server's log says why when it starts, instead of leaving them silently out.
 
 ### Fixed
+- Stock and Insights were in Spanish when the browser was set to Spanish, while the rest of Trackr is in English. Inside Trackr they now start in English; Spanish is still there to pick (Stock's **ES/EN** switch, Insights' **Customize → Language**) and stays picked.
 - Stock was missing from the top bar for the first minutes after Trackr started (after an update, for instance), until the page was reloaded once Stock was up. It now shows while it starts.
 - Stock: going back to its home page (**Dashboard**) from another Stock page showed "Something went wrong… Unable to decode turbo-stream response". Trackr now forwards the request for that page's data to Stock. Every page linked from Stock's and Tests' home pages is checked by a new end-to-end suite, `apps-nav`.
 - Label chips are the same height as the epic and status chips next to them, avatars no longer show a halo on grey panels, and their initials are centred.
