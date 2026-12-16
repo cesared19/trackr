@@ -1516,8 +1516,8 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .tl-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); opacity: .7; }
 .tl-row { position: relative; z-index: 1; display: flex; height: var(--tl-row); border-bottom: 1px solid var(--border); }
 .tl-row.epic { background: color-mix(in srgb, var(--bg-sunken) 55%, transparent); }
-.tl-heading { height: 32px; }
-.tl-heading .tl-name { font-size: 12px; font-weight: 600; color: var(--text-subtle); text-transform: uppercase; letter-spacing: .04em; }
+.tl-heading { background: color-mix(in srgb, var(--bg-sunken) 55%, transparent); } /* as tall as every row, so the dependency lines below it stay on their bars */
+.tl-heading .tl-name { padding-left: 16px; background: var(--bg-sunken); font-size: 12px; font-weight: 600; color: var(--text-subtle); text-transform: uppercase; letter-spacing: .04em; }
 .tl-name { position: sticky; left: 0; z-index: 3; width: var(--tl-list); flex: none; display: flex; align-items: center; gap: 6px; padding-right: 8px; background: var(--surface); border-right: 1px solid var(--border); min-width: 0; }
 .tl-row.epic .tl-name { background: var(--bg-sunken); }
 .tl-name .done { text-decoration: line-through; color: var(--text-subtle); }

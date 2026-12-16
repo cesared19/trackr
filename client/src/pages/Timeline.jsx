@@ -179,7 +179,7 @@ export default function Timeline() {
             <div className="tl-today" style={{ left: x(today()) + px / 2 }} title={`Today, ${nice(today())}`} />
           </div>
           {rows.map((r) => (r.heading ? (
-            <div key={r.key} className="tl-row tl-heading" role="row"><div className="tl-name" role="rowheader">{r.heading}</div></div>
+            <div key={r.key} className="tl-row tl-heading" role="row"><div className="tl-name" role="rowheader">{r.heading}</div><div className="tl-track" style={{ width }} aria-hidden="true" /></div>
           ) : (
             <div key={r.key} className={`tl-row${r.epic ? ' epic' : ''}`} role="row">
               <div className="tl-name" role="rowheader" style={{ paddingLeft: 10 + r.level * 22 }}>

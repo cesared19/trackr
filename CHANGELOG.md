@@ -19,6 +19,7 @@ When a version changes something to do by hand on the server, its entry says so 
 ### Fixed
 - Label chips are the same height as the epic and status chips next to them, avatars no longer show a halo on grey panels, and their initials are centred.
 - In an issue's details, **Time tracking** lines up with the other values.
+- Timeline: the **Scheduled outside any epic** heading has room on the left and spans the whole row, and it's as tall as the other rows, so the dependency lines drawn below it land on their bars.
 
 ## [1.0.0] - 2026-12-16
 
