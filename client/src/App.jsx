@@ -18,6 +18,7 @@ const IssuePage = lazy(() => import('./pages/IssuePage.jsx'));
 const People = lazy(() => import('./pages/People.jsx'));
 const ProjectSettings = lazy(() => import('./pages/ProjectSettings.jsx'));
 const Reports = lazy(() => import('./pages/Reports.jsx'));
+const Timeline = lazy(() => import('./pages/Timeline.jsx'));
 const Filters = lazy(() => import('./pages/Filters.jsx'));
 const SprintReport = lazy(() => import('./pages/SprintReport.jsx'));
 const Dashboards = lazy(() => import('./pages/Dashboards.jsx'));
@@ -36,6 +37,7 @@ const ROUTES = [
   ['/projects/:projectKey', 'projects', <ProjectHome />],
   ['/projects/:projectKey/board', 'boards', <Board />],
   ['/projects/:projectKey/backlog', 'boards', <Backlog />],
+  ['/projects/:projectKey/timeline', 'boards', <Timeline />],
   ['/projects/:projectKey/issues', 'projects', <IssueNavigator scoped />],
   ['/projects/:projectKey/reports', 'reports', <Reports />],
   ['/projects/:projectKey/reports/sprint', 'reports', <SprintReport />],

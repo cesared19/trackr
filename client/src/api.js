@@ -126,6 +126,7 @@ export const api = {
   deleteAutomationRule: (key, id) => request('DELETE', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}`),
   automationRuns: (key, id) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}/runs`),
   runAutomationRule: (key, id, b) => request('POST', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}/run`, b),
+  timeline: (key, { done = true } = {}) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/timeline${done ? '' : '?done=false'}`),
   auditLog: (o) => request('GET', `/rest/trackr/1.0/audit?${new URLSearchParams(o)}`),
   auditCsv: async (o) => {
     const res = await fetch(`/rest/trackr/1.0/audit?${new URLSearchParams({ ...o, format: 'csv' })}`, { headers: { authorization: `Bearer ${getToken()}` } });

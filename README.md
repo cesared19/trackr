@@ -125,6 +125,19 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 **Project settings → Permissions** decides what each role may do in the project, permission by permission: create, edit, move (change status), assign, rank and plan into sprints, link and delete issues (their own, or any); set security levels; manage watchers; create, start and complete sprints; add comments and edit or delete their own or anyone's; attach and delete files; log work and change their own or anyone's work log. Each goes to viewers and up, members and up, or admins only. The defaults are what Trackr always did; project admins, Trackr admins and app accounts always have every permission. The server checks them on every API, Jira's `mypermissions` answers from them, and the screens hide what someone can't do (the status menu, comment box, Attach, sprint buttons, dragging).
 
+### Timeline
+
+**Timeline** in a project's sidebar shows its epics and their issues as bars along their start and due dates.
+
+- An epic without dates of its own takes its issues' span, drawn faded. Scheduled issues outside any epic have their own section.
+- **Changing dates:** drag a bar to move it, or drag either end to change one date. Click an empty row to schedule that issue. With a bar focused, arrow keys move it a day and Shift+arrow changes its end. Each change is an ordinary issue edit, with the same permissions, history and notifications.
+- **Dependencies:** "blocks" links are drawn as lines. A line turns red when the blocking issue ends after the work it blocks starts, and the toolbar counts these problems.
+- **Navigation:** zoom by weeks, months or quarters, jump to today, search, hide done work, and fold epics.
+- **Also shown:** sprints (in Scrum projects) and a today line.
+- **Creating work:** add epics, and issues in them, right from the timeline.
+
+The API is `GET /rest/trackr/1.0/project/{key}/timeline`.
+
 ### Automation
 
 **Project settings → Automation** (project admins) holds rules that do routine work. A rule has:
@@ -595,7 +608,7 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 Compared with full Jira and Confluence, Trackr doesn't have yet:
 
-- **Planning and reporting:** a timeline (roadmap) view, and project reports such as burndown, velocity, cumulative flow and control chart. Insights and dashboard gadgets cover some of this.
+- **Planning and reporting:** project reports such as burndown, velocity, cumulative flow and control chart. Insights and dashboard gadgets cover some of this.
 - **Working in bulk:** bulk changes to many issues at once.
 - **Notifications and permissions:** per-project notification settings, an email digest, and permission grants to named people or groups. Today permissions go by project role.
 - **Workflows:** post functions beyond assigning. Automation rules cover most of the rest.

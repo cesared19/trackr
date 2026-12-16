@@ -36,6 +36,7 @@ import { securityApi, jiraSecurityApi } from './securityLevels.js';
 import { inboundWebhook, inboundAdmin } from './inboundEmail.js';
 import { automationApi, wireAutomation } from './automation.js';
 import { auditTrail, auditApi } from './audit.js';
+import { timelineApi } from './timeline.js';
 import { searchApi } from './search.js';
 import { publicUrl } from './issues.js';
 
@@ -116,6 +117,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/incoming-email', inboundAdmin); // System settings → Incoming email
   app.use('/rest/trackr/1.0/audit', auditApi); // System settings → Audit log, and a project's own
   app.use('/rest/trackr/1.0/search', searchApi); // one search box for everything
+  app.use('/rest/trackr/1.0', timelineApi); // a project's epics and issues on a time bar
   app.use('/rest/trackr/1.0', automationApi); // project automation rules
   app.use('/rest/trackr/1.0', securityApi); // issue security levels
   app.use('/rest/trackr/1.0', workflowApi); // project workflows: statuses and transitions

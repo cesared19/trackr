@@ -34,6 +34,7 @@ const SUITES = [
   ['screens', 'required and issue-only fields on the Create screen'],
   ['wf', 'workflow editor, board columns and transitions'],
   ['automation', 'automation rules: build one, see it act, run log'],
+  ['timeline', 'the timeline: bars, drag, keys, dependencies, zoom'],
   ['docs', 'Docs: spaces, pages, templates, editor, issues, history, export'],
   ['space', 'Docs space access: private, limited, viewers'],
   ['blog', 'Docs blog posts and page and space analytics'],

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
-  BarChart3, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
+  BarChart3, ChartGantt, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
   BookOpen, FlaskConical, Package, PenTool, Search, Settings, Star, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
 } from 'lucide-react';
 import { useApp } from '../App.jsx';
@@ -231,6 +231,7 @@ export default function Layout() {
               </div>
             </div>
             <div className="sidebar-heading">Planning</div>
+            {can('boards') && <SideLink to={`/projects/${project.key}/timeline`} Icon={ChartGantt}>Timeline</SideLink>}
             {can('boards') && project.projectTypeKey === 'scrum' && <SideLink to={`/projects/${project.key}/backlog`} Icon={ListTodo}>Backlog</SideLink>}
             {can('boards') && <SideLink to={`/projects/${project.key}/board`} Icon={Kanban}>{project.projectTypeKey === 'scrum' ? 'Active sprint' : 'Kanban board'}</SideLink>}
             {can('reports') && <SideLink to={`/projects/${project.key}/reports`} Icon={BarChart3}>Reports</SideLink>}
