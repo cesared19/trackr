@@ -8,7 +8,7 @@
 //
 // GET  /rest/trackr/1.0/project/:key/sidebar          what the sidebar shows for this person
 // PUT  /rest/trackr/1.0/project/:key/sidebar          { hidden: [ids], shortcuts: [{ name, url }] } (project admins)
-// PUT  /rest/trackr/1.0/myself/sidebar                { order: [ids], hidden: [ids], collapsed: [groups] } (anyone, for themselves)
+// PUT  /rest/trackr/1.0/myself/sidebar                { order, hidden, collapsed: [groups], expanded: ['filters'], starOrder: ['kind:id'] } (anyone, for themselves)
 // GET  /rest/trackr/1.0/myself/starred                the person's starred projects, filters, dashboards and Docs pages
 // PUT|DELETE /rest/trackr/1.0/myself/starred/:kind/:id  star or unstar one (kind: project, filter, dashboard, page)
 // GET  /rest/trackr/1.0/project/:key/tools/options    co-bord and Tests projects to link (project admins)
@@ -58,6 +58,8 @@ export const SIDEBAR_ITEMS = [
 ];
 const IDS = new Set(SIDEBAR_ITEMS.map((i) => i.id));
 const GROUP_IDS = new Set(['starred', 'planning', 'tools', 'shortcuts']);
+const EXPANDABLE = new Set(['filters']); // items that open into a list of their own (Filters: starred and default filters)
+const STAR_REF = /^(project|filter|dashboard|page):[\w-]{1,40}$/; // a starred item in the person's own order
 const parse = (s) => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
 
 export function projectSidebar(project) {
@@ -71,6 +73,8 @@ export function personalSidebar(user) {
     order: (s.order ?? []).filter((id) => IDS.has(id) || shortcutIds(id)),
     hidden: (s.hidden ?? []).filter((id) => IDS.has(id) || shortcutIds(id)),
     collapsed: (s.collapsed ?? []).filter((g) => GROUP_IDS.has(g)),
+    expanded: (s.expanded ?? []).filter((id) => EXPANDABLE.has(id)),
+    starOrder: (s.starOrder ?? []).filter((id) => STAR_REF.test(id)),
   };
 }
 
@@ -162,6 +166,8 @@ projectSidebarApi.put('/myself/sidebar', (req, res) => {
     order: Array.isArray(b.order) ? [...new Set(b.order.map(String).filter(ok))].slice(0, 80) : cur.order,
     hidden: Array.isArray(b.hidden) ? [...new Set(b.hidden.map(String).filter(ok))].slice(0, 80) : cur.hidden,
     collapsed: Array.isArray(b.collapsed) ? [...new Set(b.collapsed.map(String).filter((g) => GROUP_IDS.has(g)))] : cur.collapsed,
+    expanded: Array.isArray(b.expanded) ? [...new Set(b.expanded.map(String).filter((id) => EXPANDABLE.has(id)))] : cur.expanded,
+    starOrder: Array.isArray(b.starOrder) ? [...new Set(b.starOrder.map(String).filter((id) => STAR_REF.test(id)))].slice(0, 200) : cur.starOrder,
   };
   db.prepare('UPDATE users SET sidebar_prefs = ? WHERE id = ?').run(JSON.stringify(next), req.user.id);
   res.json(next);

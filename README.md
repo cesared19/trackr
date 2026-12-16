@@ -148,7 +148,8 @@ Each project's left bar has everything about it, so getting back to the active s
 - **Planning**: Summary (status, priority, types and workload at a glance, plus recent activity), Timeline, Backlog (Scrum), Active sprint or Kanban board, Calendar (issues by due date), List, Reports, Releases and Components.
 - **Tools**: Insights, Filters and Dashboards of the project, its Docs space, and its own Whiteboards (a co-bord project) and Tests (a SparkyTC project). A project admin links these the first time they're opened, to a new project made for it or one that exists, or later in **Project settings → Features**.
 - **Shortcuts**: links a project admin adds for everyone (a repository, a runbook page).
-- **Starred**, at the top: the projects, filters, dashboards and Docs pages you starred (the star next to a project's name in its sidebar, a dashboard's or filter's title, or a page), the same in every project.
+- **Starred**, at the top: the projects, filters, dashboards and Docs pages you starred (the star next to a project's name in its sidebar, a dashboard's or filter's title, or a page), the same in every project, in the order you give them in **Customize sidebar**.
+- **Filters** opens into your starred filters, the project's default filters (My open issues, Reported by me, All issues, Open issues, Done issues, Created, Resolved and Updated recently) and **View all filters**.
 
 Each group folds up with its heading (click **Shortcuts** to hide them), and stays folded for you. **Customize sidebar** at its foot lets each person reorder items and hide the ones they don't use, for themselves; **Reset mine** puts them back. Project admins also turn items **On** or **Off** for everyone in the project. Filters, dashboards, whiteboards and tests across all projects stay under **Projects → Across projects** in the top bar.
 

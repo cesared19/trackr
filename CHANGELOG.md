@@ -8,6 +8,8 @@ When a version changes something to do by hand on the server, its entry says so 
 
 ### Added
 - **Starred in the sidebar.** Star a project (next to its name in the sidebar), a filter, a dashboard or a Docs page and it's in **Starred** at the top of every project's sidebar. Unstar there while customizing. `GET /rest/trackr/1.0/myself/starred`; dashboards carry `isFavourite`.
+- **Filters in the sidebar opens up**, as in Jira: your starred filters, the project's default filters (My open issues, Reported by me, All issues, Open, Done, Created, Resolved and Updated recently) and **View all filters**.
+- **Starred can be reordered** in **Customize sidebar**, with the up and down buttons.
 - **Folding sidebar groups.** Starred, Planning, Tools and Shortcuts fold up with their heading, as in Jira, and stay folded for you.
 - **Project sidebar.** Filters, dashboards, Docs, whiteboards and tests now live inside each project, in its left bar next to Summary, Timeline, Backlog, the active sprint, a new Calendar, List, Reports, Releases and Components. Everyone can reorder and hide items for themselves (**Customize sidebar**); project admins turn items off for the project and add shortcuts. A project's Whiteboards and Tests open its own co-bord and SparkyTC project, linked by a project admin. Across-project filters, dashboards, whiteboards and tests are under **Projects** in the top bar.
 - **Profile photos.** Upload a photo in your profile (avatar → Profile → Photo): it's cropped to a square from the middle of the picture and shown next to your name everywhere in Trackr, also to Jira tools through `avatarUrls`. Admins can set someone else's with `PUT /rest/api/2/user/{id}/avatar`.

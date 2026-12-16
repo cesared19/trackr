@@ -1667,3 +1667,15 @@ a.summary-tile:hover { background: var(--bg-hover); }
 .sidebar-project-text > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-project .star-btn { align-self: flex-start; padding: 2px; margin: -2px -4px 0 0; }
 .dash-title-row { display: flex; align-items: center; gap: 4px; }
+
+/* Filters in the project sidebar opens into its starred and default filters */
+.side-expand { border: 0; background: none; width: 100%; text-align: left; font: inherit; font-weight: 500; cursor: pointer; }
+.side-expand:hover { background: var(--bg-hover); }
+.side-expand-chevron { margin-left: auto; display: inline-flex; color: var(--text-subtle); }
+.side-sub { display: flex; flex-direction: column; gap: 1px; margin: 0 0 6px 21px; padding-left: 10px; border-left: 1px solid var(--border); }
+.side-sub[hidden] { display: none; }
+.side-sub-heading { font-size: 11px; font-weight: 600; color: var(--text-subtle); padding: 8px 10px 3px; }
+.side-sub-link { padding: 5px 10px; font-size: 13px; }
+.side-sub-empty { margin: 2px 10px 4px; }
+.side-phone-only { display: none; }
+@media (max-width: 900px) { .side-sub, .side-expand { display: none !important; } .side-phone-only { display: flex; } }

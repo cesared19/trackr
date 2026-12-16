@@ -90,7 +90,8 @@ await step('admins keep everything', async () => {
   await ada.keyboard.press('Escape');
   await ada.goto(`${B}/projects/SDCB/summary`);
   const side = ada.getByRole('complementary', { name: 'Project' });
-  for (const x of ['Summary', 'Timeline', 'Backlog', 'Calendar', 'List', 'Releases', 'Filters', 'Dashboards', 'Docs', 'Whiteboards', 'Tests']) await side.getByRole('link', { name: x, exact: true }).waitFor();
+  for (const x of ['Summary', 'Timeline', 'Backlog', 'Calendar', 'List', 'Releases', 'Dashboards', 'Docs', 'Whiteboards', 'Tests']) await side.getByRole('link', { name: x, exact: true }).waitFor();
+  await side.getByRole('button', { name: 'Filters', exact: true }).waitFor(); // opens into starred and default filters
 });
 await step('on a phone, Bob\'s menu has only his parts', async () => {
   const ph = await login(await b.newContext({ ...devices['iPhone 13'] }), 'bob@x.io', 'password2');

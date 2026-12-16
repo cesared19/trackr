@@ -89,7 +89,10 @@ await step('a filter saved in the project\'s List shows under the project\'s Fil
   await ada.getByLabel('Name').fill('SDCB everything');
   await ada.getByRole('button', { name: 'Save', exact: true }).click();
   await ada.getByRole('heading', { name: 'SDCB everything' }).waitFor();
-  await ada.getByRole('complementary', { name: 'Project' }).getByRole('link', { name: 'Filters' }).click();
+  const side = ada.getByRole('complementary', { name: 'Project' });
+  const fb = side.getByRole('button', { name: 'Filters', exact: true });
+  if (await fb.getAttribute('aria-expanded') !== 'true') await fb.click();
+  await side.getByRole('link', { name: 'View all filters' }).click();
   await ada.getByRole('heading', { name: 'Filters' }).waitFor();
   await ada.getByRole('link', { name: 'SDCB everything' }).waitFor();
   await bob.goto(`${B}/projects/SDCB/filters`);
@@ -130,11 +133,11 @@ await step('Bob folds Shortcuts and Tools away; they stay folded', async () => {
   await side.getByRole('button', { name: 'Tools', expanded: false }).waitFor();
   await bob.reload(); await bob.getByRole('heading', { name: 'Summary' }).waitFor();
   await side.getByRole('button', { name: 'Shortcuts', expanded: false }).waitFor();
-  if (await side.getByRole('link', { name: 'Filters' }).isVisible()) throw new Error('Tools still open');
+  if (await side.getByRole('button', { name: 'Filters', exact: true }).isVisible()) throw new Error('Tools still open');
   if (await side.getByRole('link', { name: 'Repository' }).isVisible()) throw new Error('Shortcuts still open');
   await side.getByRole('link', { name: 'Calendar' }).waitFor(); // Planning is still open
   await side.getByRole('button', { name: 'Tools' }).click();
-  await side.getByRole('link', { name: 'Filters' }).waitFor();
+  await side.getByRole('button', { name: 'Filters', exact: true }).waitFor();
 });
 
 await step('Bob stars the project, a filter and a dashboard; they are in Starred, in every project', async () => {
@@ -152,6 +155,34 @@ await step('Bob stars the project, a filter and a dashboard; they are in Starred
   await bob.waitForURL(/issues\?filter=/);
   await bob.getByRole('heading', { name: 'SDCB everything' }).waitFor();
   await bob.screenshot({ path: `${D}/sidebar-4-starred.png` });
+});
+
+await step('Filters opens into Bob\'s starred filters, the default filters and View all filters', async () => {
+  const side = bob.getByRole('complementary', { name: 'Project' });
+  const fb = side.getByRole('button', { name: 'Filters', exact: true });
+  if (await fb.getAttribute('aria-expanded') !== 'true') await fb.click();
+  const list = side.getByRole('group', { name: 'Filters' });
+  await list.getByRole('link', { name: 'SDCB everything' }).waitFor(); // starred
+  for (const n of ['My open issues', 'Reported by me', 'All issues', 'Open issues', 'Done issues', 'Created recently', 'Resolved recently', 'Updated recently', 'View all filters']) await list.getByRole('link', { name: n, exact: true }).waitFor();
+  await list.getByRole('link', { name: 'Open issues', exact: true }).click();
+  await bob.getByRole('heading', { name: 'Open issues' }).waitFor();
+  if (!/project = SDCB AND resolution = Unresolved/.test(await bob.getByLabel('JQL query').inputValue())) throw new Error('not the project\'s open issues');
+  await bob.screenshot({ path: `${D}/sidebar-5-filters.png` });
+  await bob.reload(); await bob.getByRole('heading', { name: 'Open issues' }).waitFor();
+  await list.getByRole('link', { name: 'Done issues', exact: true }).waitFor(); // still open after a reload
+});
+
+await step('Bob reorders Starred', async () => {
+  const side = bob.getByRole('complementary', { name: 'Project' });
+  const starredNames = async () => (await side.getByRole('group', { name: 'Starred' }).locator('.side-link-text').allInnerTexts()).map((t) => t.trim());
+  const before = await starredNames();
+  const last = before[before.length - 1];
+  await bob.getByRole('button', { name: 'Customize sidebar' }).click();
+  await side.getByRole('button', { name: `Move ${last} up` }).click();
+  await bob.getByRole('button', { name: 'Done' }).click();
+  await bob.reload(); await bob.getByRole('heading', { name: 'Open issues' }).waitFor();
+  const after = await starredNames();
+  if (after.indexOf(last) !== before.length - 2) throw new Error(`${before.join(',')} -> ${after.join(',')}`);
 });
 
 await step('Bob unstars from the sidebar while customizing', async () => {

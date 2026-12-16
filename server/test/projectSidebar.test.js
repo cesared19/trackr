@@ -58,12 +58,12 @@ test('project admins hide features and add shortcuts; only safe addresses', asyn
 
 test('each person orders and hides items for themselves', async () => {
   const r = await call('PUT', '/rest/trackr/1.0/myself/sidebar', { order: ['board', 'list', 'summary', 'bogus'], hidden: ['insights', 'shortcut:abc'] }, 'mem');
-  assert.deepEqual(r.body, { order: ['board', 'list', 'summary'], hidden: ['insights', 'shortcut:abc'], collapsed: [] });
+  assert.deepEqual(r.body, { order: ['board', 'list', 'summary'], hidden: ['insights', 'shortcut:abc'], collapsed: [], expanded: [], starOrder: [] });
   assert.deepEqual((await call('GET', S(), null, 'mem')).body.personal.order, ['board', 'list', 'summary']);
-  assert.deepEqual((await call('GET', S(), null, 'ada')).body.personal, { order: [], hidden: [], collapsed: [] }); // only theirs
+  assert.deepEqual((await call('GET', S(), null, 'ada')).body.personal, { order: [], hidden: [], collapsed: [], expanded: [], starOrder: [] }); // only theirs
   // folding a group keeps the rest as it was
-  const f = await call('PUT', '/rest/trackr/1.0/myself/sidebar', { collapsed: ['shortcuts', 'starred', 'nope'] }, 'mem');
-  assert.deepEqual(f.body, { order: ['board', 'list', 'summary'], hidden: ['insights', 'shortcut:abc'], collapsed: ['shortcuts', 'starred'] });
+  const f = await call('PUT', '/rest/trackr/1.0/myself/sidebar', { collapsed: ['shortcuts', 'starred', 'nope'], expanded: ['filters', 'board'], starOrder: ['dashboard:4', 'filter:2', 'issue:1', 'page:<x>'] }, 'mem');
+  assert.deepEqual(f.body, { order: ['board', 'list', 'summary'], hidden: ['insights', 'shortcut:abc'], collapsed: ['shortcuts', 'starred'], expanded: ['filters'], starOrder: ['dashboard:4', 'filter:2'] });
 });
 
 test('filters belong to a project when saved there, or when their JQL starts with the project', async () => {

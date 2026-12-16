@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ProjectAvatar } from './Layout.jsx';
 import { StarButton, STARRED_EVENT } from './StarButton.jsx';
+import { defaultFilters } from '../defaultFilters.js';
 
 const ICONS = {
   summary: LayoutGrid, timeline: ChartGantt, backlog: ListTodo, board: Kanban, calendar: CalendarDays, list: Rows3, reports: BarChart3,
@@ -101,6 +102,19 @@ export default function ProjectSidebar({ project }) {
       {collapsed(g) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}{title}
     </button>
   );
+  // Starred, in the person's own order (new stars go last)
+  const starRef = (it) => `${it.kind}:${it.id}`;
+  const starRank = (it) => { const i = (personal.starOrder ?? []).indexOf(starRef(it)); return i < 0 ? 100000 : i; };
+  const starredSorted = (starred ?? []).map((it, i) => ({ ...it, base: i })).sort((a, b) => starRank(a) - starRank(b) || a.base - b.base);
+  const moveStar = (it, dir) => {
+    const refs = starredSorted.map(starRef);
+    const i = refs.indexOf(starRef(it)), j = i + dir;
+    if (j < 0 || j >= refs.length) return;
+    [refs[i], refs[j]] = [refs[j], refs[i]];
+    savePersonal({ ...personal, starOrder: refs });
+  };
+  const filtersOpen = (personal.expanded ?? []).includes('filters');
+  const toggleFilters = () => savePersonal({ ...personal, expanded: filtersOpen ? (personal.expanded ?? []).filter((x) => x !== 'filters') : [...(personal.expanded ?? []), 'filters'] });
   const unstar = async (it) => {
     try { const r = await api.setStar(it.kind, it.id, false); window.dispatchEvent(new CustomEvent(STARRED_EVENT, { detail: { items: r.items } })); } catch (e) { setError(e.message); }
   };
@@ -129,14 +143,16 @@ export default function ProjectSidebar({ project }) {
           {heading('starred', 'Starred')}
           <div id="side-starred" className="side-group-items" hidden={collapsed('starred')}>
             {!starred.length && <p className="muted small side-empty">Star a project, filter, dashboard or Docs page to keep it here.</p>}
-            {starred.map((it) => (editing ? (
-              <div key={`${it.kind}:${it.id}`} className="side-edit-row">
+            {starredSorted.map((it, i) => (editing ? (
+              <div key={starRef(it)} className="side-edit-row">
                 <div className="side-edit-name">{it.name}</div>
                 <div className="side-edit-actions">
+                  <button type="button" className="icon-btn" aria-label={`Move ${it.name} up`} onClick={() => moveStar(it, -1)} disabled={i === 0}><ArrowUp size={14} /></button>
+                  <button type="button" className="icon-btn" aria-label={`Move ${it.name} down`} onClick={() => moveStar(it, 1)} disabled={i === starredSorted.length - 1}><ArrowDown size={14} /></button>
                   <button type="button" className="icon-btn" aria-label={`Unstar ${it.name}`} title="Unstar: take it out of Starred" onClick={() => unstar(it)}><StarOff size={14} /></button>
                 </div>
               </div>
-            ) : <StarredLink key={`${it.kind}:${it.id}`} item={it} here={key} />))}
+            ) : <StarredLink key={starRef(it)} item={it} here={key} />))}
           </div>
         </div>
       )}
@@ -151,6 +167,9 @@ export default function ProjectSidebar({ project }) {
             <div id={`side-${g}`} className="side-group-items" hidden={collapsed(g)}>
             {shown.map((it) => {
               const Icon = ICONS[it.id] ?? LayoutGrid;
+              if (!editing && it.id === 'filters') {
+                return <FiltersItem key={it.id} projectKey={key} open={filtersOpen} onToggle={toggleFilters} starred={starredSorted.filter((x) => x.kind === 'filter')} />;
+              }
               if (!editing) return <SideLink key={it.id} to={to(it)} Icon={Icon}>{label(it)}</SideLink>;
               return row(it.id, ids, label(it), {
                 off: offForProject(it.id),
@@ -186,7 +205,7 @@ export default function ProjectSidebar({ project }) {
         {editing ? (
           <>
             <button type="button" className="btn btn-primary btn-small" onClick={() => setEditing(false)}>Done</button>
-            <button type="button" className="btn btn-subtle btn-small" onClick={() => savePersonal({ order: [], hidden: [], collapsed: [] })}>Reset mine</button>
+            <button type="button" className="btn btn-subtle btn-small" onClick={() => savePersonal({ order: [], hidden: [], collapsed: [], expanded: [], starOrder: [] })}>Reset mine</button>
           </>
         ) : (
           <button type="button" className="side-link side-customize" onClick={() => setEditing(true)}><span className="side-icon"><SlidersHorizontal size={16} /></span>Customize sidebar</button>
@@ -210,6 +229,37 @@ function ProjectHead({ project, starred }) {
   );
 }
 
+/**
+ * Filters, as in Jira's sidebar: opens into the person's starred filters, the project's default filters (My open
+ * issues, Reported by me…) and View all filters, the project's Filters page.
+ */
+function FiltersItem({ projectKey, open, onToggle, starred }) {
+  const loc = useLocation();
+  const here = `${loc.pathname}${loc.search}`;
+  const sub = (to, name, title) => (
+    <Link key={to} to={to} className={`side-link side-sub-link${here === to ? ' active' : ''}`} aria-current={here === to ? 'page' : undefined} title={title ?? name}>
+      <span className="side-link-text">{name}</span>
+    </Link>
+  );
+  return (
+    <>
+      <button type="button" className={`side-link side-expand${open ? ' open' : ''}`} aria-expanded={open} aria-controls="side-filters-list" onClick={onToggle}>
+        <span className="side-icon"><Filter size={17} /></span>Filters
+        <span className="side-expand-chevron">{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>
+      </button>
+      <Link to={`/projects/${projectKey}/filters`} className="side-link side-phone-only"><span className="side-icon"><Filter size={17} /></span>Filters</Link>
+      <div id="side-filters-list" className="side-sub" hidden={!open} role="group" aria-label="Filters">
+        <div className="side-sub-heading">Starred</div>
+        {starred.length ? starred.map((f) => sub(f.url, f.name, f.project && f.project.key !== projectKey ? `${f.name} · ${f.project.key}` : f.name))
+          : <p className="muted small side-sub-empty">Star a filter to see it here.</p>}
+        <div className="side-sub-heading">Default filters</div>
+        {defaultFilters(projectKey).map((f) => sub(f.url, f.name, f.jql))}
+        {sub(`/projects/${projectKey}/filters`, 'View all filters')}
+      </div>
+    </>
+  );
+}
+
 /** A starred item: highlighted only when it's the page open now (a filter's address includes its ?filter=). */
 function StarredLink({ item, here }) {
   const loc = useLocation();
@@ -226,7 +276,14 @@ function StarredLink({ item, here }) {
 }
 
 function SideLink({ to, Icon, children }) {
-  return <NavLink to={to} className="side-link"><span className="side-icon"><Icon size={17} /></span>{children}</NavLink>;
+  const loc = useLocation();
+  // the List is the project's issues; a filter opened there (default or saved) is highlighted under Filters instead
+  const filtered = /\/issues$/.test(to) && /[?&](view|filter)=/.test(loc.search);
+  return (
+    <NavLink to={to} className={({ isActive }) => `side-link${isActive && !filtered ? ' active' : ''}`} aria-current={filtered ? 'false' : 'page'}>
+      <span className="side-icon"><Icon size={17} /></span>{children}
+    </NavLink>
+  );
 }
 
 function ShortcutLink({ shortcut }) {

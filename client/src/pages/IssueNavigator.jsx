@@ -7,6 +7,7 @@ import { Avatar, ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PriorityIcon, S
 import Select from '../components/Select.jsx';
 import FilterForm, { FilterStar, sharingText } from '../components/FilterForm.jsx';
 import BulkChange from '../components/BulkChange.jsx';
+import { defaultFilterFor } from '../defaultFilters.js';
 
 const PAGE = 50;
 const quote = (v) => (/^[\w.@-]+$/.test(v) ? v : `"${v.replace(/"/g, '\\"')}"`);
@@ -110,13 +111,14 @@ export default function IssueNavigator({ scoped }) {
     try { const all = await api.search(jql, 0, 1000); setPicked(new Set(all.issues.map((i) => i.key))); } catch (e) { setError(e); }
   };
   const project = projects.find((p) => p.key === projectKey);
+  const defaultView = scoped && !filter ? defaultFilterFor(projectKey, params.get('view'), jql) : null; // a default filter from the sidebar
 
   return (
     <div className="page page-wide">
       {scoped && project && <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>}
       <div className="page-head">
         <div className="filter-title">
-          <h1>{filter?.name ?? (scoped ? 'Issues' : 'Search')}{changed && <span className="muted edited-mark"> (edited)</span>}</h1>
+          <h1>{filter?.name ?? defaultView?.name ?? (scoped ? 'Issues' : 'Search')}{changed && <span className="muted edited-mark"> (edited)</span>}</h1>
           {filter && <FilterStar filter={filter} onChange={setFilter} />}
           {filter && <span className="muted small">{filter.owner?.displayName} · {sharingText(filter)}</span>}
         </div>
