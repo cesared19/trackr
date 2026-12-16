@@ -1,6 +1,7 @@
 {
   "name": "trackr-mobile",
   "private": true,
+  "license": "UNLICENSED",
   "version": "1.0.0",
   "description": "Trackr for Android and iOS (Capacitor): opens your team's Trackr server.",
   "type": "module",

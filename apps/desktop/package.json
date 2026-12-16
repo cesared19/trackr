@@ -2,6 +2,7 @@
   "name": "trackr-desktop",
   "productName": "Trackr",
   "private": true,
+  "license": "UNLICENSED",
   "version": "1.0.0",
   "description": "Trackr for macOS and Windows: opens your team's Trackr server.",
   "author": "Trackr",

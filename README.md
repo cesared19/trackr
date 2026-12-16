@@ -707,6 +707,10 @@ Compared with full Jira and Confluence, Trackr doesn't have yet:
 
 The schema and service layer are set up so each of these can be added without restructuring.
 
+## License
+
+Trackr is proprietary: all rights reserved, for internal use only (see [LICENSE](LICENSE)). Tests (SparkyTC) and Insights (ProDash) keep their Apache 2.0 licenses, listed in the same file.
+
 ## Contributing and security
 
 How changes are proposed, tested and released is in [CONTRIBUTING.md](CONTRIBUTING.md), and what changed in each version in [CHANGELOG.md](CHANGELOG.md). To report a security problem, see [SECURITY.md](SECURITY.md).

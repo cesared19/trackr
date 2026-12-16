@@ -1,6 +1,7 @@
 {
   "name": "trackr",
   "private": true,
+  "license": "UNLICENSED",
   "version": "1.0.0",
   "description": "Self-hosted issue & project tracker with Jira-style projects, boards, sprints and JQL search. No seat limit.",
   "workspaces": ["server", "client"],
