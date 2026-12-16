@@ -125,6 +125,8 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 **Project settings → Permissions** decides what each role may do in the project, permission by permission: create, edit, move (change status), assign, rank and plan into sprints, link and delete issues (their own, or any); set security levels; manage watchers; create, start and complete sprints; add comments and edit or delete their own or anyone's; attach and delete files; log work and change their own or anyone's work log. Each goes to viewers and up, members and up, or admins only. The defaults are what Trackr always did; project admins, Trackr admins and app accounts always have every permission. The server checks them on every API, Jira's `mypermissions` answers from them, and the screens hide what someone can't do (the status menu, comment box, Attach, sprint buttons, dragging).
 
+A permission can also go to **named people or groups** on top of their role. For example, only the Triage group may delete issues, or one viewer may create them. Click **+ Also give to…** under the permission. A grant adds to the role and never lets in anyone who can't see the project. The API is `PUT /rest/trackr/1.0/project/{key}/permissions` with `{grants: {deleteIssues: ["group:3", "user:7"]}}`; `GET` lists each permission's `grants`.
+
 ### Timeline
 
 **Timeline** in a project's sidebar shows its epics and their issues as bars along their start and due dates.
@@ -655,7 +657,6 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 Compared with full Jira and Confluence, Trackr doesn't have yet:
 
-- **Permissions:** permission grants to named people or groups. Today permissions go by project role.
 - **Workflows:** post functions beyond assigning. Automation rules cover most of the rest.
 - **Sign-in and hosting:** single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), and a database other than SQLite.
 

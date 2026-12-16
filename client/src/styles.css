@@ -1589,3 +1589,6 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .notif-scheme .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .notif-scheme .chips .chip { padding: 3px 6px 3px 10px; font-size: 12px; cursor: default; }
 .notif-scheme .chips .select { min-width: 190px; }
+.perm-grants { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.perm-grants .chip { padding: 3px 6px 3px 10px; font-size: 12px; cursor: default; }
+.perm-grants .select { min-width: 170px; }

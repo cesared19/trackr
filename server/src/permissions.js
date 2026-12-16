@@ -72,13 +72,29 @@ export function permissionScheme(project) {
   try { stored = JSON.parse(project?.permission_scheme || '{}'); } catch { /* defaults */ }
   return Object.fromEntries(PERMISSIONS.map((p) => [p.key, PERMISSION_ROLES.includes(stored[p.key]) ? stored[p.key] : p.default]));
 }
+/** Named people and groups given a permission on top of the roles: { permission: ["user:7", "group:3"] }. */
+export function permissionGrants(project) {
+  let g = {};
+  try { g = JSON.parse(project?.permission_grants || '{}'); } catch { /* none */ }
+  return Object.fromEntries(Object.entries(g).filter(([k, v]) => PERM_KEYS.has(k) && Array.isArray(v)));
+}
+function grantedTo(user, project, key) {
+  const list = permissionGrants(project)[key];
+  if (!list?.length) return false;
+  if (list.includes(`user:${user.id}`)) return true;
+  const groups = list.filter((x) => x.startsWith('group:'));
+  if (!groups.length) return false;
+  const cache = requestCache('userGroups');
+  if (!cache.has(user.id)) cache.set(user.id, new Set(db.prepare(USER_GROUPS).all(user.id).map((g) => `group:${g.id}`)));
+  return groups.some((g) => cache.get(user.id).has(g));
+}
 export function hasPermission(user, project, key) {
   if (isSuper(user)) return true;
   const role = projectRole(user, project);
-  if (!role) return false;
+  if (!role) return false; // a grant never lets in someone who can't see the project
   if (role === 'admin') return true;
-  // guests never get more than viewers of a scheme's admin-only permissions, like everyone else
-  return RANK[role] >= RANK[permissionScheme(project)[key] ?? 'admin'];
+  // guests never get more than viewers of a scheme's admin-only permissions, like everyone else (unless named)
+  return RANK[role] >= RANK[permissionScheme(project)[key] ?? 'admin'] || grantedTo(user, project, key);
 }
 const PERM_TEXT = Object.fromEntries(PERMISSIONS.map((p) => [p.key, p.name.toLowerCase()]));
 /** Throws 403 (or 404 when they can't see the project) unless someone has a permission in it. */
@@ -434,10 +450,16 @@ export function peopleVisibleTo(viewer) {
 }
 
 // ---------------- Project settings → Permissions ----------------
-const schemeOut = (p, user) => ({
-  permissions: PERMISSIONS.map((x) => ({ ...x, least: permissionScheme(p)[x.key] })),
-  roles: PERMISSION_ROLES, canEdit: can(user, p, 'admin'),
-});
+const describeGrant = (r) => (r.startsWith('group:')
+  ? { id: r, kind: 'group', name: db.prepare('SELECT name FROM groups WHERE id = ?').get(Number(r.slice(6)))?.name ?? 'Deleted group' }
+  : { id: r, kind: 'user', name: db.prepare('SELECT display_name FROM users WHERE id = ?').get(Number(r.slice(5)))?.display_name ?? 'Deleted person' });
+const schemeOut = (p, user) => {
+  const grants = permissionGrants(p);
+  return {
+    permissions: PERMISSIONS.map((x) => ({ ...x, least: permissionScheme(p)[x.key], grants: (grants[x.key] ?? []).map(describeGrant) })),
+    roles: PERMISSION_ROLES, canEdit: can(user, p, 'admin'),
+  };
+};
 accessApi.get('/project/:key/permissions', (req, res) => {
   const p = getProjectOr404(req);
   res.json(schemeOut(p, req.user));
@@ -446,6 +468,19 @@ accessApi.put('/project/:key/permissions', (req, res) => {
   const p = getProjectOr404(req);
   assertProject(req.user, p, 'admin');
   const next = permissionScheme(p);
+  const grants = permissionGrants(p);
+  for (const [k, list] of Object.entries(req.body?.grants ?? {})) {
+    if (!PERM_KEYS.has(k)) throw new HttpError(400, `Unknown permission: ${k}`);
+    if (!Array.isArray(list)) throw new HttpError(400, `${k}: grants must be a list.`);
+    const clean = [];
+    for (const r of list.map(String)) {
+      if (/^user:\d+$/.test(r) && db.prepare('SELECT 1 FROM users WHERE id = ?').get(Number(r.slice(5)))) clean.push(r);
+      else if (/^group:\d+$/.test(r) && db.prepare('SELECT 1 FROM groups WHERE id = ?').get(Number(r.slice(6)))) clean.push(r);
+      else throw new HttpError(400, `${k}: no such person or group: ${r}`);
+    }
+    if (clean.length) grants[k] = [...new Set(clean)]; else delete grants[k];
+  }
+  db.prepare('UPDATE projects SET permission_grants = ? WHERE id = ?').run(JSON.stringify(grants), p.id);
   for (const [k, v] of Object.entries(req.body?.permissions ?? {})) {
     if (!PERM_KEYS.has(k)) throw new HttpError(400, `Unknown permission: ${k}`);
     if (!PERMISSION_ROLES.includes(v)) throw new HttpError(400, `${k}: choose viewer, member or admin.`);

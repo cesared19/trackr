@@ -82,3 +82,28 @@ test('every kind of action follows it', async () => {
   // project admins keep everything
   assert.equal((await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'PS' }, summary: 'Lead made it', issuetype: { name: 'Task' } } }, 'lee')).status, 201);
 });
+
+test('grants: a named person or group has a permission on top of their role; outsiders still get nothing', async () => {
+  const g = (await call('POST', '/rest/trackr/1.0/groups', { name: 'Triage', kind: 'group' })).body;
+  ID.out = Number(db.prepare("INSERT INTO users (email, display_name, password_hash, role) VALUES ('out@acme.com', 'out', ?, 'member')").run(hashPassword('password1')).lastInsertRowid);
+  T.out = createSession(ID.out);
+  await call('PUT', `/rest/trackr/1.0/groups/${g.id}/members/${ID.mem}`);
+  await call('PUT', `/rest/trackr/1.0/groups/${g.id}/members/${ID.out}`);
+  const key = (await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'PS' }, summary: 'Grant me', issuetype: { name: 'Task' } } }, 'lee')).body.key;
+  assert.equal((await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'PS' }, summary: 'No', issuetype: { name: 'Task' } } }, 'vee')).status, 403);
+  assert.equal((await call('PUT', P, { grants: { createIssues: ['user:9999'] } }, 'lee')).status, 400);
+  const r = await call('PUT', P, { grants: { createIssues: [`user:${ID.vee}`], deleteIssues: [`group:${g.id}`] } }, 'lee');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.permissions.find((p) => p.key === 'createIssues').grants.map((x) => x.name), ['vee']);
+  assert.deepEqual(r.body.permissions.find((p) => p.key === 'deleteIssues').grants.map((x) => x.name), ['Triage']);
+  // vee (a viewer) may now create; mem (a member, in Triage) may delete any issue
+  assert.equal((await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'PS' }, summary: 'Yes', issuetype: { name: 'Task' } } }, 'vee')).status, 201);
+  assert.equal((await call('GET', '/rest/api/2/project/PS', null, 'mem')).body.myPermissions.deleteIssues, true);
+  assert.equal((await call('DELETE', `/rest/api/2/issue/${key}`, null, 'mem')).status, 204);
+  // out is in Triage too but can't see the project: still nothing
+  assert.equal((await call('GET', '/rest/api/2/project/PS', null, 'out')).status, 404);
+  // taking a grant away
+  await call('PUT', P, { grants: { createIssues: [] } }, 'lee');
+  assert.equal((await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'PS' }, summary: 'No again', issuetype: { name: 'Task' } } }, 'vee')).status, 403);
+  assert.equal((await call('GET', P, null, 'lee')).body.permissions.find((p) => p.key === 'createIssues').grants.length, 0);
+});

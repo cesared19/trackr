@@ -140,7 +140,7 @@ export const api = {
     return res.blob();
   },
   permissionScheme: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/permissions`),
-  savePermissionScheme: (key, permissions) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/permissions`, { permissions }),
+  savePermissionScheme: (key, permissions, grants) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/permissions`, { permissions, ...(grants ? { grants } : {}) }),
   securityLevels: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/security-levels`),
   createSecurityLevel: (key, b) => request('POST', `/rest/trackr/1.0/project/${enc(key)}/security-levels`, b),
   updateSecurityLevel: (key, id, b) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/security-levels/${enc(id)}`, b),

@@ -49,6 +49,22 @@ await step('Bob (a member) comments, but the status button is off and the API re
   const S = Object.fromEntries((await api('bob@x.io:password2', 'GET', '/rest/api/2/status')).body.map((s) => [s.name, s.id]));
   if ((await api('bob@x.io:password2', 'POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: S.Done } })).status !== 403) throw new Error('API let Bob move it');
 });
+current = ada;
+await step('Ada gives Bob alone "Move issues through the workflow"; he can move it now', async () => {
+  await ada.goto(`${B}/projects/${KEY}/settings?tab=permissions`);
+  await ada.getByRole('button', { name: 'Also give move issues through the workflow to someone' }).click();
+  await ada.getByRole('combobox', { name: 'Also give move issues through the workflow to' }).click();
+  await ada.getByRole('option', { name: /Bob Builder/ }).first().click();
+  await ada.getByRole('row', { name: /Move issues through the workflow/ }).getByText('Bob Builder').waitFor();
+  await ada.getByRole('button', { name: 'Save permissions' }).click();
+  await ada.getByText('Permissions saved.').waitFor();
+  await ada.getByRole('row', { name: /Move issues through the workflow/ }).screenshot({ path: `${D}/permission-grants.png` });
+  const t = (await api('bob@x.io:password2', 'GET', `/rest/api/2/issue/${key}/transitions`)).body.transitions.find((x) => x.to.name === 'In Progress');
+  const r = await api('bob@x.io:password2', 'POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: t.id } });
+  if (r.status !== 204) throw new Error(`move: ${r.status} ${JSON.stringify(r.body)}`);
+  const cyTry = await api('cy@x.io:password3', 'POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: t.id } });
+  if (cyTry.status !== 403) throw new Error(`Cy could move: ${cyTry.status}`);
+});
 log(errs.length ? `page errors:\n${errs.join('\n')}` : 'no page errors', failed ? `\n${failed} FAILED` : '\nall passed');
 await b.close();
 process.exitCode = failed || errs.length ? 1 : 0;
