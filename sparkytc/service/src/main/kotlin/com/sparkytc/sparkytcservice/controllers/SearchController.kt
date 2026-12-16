@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.transaction.annotation.Transactional
 
 /** A found test case, for Trackr's search box. */
 data class TestCaseHitDTO(
@@ -33,6 +34,7 @@ class SearchController(
     private val projectAccessService: ProjectAccessService,
 ) {
     @GetMapping
+    @Transactional(readOnly = true) // the hits read their project and section
     fun search(@RequestParam("query") query: String, @RequestParam(defaultValue = "10") limit: Int): ResponseEntity<Any> {
         val q = query.trim()
         if (q.length < 2) return ResponseEntity.ok(DataResponse(data = emptyList<TestCaseHitDTO>()))

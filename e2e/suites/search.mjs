@@ -47,6 +47,38 @@ await step('an issue key goes straight to it; the arrow keys reach the page', as
   await box.getByLabel('Search everything').press('Enter');
   await p.waitForURL(/\/wiki\/spaces\/.+\/pages\//);
 });
+await step('test cases are found too (when Tests runs)', async () => {
+  let cfg;
+  for (let i = 0; i < 90; i++) { cfg = await api('GET', '/rest/sparkytc/1.0/config'); if (cfg?.status === 'ready' || cfg?.status === 'off') break; await new Promise((r) => setTimeout(r, 2000)); }
+  if (cfg?.status !== 'ready') { log('   (Tests is not running here: skipped)'); return; }
+  // in Tests (inside Trackr) as Ada: a project and a test case, as a tester would make them
+  const code = 'SQ' + String.fromCharCode(65 + (n % 26), 65 + (Math.floor(n / 26) % 26), 65 + (Math.floor(n / 676) % 26));
+  const f = p.frameLocator('iframe[title^="Tests"]');
+  p.setDefaultTimeout(30000);
+  await p.goto(`${B}/tests/projects/new`);
+  await f.locator('#title').fill(`Search tests ${n}`);
+  await f.locator('#shortCode').fill(code);
+  await f.locator('form:has(#shortCode) button[type=submit]').click();
+  await f.getByRole('link', { name: `Search tests ${n}` }).first().waitFor();
+  await p.goto(`${B}/tests/test-cases/${code}/new`);
+  await f.locator('#title').fill(`Pay with ${word} card`);
+  await f.locator('#testInstructions').fill('Pay, then check the receipt.');
+  await f.locator('button[type=submit]:text-is("Create")').click();
+  await f.getByRole('cell', { name: `Pay with ${word} card` }).waitFor();
+  p.setDefaultTimeout(8000);
+  const r = await api('GET', `/rest/trackr/1.0/search?q=${word}`);
+  if (!r.tests?.length) throw new Error(`no tests: ${JSON.stringify(r).slice(0, 300)}`);
+  await p.goto(`${B}/projects`);
+  await p.getByRole('link', { name: 'SDCB Demo' }).waitFor();
+  await p.keyboard.press('Control+k');
+  const box = p.getByRole('dialog', { name: 'Search' });
+  await box.getByLabel('Search everything').fill(word);
+  const hit = box.getByRole('option', { name: new RegExp(`Pay with ${word} card`) });
+  await hit.waitFor();
+  await p.screenshot({ path: `${D}/palette-tests.png` });
+  await hit.click();
+  await p.waitForURL(new RegExp(`/tests/test-cases/${code}/\\d+`));
+});
 await step('Stock devices are found too (when Stock runs)', async () => {
   const cfg = await api('GET', '/rest/sparkstock/1.0/config');
   if (cfg?.status !== 'ready') { log('   (Stock is not running here: skipped)'); return; }

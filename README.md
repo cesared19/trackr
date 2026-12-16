@@ -593,4 +593,12 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 ## Not built yet
 
-Compared with full Jira: workflow post functions beyond assigning, per-person or per-group permission grants (Trackr's permissions go by project role), single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), separate field configurations for the edit screen (Trackr's screens are Create and the issue). The schema and service layer are set up so each of these can be added without restructuring.
+Compared with full Jira and Confluence, Trackr doesn't have yet:
+
+- **Planning and reporting:** a timeline (roadmap) view, and project reports such as burndown, velocity, cumulative flow and control chart. Insights and dashboard gadgets cover some of this.
+- **Working in bulk:** bulk changes to many issues at once.
+- **Notifications and permissions:** per-project notification settings, an email digest, and permission grants to named people or groups. Today permissions go by project role.
+- **Workflows:** post functions beyond assigning. Automation rules cover most of the rest.
+- **Sign-in and hosting:** single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), and a database other than SQLite.
+
+The schema and service layer are set up so each of these can be added without restructuring.

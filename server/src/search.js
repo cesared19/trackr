@@ -90,7 +90,7 @@ async function sparkyToken(user) {
     body: JSON.stringify({ accountId: String(user.id), email: user.email, name: user.display_name, admin: user.role === 'admin' }),
     signal: AbortSignal.timeout(2000),
   });
-  if (!r.ok) return null;
+  if (!r.ok) { console.warn(`[search] Tests sign-in: ${r.status} ${(await r.text()).slice(0, 200)}`); return null; }
   const token = (await r.json()).data?.token;
   if (!token) return null;
   sessions.set(user.id, { token, until: Date.now() + 10 * 60_000 }); // reused for ten minutes, not one per keystroke
@@ -101,7 +101,8 @@ async function fromSparky(user, path) {
   if (!s) return null;
   const r = await fetch(`${s.sparky.backendUrl}${path}`, { headers: { authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(2000) });
   if (r.status === 401) { sessions.delete(user.id); return null; }
-  return r.ok ? (await r.json()).data : null;
+  if (!r.ok) { if (r.status !== 502) console.warn(`[search] ${path.split('?')[0]}: ${r.status} ${(await r.text()).slice(0, 200)}`); return null; }
+  return (await r.json()).data;
 }
 async function searchTests(user, q, limit) {
   const hits = await fromSparky(user, `/api/v1/workspace/search?query=${encodeURIComponent(q)}&limit=${limit}`);
@@ -137,7 +138,7 @@ export async function searchAll(user, q, { limit = 6 } = {}) {
   if (has('people') || !user.is_guest) out.people = searchPeople(user, q, limit);
   // the other apps answer in parallel, and don't hold the rest back for long
   const [tests, devices] = await Promise.all([
-    has('tests') && user.kind === 'person' ? searchTests(user, q, limit).catch(() => null) : null,
+    has('tests') && user.kind === 'person' ? searchTests(user, q, limit).catch((e) => { console.warn(`[search] Tests: ${e.message}`); return null; }) : null,
     has('stock') && user.kind === 'person' ? searchDevices(user, q, limit).catch(() => null) : null,
   ]);
   if (tests) out.tests = tests;
