@@ -419,6 +419,10 @@ CREATE TABLE IF NOT EXISTS issue_versions (
   PRIMARY KEY (issue_id, version_id, kind)
 );
 -- "A blocks B" is stored as source A, target B, type Blocks
+CREATE TABLE IF NOT EXISTS issue_key_aliases (  -- keys an issue had before it moved to another project, so old links still work
+  old_key  TEXT PRIMARY KEY COLLATE NOCASE,
+  issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS issue_links (
   id         INTEGER PRIMARY KEY,
   type       TEXT NOT NULL,

@@ -6,6 +6,7 @@ import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, ErrorBanner, ISSUE_TYPES, IssueTypeIcon, Modal, PriorityIcon, Spinner, StatusLozenge, formatDate } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
 import FilterForm, { FilterStar, sharingText } from '../components/FilterForm.jsx';
+import BulkChange from '../components/BulkChange.jsx';
 
 const PAGE = 50;
 const quote = (v) => (/^[\w.@-]+$/.test(v) ? v : `"${v.replace(/"/g, '\\"')}"`);
@@ -38,12 +39,15 @@ export default function IssueNavigator({ scoped }) {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState(null); // the saved filter open, when there is one
+  const [picked, setPicked] = useState(() => new Set()); // issues chosen for a bulk change, across pages
+  const [bulk, setBulk] = useState(false);
+  const [reload, setReload] = useState(0);
   // /issues?filter=12 opens a saved filter's own search (empty until it has loaded)
   const jql = params.get('jql') ?? (filterId ? (filter?.id === filterId ? filter.jql : '') : defaultJql);
   const [draft, setDraft] = useState(jql);
 
   useEffect(() => setDraft(jql), [jql]);
-  useEffect(() => { setPage(0); }, [jql]);
+  useEffect(() => { setPage(0); setPicked(new Set()); }, [jql]);
   useEffect(() => {
     if (!filterId) { setFilter(null); return; }
     api.filter(filterId).then(setFilter).catch((e) => { setFilter(null); setError(e); setData({ issues: [], total: 0 }); });
@@ -52,7 +56,7 @@ export default function IssueNavigator({ scoped }) {
     setData(null);
     if (filterId && !params.get('jql') && filter?.id !== filterId) return; // waiting for the filter
     api.search(jql, page * PAGE, PAGE).then((d) => { setData(d); setError(null); }).catch((e) => { setError(e); setData({ issues: [], total: 0 }); });
-  }, [jql, page, version, filterId, filter?.id]);
+  }, [jql, page, version, filterId, filter?.id, reload]);
 
   // a search changed from an open filter stays tied to it, so its owner can save the change
   const run = (q) => { const p = new URLSearchParams(params); p.set('jql', q); setParams(p); };
@@ -100,6 +104,11 @@ export default function IssueNavigator({ scoped }) {
   };
 
   const pages = data ? Math.ceil(data.total / PAGE) : 0;
+  const pageAll = !!data?.issues.length && data.issues.every((i) => picked.has(i.key));
+  const pageSome = !!data?.issues.some((i) => picked.has(i.key));
+  const selectAll = async () => {
+    try { const all = await api.search(jql, 0, 1000); setPicked(new Set(all.issues.map((i) => i.key))); } catch (e) { setError(e); }
+  };
   const project = projects.find((p) => p.key === projectKey);
 
   return (
@@ -152,17 +161,29 @@ export default function IssueNavigator({ scoped }) {
       {!data ? <Spinner /> : (
         <>
           <div className="muted small result-count">{data.total ? `${page * PAGE + 1}–${Math.min((page + 1) * PAGE, data.total)} of ${data.total}` : 'No issues were found to match your search'}</div>
+          {picked.size > 0 && (
+            <div className="bulk-bar" role="region" aria-label="Selected issues">
+              <strong>{picked.size} selected</strong>
+              {data.total > picked.size && data.total <= 1000 && <button type="button" className="link-btn" onClick={selectAll}>Select all {data.total} matching</button>}
+              <button type="button" className="link-btn" onClick={() => setPicked(new Set())}>Clear</button>
+              <span className="grow" />
+              <button type="button" className="btn btn-primary" onClick={() => setBulk(true)}>Change {picked.size} issue{picked.size === 1 ? '' : 's'}</button>
+            </div>
+          )}
           {data.total > 0 && (
             <div className="table-wrap">
               <table className="table issue-table">
                 <thead>
-                  <tr>{COLUMNS.map(([k, label]) => (
+                  <tr><th className="pick"><input type="checkbox" aria-label="Select all issues on this page" checked={pageAll} ref={(el) => el && (el.indeterminate = !pageAll && pageSome)}
+                    onChange={(e) => setPicked((s) => { const n = new Set(s); for (const i of data.issues) (e.target.checked ? n.add(i.key) : n.delete(i.key)); return n; })} /></th>{COLUMNS.map(([k, label]) => (
                     <th key={k} onClick={() => sortBy(k)} className="sortable">{label}{sortField === k && (sortDir === 'ASC' ? ' ↑' : ' ↓')}</th>
                   ))}</tr>
                 </thead>
                 <tbody>
                   {data.issues.map((i) => (
-                    <tr key={i.key} onClick={() => select(i.key)} className="clickable">
+                    <tr key={i.key} onClick={() => select(i.key)} className={`clickable${picked.has(i.key) ? ' picked' : ''}`}>
+                      <td className="pick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${i.key}`} checked={picked.has(i.key)}
+                        onChange={(e) => setPicked((s) => { const n = new Set(s); e.target.checked ? n.add(i.key) : n.delete(i.key); return n; })} /></td>
                       {COLUMNS.map(([k, , render]) => <td key={k}>{render(i)}</td>)}
                     </tr>
                   ))}
@@ -181,6 +202,7 @@ export default function IssueNavigator({ scoped }) {
       )}
       {saving && <FilterForm jql={jql} filter={saving === 'edit' ? filter : null} copyOf={saving === 'copy' ? filter : null} onClose={() => setSaving(false)}
         onSaved={(f) => { setSaving(false); setFilter(f); toast(`Filter "${f.name}" saved.`, 'success'); if (saving !== 'edit') setParams({ jql, filter: f.id }); }} />}
+      {bulk && <BulkChange keys={[...picked]} onClose={() => setBulk(false)} onDone={() => { setBulk(false); setPicked(new Set()); setReload((n) => n + 1); }} />}
       <IssueModal />
     </div>
   );

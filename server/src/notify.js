@@ -10,6 +10,7 @@
  * Without SMTP_URL emails are rendered and logged to the console instead of sent (handy in development).
  */
 import { canSeeIssue } from './permissions.js';
+import { emailsMuted } from './viewer.js';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { db, bus, now } from './db.js';
@@ -74,6 +75,7 @@ export function queueEmail(to, { subject, text, html }) {
 }
 
 function queueEmails(issue, actorId, msg, extraIds) {
+  if (emailsMuted()) return; // a bulk change sent without notifications
   const actor = user(actorId);
   const mail = renderEmail({ issue, actor, ...msg });
   const ins = db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('email', ?, ?)");

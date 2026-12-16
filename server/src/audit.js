@@ -112,6 +112,13 @@ const RULES = [
   ['POST', /^\/rest\/docs\/1\.0\/feed-token$/, 'Tokens', () => ({ action: 'Made a new feed address' })],
   [/^(POST|PUT|DELETE)$/, /^\/rest\/webhooks\/1\.0\/webhook(?:\/(\d+))?$/, 'Tokens', (req, m) => ({ action: `${{ POST: 'Added', PUT: 'Changed', DELETE: 'Deleted' }[req.method]} a webhook`, target: req.body?.url ?? req.body?.name ?? (m[1] ? `webhook ${m[1]}` : '') })],
   // deletions and imports
+  ['POST', /^\/rest\/trackr\/1\.0\/bulk$/, 'Issues', (req, m, res) => {
+    const r = res.locals.auditBody;
+    if (!r || !r.changed) return null;
+    const verb = { edit: 'Changed', transition: 'Moved through the workflow', move: `Moved to ${req.body?.project}`, delete: 'Deleted', watch: 'Watched', unwatch: 'Stopped watching' }[r.action] ?? r.action;
+    return { action: `${verb}: ${r.changed} issue${r.changed === 1 ? '' : 's'} in bulk`, target: r.results.filter((x) => x.ok && !x.skipped).map((x) => (x.newKey ? `${x.key} → ${x.newKey}` : x.key)).join(', '),
+      details: [r.action === 'edit' ? `fields: ${Object.keys(req.body?.fields ?? {}).join(', ')}` : '', r.action === 'transition' ? `to ${req.body?.status}` : '', r.failed ? `${r.failed} not changed` : ''].filter(Boolean).join('; ') };
+  }],
   ['DELETE', new RegExp(`^/rest/api/${P}/issue/([A-Za-z][A-Za-z0-9_]*-\\d+)$`), 'Issues', (req, m) => ({ action: 'Deleted an issue', target: `${m[1].toUpperCase()}: ${m.name ?? ''}`, project: m[1].split('-')[0] }), (req, m) => ({ name: db.prepare('SELECT summary FROM issues WHERE key = ? COLLATE NOCASE').get(m[1])?.summary })],
   [/^POST$/, /^\/rest\/(?:import\/1\.0|sparkytc\/1\.0\/import|cobord\/1\.0\/import)(?:\/.*)?$/, 'Imports', (req) => (/preview|check|analy/i.test(req.path) ? null : { action: `Imported (${req.path.split('/').slice(2, 4).join(' ')})` })],
 ];

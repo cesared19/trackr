@@ -17,3 +17,12 @@ export function requestCache(name) {
   s[name] ??= new Map();
   return s[name];
 }
+/** Runs `fn` with notification emails left out (bulk changes with "send notifications" off); webhooks still go. */
+export function muteEmails(fn) {
+  const s = store.getStore();
+  if (!s) return store.run({ user: null, muteEmails: true }, fn);
+  const was = s.muteEmails;
+  s.muteEmails = true;
+  try { return fn(); } finally { s.muteEmails = was; }
+}
+export const emailsMuted = () => !!store.getStore()?.muteEmails;

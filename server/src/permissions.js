@@ -88,6 +88,13 @@ export function assertPermission(user, project, key, message) {
   if (!hasPermission(user, project, key)) throw new HttpError(403, message ?? `You don't have permission to ${PERM_TEXT[key]} in ${project.key}. A project admin can change who may in Project settings → Permissions.`);
 }
 
+/** The permissions an edit of these fields needs: assignee, status, security level and sprint have their own. */
+export function editNeeds(keys) {
+  const needs = new Set(keys.map((k) => (k === 'assignee' ? 'assignIssues' : k === 'status' ? 'transitionIssues' : k === 'security' ? 'setIssueSecurity' : k === 'sprint' || k === 'customfield_10020' ? 'scheduleIssues' : 'editIssues')));
+  if (!needs.size) needs.add('editIssues');
+  return needs;
+}
+
 /** browse: see it · comment · work: create and change issues · admin: settings and members · or a scheme permission */
 export function can(user, project, action) {
   const role = projectRole(user, project);
@@ -218,7 +225,8 @@ const projectById = (id) => db.prepare('SELECT * FROM projects WHERE id = ?').ge
 const projectByKeyOrId = (v) => (v == null ? null : db.prepare('SELECT * FROM projects WHERE key = ? COLLATE NOCASE OR id = ?').get(String(v), /^\d+$/.test(String(v)) ? Number(v) : -1));
 const issueByKeyOrId = (v) => (v == null ? null : /^\d+$/.test(String(v))
   ? db.prepare('SELECT * FROM issues WHERE id = ?').get(Number(v))
-  : db.prepare('SELECT * FROM issues WHERE key = ? COLLATE NOCASE').get(String(v)));
+  : db.prepare('SELECT * FROM issues WHERE key = ? COLLATE NOCASE').get(String(v))
+    ?? db.prepare('SELECT i.* FROM issue_key_aliases a JOIN issues i ON i.id = a.issue_id WHERE a.old_key = ?').get(String(v)));
 
 const describeLeast = (project, key) => ({ viewer: 'access to the project', member: 'being a member', admin: 'being an admin' }[permissionScheme(project)[key]]);
 const ACTION_TEXT = { work: 'change issues in', admin: 'change the settings of', comment: 'comment in' };
@@ -274,9 +282,7 @@ const ROUTES = [
       // an edit needs the permission for each kind of change it makes
       const keys = [...Object.keys(req.body?.fields ?? {}), ...Object.keys(req.body?.update ?? {})];
       assertIssue(req.user, issue, 'browse');
-      const needs = new Set(keys.map((k) => (k === 'assignee' ? 'assignIssues' : k === 'status' ? 'transitionIssues' : k === 'security' ? 'setIssueSecurity' : k === 'sprint' || k === 'customfield_10020' ? 'scheduleIssues' : 'editIssues')));
-      if (!needs.size) needs.add('editIssues');
-      for (const k of needs) assertIssue(req.user, issue, k);
+      for (const k of editNeeds(keys)) assertIssue(req.user, issue, k);
       return;
     }
     assertIssue(req.user, issue, 'editIssues');

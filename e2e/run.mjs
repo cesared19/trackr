@@ -35,6 +35,7 @@ const SUITES = [
   ['wf', 'workflow editor, board columns and transitions'],
   ['automation', 'automation rules: build one, see it act, run log'],
   ['timeline', 'the timeline: bars, drag, keys, dependencies, zoom'],
+  ['bulk', 'bulk changes: edit, status, move, delete, refusals'],
   ['docs', 'Docs: spaces, pages, templates, editor, issues, history, export'],
   ['space', 'Docs space access: private, limited, viewers'],
   ['blog', 'Docs blog posts and page and space analytics'],

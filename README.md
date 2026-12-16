@@ -138,6 +138,22 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 The API is `GET /rest/trackr/1.0/project/{key}/timeline`.
 
+### Bulk changes
+
+In the issue list (**Search**, or a project's **Issues**), tick issues, or tick the header to take the whole page. **Select all N matching** takes every result, up to 1,000. Then click **Change N issues** and choose:
+
+- **Edit fields:** assignee, priority, add or remove labels, sprint, add a fix version, due date.
+- **Change status:** each issue follows its own workflow and rules.
+- **Move to another project:** each issue gets a new key, and the old key keeps working. It gets a status of the new project's workflow. Its sprint, components, versions, security level and project fields stay behind. Sub-tasks move with their issue.
+- **Watch** or **stop watching**.
+- **Delete**, with sub-tasks.
+
+You can add a comment to every issue changed, and turn off notification emails.
+
+Each issue is checked and changed on its own, with the same permissions and workflow rules as a single change. One you may not change doesn't stop the rest: the result lists every issue left unchanged and why. The audit log records each bulk change.
+
+The API is `POST /rest/trackr/1.0/bulk` with `{issues, action, fields | status | project, comment, notify}`. `POST /rest/trackr/1.0/bulk/options` tells what's available for a set of issues.
+
 ### Automation
 
 **Project settings → Automation** (project admins) holds rules that do routine work. A rule has:
@@ -609,7 +625,6 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 Compared with full Jira and Confluence, Trackr doesn't have yet:
 
 - **Planning and reporting:** project reports such as burndown, velocity, cumulative flow and control chart. Insights and dashboard gadgets cover some of this.
-- **Working in bulk:** bulk changes to many issues at once.
 - **Notifications and permissions:** per-project notification settings, an email digest, and permission grants to named people or groups. Today permissions go by project role.
 - **Workflows:** post functions beyond assigning. Automation rules cover most of the rest.
 - **Sign-in and hosting:** single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), and a database other than SQLite.

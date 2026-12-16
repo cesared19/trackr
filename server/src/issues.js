@@ -144,7 +144,8 @@ export const serializeIssue = (row) => serializeIssues([row])[0];
 export function getIssueRow(keyOrId) {
   const row = /^\d+$/.test(String(keyOrId))
     ? db.prepare('SELECT * FROM issues WHERE id = ?').get(Number(keyOrId))
-    : db.prepare('SELECT * FROM issues WHERE key = ?').get(String(keyOrId));
+    : db.prepare('SELECT * FROM issues WHERE key = ?').get(String(keyOrId))
+      ?? db.prepare('SELECT i.* FROM issue_key_aliases a JOIN issues i ON i.id = a.issue_id WHERE a.old_key = ?').get(String(keyOrId)); // moved since
   if (!row) throw new HttpError(404, `Issue does not exist: ${keyOrId}`);
   return row;
 }
