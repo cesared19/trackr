@@ -679,6 +679,8 @@ Tests (SparkyTC) needs Java 21 and PostgreSQL 16 installed (`initdb` and `postgr
 (cd sparkstock/client && npm ci && SPARKSTOCK_BASE=/sparkstock/ npm run build)
 ```
 
+Stock runs only together with Tests: it keeps its data in Tests' PostgreSQL. If either is missing a part, the server's log says so when it starts, for example `Stock (SparkStock) is off: Not built into this server: needs SparkStock's backend…`. In the app, Stock appears in the top bar once it runs, for admins and for user types that include **Stock**.
+
 Production without Docker:
 
 ```bash

@@ -14,7 +14,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { db, DATA_DIR } from './db.js';
 import { getSetting } from './settings.js';
 import { createApiToken, hashPassword } from './auth.js';
-import { prepareStock, startBuiltinStock, stopBuiltinStock } from './builtinStock.js';
+import { prepareStock, startBuiltinStock, stopBuiltinStock, stockOffWith } from './builtinStock.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../sparkytc');
 const BOT_EMAIL = 'sparkytc@trackr.app';
@@ -202,7 +202,12 @@ let selfPort = 8080;
 export function startBuiltinSparky({ port, keepDatabase = false } = {}) {
   selfPort = port ?? selfPort;
   const avail = sparkyAvailability();
-  if (!avail.available) { state = { status: 'off', reason: avail.reason }; return null; }
+  if (!avail.available) {
+    state = { status: 'off', reason: avail.reason };
+    if (process.env.NODE_ENV !== 'test') console.log(`Test management (SparkyTC) is off: ${avail.reason}`); // said once, so a missing build isn't a silent mystery
+    stockOffWith('it runs with Test management (SparkyTC), which is off.');
+    return null;
+  }
   state = { status: 'starting' };
   const started = Date.now();
   return boot().then((r) => {
@@ -216,6 +221,7 @@ export function startBuiltinSparky({ port, keepDatabase = false } = {}) {
     console.error('Test management (SparkyTC) could not start:', e.message);
     if (keepDatabase) await stopAppKeepDatabase(); else await stopBuiltinSparky();
     state = { status: 'failed', error: e.message };
+    stockOffWith('it runs with Test management (SparkyTC), which could not start.');
     return null;
   });
 }

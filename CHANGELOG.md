@@ -14,6 +14,8 @@ When a version changes something to do by hand on the server, its entry says so 
 - Interface icons drawn with emoji or text characters (📎, 👁, 🕑, ⚙, ✕, ▾…) are now proper icons, and Reports and settings pages open with shorter explanations.
 - The Attachments section's button is **Upload**, so it no longer has the same name as **Attach** under the issue title.
 
+- When Tests or Stock can't start (a part not built, Java missing, or turned off), the server's log says why when it starts, instead of leaving them silently out.
+
 ### Fixed
 - Label chips are the same height as the epic and status chips next to them, avatars no longer show a halo on grey panels, and their initials are centred.
 - In an issue's details, **Time tracking** lines up with the other values.

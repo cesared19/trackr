@@ -20,6 +20,11 @@ let children = [];
 
 export const builtinStock = () => running;
 export const stockState = () => state;
+/** Stock never starts when Tests doesn't: record why, and say so once. */
+export function stockOffWith(reason) {
+  state = { status: 'off', reason };
+  if (process.env.NODE_ENV !== 'test') console.log(`Stock (SparkStock) is off: ${reason}`);
+}
 
 function findJar() {
   if (process.env.SPARKSTOCK_JAR) return process.env.SPARKSTOCK_JAR;
@@ -54,7 +59,11 @@ export async function prepareStock(dataDir) {
 /** Starts SparkStock once SparkyTC is up (in the background: Tests doesn't wait for it). */
 export async function startBuiltinStock({ dataDir, pg, sparky, prepared }) {
   const avail = stockAvailability();
-  if (!avail.available || !prepared) { state = { status: 'off', reason: avail.reason ?? 'SparkyTC is not running.' }; return null; }
+  if (!avail.available || !prepared) {
+    state = { status: 'off', reason: avail.reason ?? 'it keeps its data in Test management (SparkyTC), which is not running.' };
+    if (process.env.NODE_ENV !== 'test') console.log(`Stock (SparkStock) is off: ${state.reason}`);
+    return null;
+  }
   state = { status: 'starting' };
   const started = Date.now();
   try {
