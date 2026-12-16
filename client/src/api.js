@@ -127,6 +127,8 @@ export const api = {
   automationRuns: (key, id) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}/runs`),
   runAutomationRule: (key, id, b) => request('POST', `/rest/trackr/1.0/project/${enc(key)}/automation/${enc(id)}/run`, b),
   timeline: (key, { done = true } = {}) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/timeline${done ? '' : '?done=false'}`),
+  cumulativeFlow: (key, days) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/reports/cumulative-flow?days=${days}`),
+  controlChart: (key, days) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/reports/control-chart?days=${days}`),
   bulk: (b) => request('POST', '/rest/trackr/1.0/bulk', b),
   bulkOptions: (issues) => request('POST', '/rest/trackr/1.0/bulk/options', { issues }),
   auditLog: (o) => request('GET', `/rest/trackr/1.0/audit?${new URLSearchParams(o)}`),

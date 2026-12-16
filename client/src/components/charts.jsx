@@ -265,4 +265,4 @@ export function BurndownChart({ burndown, metric = 'points', height = 240 }) {
   );
 }
 
-export { fmtDay };
+export { fmtDay, YAxis, niceMax };

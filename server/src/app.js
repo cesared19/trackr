@@ -38,6 +38,7 @@ import { automationApi, wireAutomation } from './automation.js';
 import { auditTrail, auditApi } from './audit.js';
 import { timelineApi } from './timeline.js';
 import { bulkApi } from './bulk.js';
+import { flowApi } from './flowReports.js';
 import { searchApi } from './search.js';
 import { publicUrl } from './issues.js';
 
@@ -119,6 +120,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/audit', auditApi); // System settings → Audit log, and a project's own
   app.use('/rest/trackr/1.0/search', searchApi); // one search box for everything
   app.use('/rest/trackr/1.0/bulk', bulkApi); // changing many issues at once
+  app.use('/rest/trackr/1.0', flowApi); // cumulative flow and control chart
   app.use('/rest/trackr/1.0', timelineApi); // a project's epics and issues on a time bar
   app.use('/rest/trackr/1.0', automationApi); // project automation rules
   app.use('/rest/trackr/1.0', securityApi); // issue security levels

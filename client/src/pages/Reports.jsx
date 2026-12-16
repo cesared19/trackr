@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
-import { Avatar, Spinner, catKey } from '../components/ui.jsx';
+import { Avatar, ErrorBanner, Spinner, catKey } from '../components/ui.jsx';
+import { ControlChart, CumulativeFlowChart } from '../components/FlowCharts.jsx';
 
 export default function Reports() {
   const { projectKey } = useParams();
@@ -74,6 +75,8 @@ export default function Reports() {
         </section>
       )}
 
+      <FlowReports projectKey={projectKey} version={version} />
+
       <section className="report-card">
         <h3>Workload: unresolved issues by assignee</h3>
         <table className="table">
@@ -91,6 +94,59 @@ export default function Reports() {
         </table>
       </section>
     </div>
+  );
+}
+
+const PERIODS = [[14, '2 weeks'], [30, '30 days'], [90, '90 days'], [180, '6 months']];
+
+/** Cumulative flow and the control chart, for one period chosen above both. */
+function FlowReports({ projectKey, version }) {
+  const [days, setDays] = useState(30);
+  const [measure, setMeasure] = useState('cycle');
+  const [cfd, setCfd] = useState(null);
+  const [control, setControl] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    setCfd(null); setControl(null);
+    api.cumulativeFlow(projectKey, days).then(setCfd).catch(setError);
+    api.controlChart(projectKey, days).then(setControl).catch(setError);
+  }, [projectKey, days, version]);
+  const st = control?.[measure];
+  return (
+    <>
+      <div className="toolbar report-filters">
+        <div className="segmented" role="group" aria-label="Period">
+          {PERIODS.map(([d, label]) => <button key={d} type="button" className={days === d ? 'active' : ''} aria-pressed={days === d} onClick={() => setDays(d)}>{label}</button>)}
+        </div>
+      </div>
+      <ErrorBanner error={error} />
+      <section className="report-card">
+        <h3>Cumulative flow: issues in each stage, day by day</h3>
+        <p className="muted small">A widening In Progress band means work is piling up; a flat Done band means nothing is finishing. Epics are left out.</p>
+        {!cfd ? <Spinner /> : <CumulativeFlowChart data={cfd} />}
+      </section>
+      <section className="report-card">
+        <div className="report-card-head">
+          <h3>Control chart: how long issues take</h3>
+          <div className="segmented" role="group" aria-label="Measure">
+            <button type="button" className={measure === 'cycle' ? 'active' : ''} aria-pressed={measure === 'cycle'} onClick={() => setMeasure('cycle')}>Cycle time</button>
+            <button type="button" className={measure === 'lead' ? 'active' : ''} aria-pressed={measure === 'lead'} onClick={() => setMeasure('lead')}>Lead time</button>
+          </div>
+        </div>
+        <p className="muted small">{measure === 'cycle' ? 'Cycle time: from when work first started to when the issue was resolved.' : 'Lead time: from when the issue was created to when it was resolved.'} Each dot is an issue resolved in the period.</p>
+        {!control ? <Spinner /> : !control.points.length ? <p className="muted">No issues were resolved in this period.</p> : (
+          <>
+            <div className="stat-tiles stat-tiles-small">
+              <div className="stat-tile"><div className="stat-label">Issues</div><div className="stat-value">{st.count}</div></div>
+              <div className="stat-tile"><div className="stat-label">Average</div><div className="stat-value">{st.average}<span className="stat-unit"> days</span></div></div>
+              <div className="stat-tile"><div className="stat-label">Median</div><div className="stat-value">{st.median}<span className="stat-unit"> days</span></div></div>
+              <div className="stat-tile"><div className="stat-label">85% within</div><div className="stat-value">{st.p85}<span className="stat-unit"> days</span></div></div>
+            </div>
+            <ControlChart data={control} measure={measure} />
+          </>
+        )}
+      </section>
+    </>
   );
 }
 

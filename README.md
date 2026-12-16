@@ -138,6 +138,19 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 The API is `GET /rest/trackr/1.0/project/{key}/timeline`.
 
+### Flow reports
+
+A project's **Reports** page has two flow reports, for a period you choose above both (2 weeks to 6 months):
+
+- **Cumulative flow:** how many issues were in To Do, In Progress and Done at the end of each day, stacked. A widening In Progress band shows work piling up. Hover a day for its numbers, or switch to the table.
+- **Control chart:** one dot per issue resolved in the period, showing its **cycle time** (first start of work to resolved) or **lead time** (created to resolved). It also has a rolling average, the median and the 85th percentile, and the count, average, median and "85% within" figures. Hover a dot for the issue.
+
+Both are rebuilt from each issue's status history and leave out epics. Only issues you may see count.
+
+These sit alongside the sprint report with burndown, velocity and workload.
+
+The APIs are `GET /rest/trackr/1.0/project/{key}/reports/cumulative-flow?days=` and `/reports/control-chart?days=`.
+
 ### Bulk changes
 
 In the issue list (**Search**, or a project's **Issues**), tick issues, or tick the header to take the whole page. **Select all N matching** takes every result, up to 1,000. Then click **Change N issues** and choose:
@@ -624,7 +637,6 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 Compared with full Jira and Confluence, Trackr doesn't have yet:
 
-- **Planning and reporting:** project reports such as burndown, velocity, cumulative flow and control chart. Insights and dashboard gadgets cover some of this.
 - **Notifications and permissions:** per-project notification settings, an email digest, and permission grants to named people or groups. Today permissions go by project role.
 - **Workflows:** post functions beyond assigning. Automation rules cover most of the rest.
 - **Sign-in and hosting:** single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), and a database other than SQLite.

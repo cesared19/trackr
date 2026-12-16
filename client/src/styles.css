@@ -1572,3 +1572,14 @@ a.doc-issue:hover { background: var(--bg-hover); }
 @media (max-width: 700px) { .bulk { grid-template-columns: 1fr; } }
 .bulk-control { min-width: 0; }
 .bulk-control > *, .bulk-control input { max-width: 100%; box-sizing: border-box; }
+
+/* Flow reports */
+.chart-area.chart-wide { max-width: 900px; }
+.chart-area .flow-band { stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; }
+.chart-area .direct-label { font-size: 12px; fill: var(--text); }
+.chart-area .rolling { stroke: var(--text); }
+.chart-area .dot { stroke: var(--surface); stroke-width: 2; pointer-events: none; }
+.chart-area .hit-dot { fill: transparent; cursor: pointer; }
+.report-filters { margin-top: 8px; }
+.report-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.stat-tiles-small .stat-value { font-size: 22px; }
