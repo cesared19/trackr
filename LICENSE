@@ -1,0 +1,29 @@
+Copyright (c) 2026 César Eduardo Godoy Robles. All rights reserved.
+
+This software and its source code are proprietary. No permission is granted
+to use, copy, modify, merge, publish, distribute, sublicense or sell copies
+of the software, in whole or in part, without the prior written permission
+of the copyright holder.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+---------------------------------------------------------------------------
+
+THIRD-PARTY COMPONENTS
+
+Parts of this repository keep their own licenses, which apply to those parts
+instead of the terms above:
+
+- sparkytc/ (Tests): SparkyTC, based on Cherry by Adam Bennett, under the
+  Apache License 2.0. See sparkytc/LICENSE.
+- server/src/insights/ and client/src/insights/ (Insights): ported from
+  ProDash, under the Apache License 2.0.
+- cobord/ (Whiteboards): co-bord, under its own license. See cobord/LICENSE.
+- The packages in package.json and the vendored apps' build files, under
+  their own licenses (MIT, BSD, ISC, Apache 2.0 and similar), as listed in
+  each package.
