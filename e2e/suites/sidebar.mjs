@@ -174,7 +174,11 @@ await step('Filters opens into Bob\'s starred filters, the default filters and V
 
 await step('Bob reorders Starred', async () => {
   const side = bob.getByRole('complementary', { name: 'Project' });
-  const starredNames = async () => (await side.getByRole('group', { name: 'Starred' }).locator('.side-link-text').allInnerTexts()).map((t) => t.trim());
+  const starredNames = async () => {
+    const g = side.getByRole('group', { name: 'Starred', exact: true });
+    await g.locator('.side-link-text').first().waitFor(); // loaded after the page
+    return (await g.locator('.side-link-text').allInnerTexts()).map((t) => t.trim());
+  };
   const before = await starredNames();
   const last = before[before.length - 1];
   await bob.getByRole('button', { name: 'Customize sidebar' }).click();

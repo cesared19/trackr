@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
-  ArrowDown, ArrowUp, BarChart3, BookOpen, CalendarDays, ChartGantt, ChevronDown, ChevronRight, ExternalLink, Eye, EyeOff, FileText, Filter, FlaskConical, FolderKanban, Gauge,
+  ArrowDown, ArrowRight, ArrowUp, BarChart3, BookOpen, CalendarDays, ChartGantt, ChevronDown, ChevronRight, ExternalLink, Eye, EyeOff, FileText, Filter, FlaskConical, FolderKanban, Gauge,
   Kanban, LayoutDashboard, LayoutGrid, ListTodo, PenTool, Plus, Puzzle, Rows3, Settings, Ship, SlidersHorizontal, Star, StarOff, Trash2,
 } from 'lucide-react';
 import { api } from '../api.js';
@@ -236,8 +236,10 @@ function ProjectHead({ project, starred }) {
 function FiltersItem({ projectKey, open, onToggle, starred }) {
   const loc = useLocation();
   const here = `${loc.pathname}${loc.search}`;
-  const sub = (to, name, title) => (
-    <Link key={to} to={to} className={`side-link side-sub-link${here === to ? ' active' : ''}`} aria-current={here === to ? 'page' : undefined} title={title ?? name}>
+  // filters have an icon (a star for starred ones); headings are small capitals with no icon; View all is an action
+  const sub = (to, name, { title, icon: Icon = Filter, starredIcon = false, className = '' } = {}) => (
+    <Link key={to} to={to} className={`side-link side-sub-link${className}${here === to ? ' active' : ''}`} aria-current={here === to ? 'page' : undefined} title={title ?? name}>
+      <span className="side-sub-icon"><Icon size={13} fill={starredIcon ? 'currentColor' : 'none'} /></span>
       <span className="side-link-text">{name}</span>
     </Link>
   );
@@ -249,12 +251,13 @@ function FiltersItem({ projectKey, open, onToggle, starred }) {
       </button>
       <Link to={`/projects/${projectKey}/filters`} className="side-link side-phone-only"><span className="side-icon"><Filter size={17} /></span>Filters</Link>
       <div id="side-filters-list" className="side-sub" hidden={!open} role="group" aria-label="Filters">
-        <div className="side-sub-heading">Starred</div>
-        {starred.length ? starred.map((f) => sub(f.url, f.name, f.project && f.project.key !== projectKey ? `${f.name} · ${f.project.key}` : f.name))
+        <div className="side-sub-heading" role="heading" aria-level={3}>Starred</div>
+        {starred.length ? starred.map((f) => sub(f.url, f.name, { title: f.project && f.project.key !== projectKey ? `${f.name} · ${f.project.key}` : f.name, icon: Star, starredIcon: true, className: ' starred' }))
           : <p className="muted small side-sub-empty">Star a filter to see it here.</p>}
-        <div className="side-sub-heading">Default filters</div>
-        {defaultFilters(projectKey).map((f) => sub(f.url, f.name, f.jql))}
-        {sub(`/projects/${projectKey}/filters`, 'View all filters')}
+        <div className="side-sub-heading" role="heading" aria-level={3}>Default filters</div>
+        {defaultFilters(projectKey).map((f) => sub(f.url, f.name, { title: f.jql }))}
+        <div className="side-sub-sep" />
+        {sub(`/projects/${projectKey}/filters`, 'View all filters', { icon: ArrowRight, className: ' side-sub-all' })}
       </div>
     </>
   );
