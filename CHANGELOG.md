@@ -1,0 +1,29 @@
+# Changelog
+
+Notable changes to Trackr, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/). Each pull request adds its line under **Unreleased**; a release pull request turns that section into the new version (see [CONTRIBUTING.md](./CONTRIBUTING.md)).
+
+When a version changes something to do by hand on the server, its entry says so under **Upgrading**. The database migrates on its own when Trackr starts: back up the `trackr-data` volume first (`scripts/backup.sh`, or **Back Up Trackr** on a Mac).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-16
+
+The first release: everything Trackr has today.
+
+### Added
+- **Issues the way Jira does them.** Projects with keys, epics, stories, tasks, bugs and sub-tasks, every Jira field plus each project's own custom fields, issue links, watchers, attachments, comments with @mentions, time tracking and history.
+- **Boards and planning.** Scrum backlog and active sprint boards, Kanban boards, sprints, and a **timeline** of epics and their issues with drag to reschedule and dependency lines.
+- **Search and reporting.** JQL with saved, starred and shared filters, **Ctrl+K search** across issues, Docs pages, test cases, devices, projects, filters and people, dashboards with 15 gadgets, the sprint report with burndown, velocity, **cumulative flow** and a **control chart**.
+- **Working in bulk and automatically.** **Bulk changes** (edit, change status, move to another project, watch, delete) and **automation rules** (triggers, JQL conditions and actions such as transition, assign, label, comment and email; also on a schedule).
+- **Workflows and screens.** A workflow editor per project and issue type, with conditions, validators and post-assign rules, and field settings for the Create screen and the issue.
+- **Who sees what.** Open, limited and private projects, roles for people and groups, permission schemes with grants to named people and groups, issue security levels, guests and invitations, user types, and an **audit log** of admin changes and sign-ins.
+- **Notifications.** Email notifications with **per-project settings** (who hears about which change) and a **daily digest**, webhooks signed with HMAC-SHA256, and issues and comments created **by email**.
+- **Docs** (Confluence): spaces, a rich editor with live co-editing, templates, versions, comments, restrictions, blogs, analytics and the Confluence REST API.
+- **Built-in apps**: Whiteboards (co-bord), Tests (SparkyTC), Stock (SparkStock) and Insights (ProDash), with one sign-in and one theme.
+- **Sign-in**: passwords, Google and any OpenID Connect provider, Google Workspace group sync, SCIM provisioning, sign-in expiry and limits on password guessing.
+- **Moving in**: Jira CSV import that keeps issue keys, and copying from co-bord and SparkyTC servers.
+- **Running it**: one Docker container, HTTPS with Caddy, a setup screen, backups, a Mac launcher with no terminal, and apps for Android, iOS, macOS and Windows.
+- **APIs**: Jira REST v2 and v3, the Agile API and the Confluence API, so Jira and Confluence tools connect as they are.
+
+[Unreleased]: https://github.com/cesared19/trackr/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/cesared19/trackr/releases/tag/v1.0.0

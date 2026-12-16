@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in Trackr doesn't work as it should
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting it. A video or screenshot and the exact steps make it much faster to fix.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a project's Timeline
+        2. Drag an epic's bar two weeks to the right
+        3. Open the epic
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Attach screenshots or videos here.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Issues, boards and planning
+        - Search, filters and reports
+        - Docs
+        - Whiteboards
+        - Tests or Stock
+        - Sign-in, people and permissions
+        - Settings, email and notifications
+        - The apps (Android, iOS, macOS, Windows)
+        - Installing, updating or backups
+        - The API
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Critical — data is lost, someone sees what they shouldn't, or nobody can work
+        - High — a main task can't be done and there's no workaround
+        - Medium — there's a workaround
+        - Low — cosmetic or minor
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Trackr version
+      description: The release you're using, e.g. 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. iPhone 15, Safari / MacBook, Chrome 131 / Windows app
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: How often it happens, the project or page, error messages, the server's log.
