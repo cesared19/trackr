@@ -38,8 +38,7 @@ export default function SignInSettings() {
   return (
     <div className="signin-settings">
       <p className="muted">
-        Let people sign in with the account they already use. Trackr links someone the first time they sign in, by their verified email address, so
-        existing people keep their work. API tokens keep working for scripts. More about the plan in <code>docs/SSO-PLAN.md</code>.
+        Let people sign in with the account they already use. Existing people are matched by email, and API tokens keep working.
       </p>
       {!data.appUrlOk && (
         <div className="banner">Single sign-on needs Trackr's public address to start with <strong>https://</strong> (it is {data.appUrl} now). Set it in <Link to="/admin/server">Server</Link>.</div>

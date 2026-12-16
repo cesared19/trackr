@@ -25,7 +25,7 @@ export default function ProjectNotifications({ projectKey }) {
   };
   return (
     <div className="notif-scheme">
-      <p className="muted">Who gets an email for each kind of change in this project. Whoever made the change doesn't, nor anyone who can't see the issue or has turned emails off. People @mentioned in a comment always hear about it. Each person can also choose a daily digest in their profile.</p>
+      <p className="muted">Who gets an email for each kind of change. Never the person who made it; always anyone @mentioned.</p>
       <ErrorBanner error={error} />
       <table className="table">
         <thead><tr><th style={{ width: 200 }}>When</th>{data.roles.map((r) => <th key={r.key} className="center">{r.name}</th>)}<th>Groups and people</th></tr></thead>

@@ -10,7 +10,7 @@ import {
   componentOptions, versionOptions,
 } from './IssueFields.jsx';
 import { useFieldMeta, uses, customFieldsFor, severityOptions, editMode } from '../fieldsMeta.js';
-import { Eye, FileText, Flag, Link2, Lock, MoreHorizontal, Paperclip, Plus, X } from 'lucide-react';
+import { ChevronDown, Eye, FileText, Flag, Link2, Lock, MoreHorizontal, Paperclip, Plus, X } from 'lucide-react';
 import { useAssignable } from '../lib/assignable.js';
 import { SecurityLevelButton } from './SecurityLevel.jsx';
 import TransitionDialog from './TransitionDialog.jsx';
@@ -187,7 +187,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
         <div className="issue-side">
           <Dropdown trigger={({ toggle }) => (
             <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle} disabled={!may('transitionIssues')}
-              title={may('transitionIssues') ? undefined : "You don't have permission to move issues in this project"}>{f.status.name} ▾</button>
+              title={may('transitionIssues') ? undefined : "You don't have permission to move issues in this project"}>{f.status.name} <ChevronDown size={14} aria-hidden="true" /></button>
           )}>
             {(transitions ?? []).map((t) => (
               <button key={t.id} data-close className="menu-item" onClick={() => (t.hasScreen ? setMoving(t) : transition(t.id))}>

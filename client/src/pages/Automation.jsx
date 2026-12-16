@@ -51,11 +51,11 @@ export default function Automation({ projectKey }) {
 
   return (
     <div className="automation narrow-col">
-      <p className="muted">Rules do routine work for you: when something happens to an issue (or on a schedule) and it matches a condition, they move, assign, label, comment or email. They act as the <strong>Automation</strong> account; what they change doesn't start other rules, so rules can't loop. Workflow rules on required fields still apply.</p>
+      <p className="muted">Rules act on issues when something happens, or on a schedule. They run as the <strong>Automation</strong> account and don't set each other off.</p>
       <ErrorBanner error={error} />
       <div className="btn-row"><button className="btn btn-primary" onClick={() => setEditing(blank())}><Plus size={15} /> Add rule</button></div>
       {data.rules.length === 0 ? (
-        <div className="empty-state small"><Zap size={28} /><p className="muted">No rules yet. For example: when a bug is created with high priority, assign it to the lead and add a comment; when an issue is done, close its sub-tasks; every Monday, label issues that haven't moved in a month.</p></div>
+        <div className="empty-state small"><Zap size={28} /><p className="muted">No rules yet.</p></div>
       ) : (
         <ul className="rule-list">
           {data.rules.map((r) => (

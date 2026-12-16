@@ -38,7 +38,7 @@ export default function IncomingEmail() {
   return (
     <div className="incoming-email narrow-col">
       <p className="muted">
-        People can file issues and comment by email. Mail to the address below with <code>+KEY</code> before the @ (for example <code>{data.plusExample ?? 'trackr+WEB@example.com'}</code>) becomes an issue in that project: the subject is the summary, the text the description, attachments its files. Replies to Trackr's notifications become comments, since their subject names the issue. Senders are matched to Trackr accounts by address, and need the same rights as on the web.
+        Email <code>{data.plusExample ?? 'trackr+WEB@example.com'}</code> to create an issue in that project; replies to notifications become comments. Senders need a Trackr account with the same rights as on the web.
       </p>
       <ErrorBanner error={error} />
 

@@ -143,8 +143,8 @@ export default function Workflow({ projectKey, canEdit }) {
       <ErrorBanner error={error} />
       {type && !wf.custom && <div className="banner small">{Plural(type)} follow the project's workflow, shown below. Changes saved here give {plural(type)} a workflow of their own.</div>}
       <p className="muted small">
-        {type ? (wf.custom ? `${Plural(type)} have their own workflow.` : '') : wf.custom ? 'This project has its own workflow.' : 'This project uses the default workflow: every status, and any status can move to any other. Change it below to make it the project\'s own.'}
-        {' '}Statuses are the board's columns, in this order; new issues start in the first. Transitions are the moves people can make, on the board and in the issue's status menu; the APIs follow them too.
+        {type ? (wf.custom ? `${Plural(type)} have their own workflow.` : '') : wf.custom ? 'This project has its own workflow.' : 'This project uses the default workflow: any status can move to any other.'}
+        {' '}Statuses are the board's columns; new issues start in the first. Transitions are the moves between them.
       </p>
 
       <h2>Statuses</h2>
