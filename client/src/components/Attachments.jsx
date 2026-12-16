@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Upload } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Modal, formatDate } from './ui.jsx';
@@ -41,7 +42,7 @@ export default function Attachments({ issueKey, onChange, openRef, updated }) {
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); } }}>
       <div className="section-head">
         <h3>Attachments {items?.length ? <span className="muted small">({items.length})</span> : null}</h3>
-        <button className="btn btn-subtle" onClick={() => input.current.click()} disabled={busy} title="Attach files">📎 {busy ? 'Uploading…' : 'Attach'}</button>
+        <button className="btn btn-subtle" onClick={() => input.current.click()} disabled={busy} title="Upload files to this issue" aria-label="Upload attachments"><Upload size={15} /> {busy ? 'Uploading…' : 'Upload'}</button>
         <input ref={input} type="file" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
       </div>
       {items && items.length === 0 && (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, MoreHorizontal, Settings2, X } from 'lucide-react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
@@ -80,7 +81,7 @@ export default function Dashboards() {
           {dash.editable && (editing
             ? <><button className="btn" onClick={() => setAdding(true)}>Add gadget</button><button className="btn btn-primary" onClick={() => setEditing(false)}>Done</button></>
             : <button className="btn" onClick={() => setEditing(true)}>Edit</button>)}
-          <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Dashboard actions">•••</button>}>
+          <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Dashboard actions"><MoreHorizontal size={16} /></button>}>
             {dash.editable && <button data-close className="menu-item" onClick={() => setDetails('edit')}>Rename, layout & sharing</button>}
             <button data-close className="menu-item" onClick={async () => { const d = await api.copyDashboard(dash.id); await loadList(); nav(`/dashboards/${d.id}`); toast('Dashboard copied', 'success'); }}>Copy dashboard</button>
             <button data-close className="menu-item" onClick={() => setDetails('create')}>Create dashboard</button>
@@ -105,10 +106,10 @@ export default function Dashboards() {
                     <div className="gadget-tools">
                       <button className="icon-btn" disabled={ci === 0} onClick={() => move(g, -1, 0)} title="Move left">←</button>
                       <button className="icon-btn" disabled={ci === cols.length - 1} onClick={() => move(g, 1, 0)} title="Move right">→</button>
-                      <button className="icon-btn" disabled={gi === 0} onClick={() => move(g, 0, -1)} title="Move up">↑</button>
-                      <button className="icon-btn" disabled={gi === gs.length - 1} onClick={() => move(g, 0, 1)} title="Move down">↓</button>
-                      <button className="icon-btn" onClick={() => setConfiguring(g)} title="Configure">⚙</button>
-                      <button className="icon-btn" onClick={() => confirm(`Remove "${g.title || GADGETS[g.type].name}"?`) && setGadgets(dash.gadgets.filter((x) => x.id !== g.id))} title="Remove">✕</button>
+                      <button className="icon-btn" disabled={gi === 0} onClick={() => move(g, 0, -1)} title="Move up" aria-label="Move up"><ArrowUp size={15} /></button>
+                      <button className="icon-btn" disabled={gi === gs.length - 1} onClick={() => move(g, 0, 1)} title="Move down" aria-label="Move down"><ArrowDown size={15} /></button>
+                      <button className="icon-btn" onClick={() => setConfiguring(g)} title="Configure" aria-label="Configure"><Settings2 size={15} /></button>
+                      <button className="icon-btn" onClick={() => confirm(`Remove "${g.title || GADGETS[g.type].name}"?`) && setGadgets(dash.gadgets.filter((x) => x.id !== g.id))} title="Remove" aria-label="Remove"><X size={15} /></button>
                     </div>
                   )}
                 </div>

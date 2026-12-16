@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
-import { Flag } from 'lucide-react';
+import { Check, Clock, Flag } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, catKey } from '../components/ui.jsx';
@@ -114,7 +114,7 @@ export default function Board() {
       <div className="page-head">
         <h1>{project.projectTypeKey === 'scrum' ? (sprint ? sprint.name : 'Active sprint') : `${projectKey} board`}</h1>
         <div className="head-actions">
-          {sprint && <span className="muted small">🕑 {daysLeft >= 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : `${-daysLeft} days overdue`}</span>}
+          {sprint && <span className="muted small days-left"><Clock size={14} aria-hidden="true" /> {daysLeft >= 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : `${-daysLeft} days overdue`}</span>}
           {canSprint && sprint && <button className="btn" onClick={() => setCompleting(true)}>Complete sprint</button>}
         </div>
       </div>
@@ -155,7 +155,7 @@ export default function Board() {
             <div className="board-columns-head">
               {statuses.map((s) => {
                 const n = issues.filter((i) => i.fields.status.id === s.id).length;
-                return <div key={s.id} className="board-col-head">{s.name} <span className="muted">{n}</span>{catKey(s) === 'done' && ' ✓'}</div>;
+                return <div key={s.id} className="board-col-head">{s.name} <span className="muted">{n}</span>{catKey(s) === 'done' && <Check size={14} aria-label="Done column" />}</div>;
               })}
             </div>
             {lanes.map((lane) => (

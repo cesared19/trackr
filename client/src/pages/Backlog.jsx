@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Flag } from 'lucide-react';
+import { Flag, MoreHorizontal, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
@@ -79,7 +79,7 @@ export default function Backlog() {
       <div className="toolbar">
         <input className="search-input" placeholder="Search backlog" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className={`chip ${showEpics ? 'on' : ''}`} onClick={() => setShowEpics(!showEpics)}>Epic panel</button>
-        {epicFilter && <button className="chip on" onClick={() => setEpicFilter(null)}>Clear epic filter ✕</button>}
+        {epicFilter && <button className="chip on" onClick={() => setEpicFilter(null)}>Clear epic filter <X size={12} /></button>}
       </div>
 
       <div className="backlog-layout">
@@ -124,7 +124,7 @@ export default function Backlog() {
                   {canSprint && c.sprint?.state === 'active' && <button className="btn" onClick={() => setCompleting(c.sprint)}>Complete sprint</button>}
                   {canSprint && !c.sprint && <button className="btn" onClick={createSprint}>Create sprint</button>}
                   {canWork && c.sprint && (
-                    <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Sprint actions">•••</button>}>
+                    <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Sprint actions"><MoreHorizontal size={16} /></button>}>
                       <button data-close className="menu-item" onClick={() => setEditing(c.sprint)}>Edit sprint</button>
                       {c.sprint.state !== 'active' && <button data-close className="menu-item danger" onClick={async () => {
                         if (!confirm(`Delete ${c.sprint.name}? Its issues will move to the backlog.`)) return;

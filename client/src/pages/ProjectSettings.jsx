@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, UserSelect, formatDate, IssueTypeIcon } from '../components/ui.jsx';
@@ -466,9 +466,9 @@ function OptionsEditor({ value, onChange, disabled, label }) {
           <li key={o}>
             <span>{o}</span>
             {!disabled && <>
-              <button type="button" className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${o} up`}>↑</button>
-              <button type="button" className="icon-btn" disabled={i === value.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${o} down`}>↓</button>
-              <button type="button" className="icon-btn" disabled={value.length === 1} onClick={() => onChange(value.filter((x) => x !== o))} aria-label={`Remove ${o}`}>✕</button>
+              <button type="button" className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${o} up`}><ArrowUp size={15} /></button>
+              <button type="button" className="icon-btn" disabled={i === value.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${o} down`}><ArrowDown size={15} /></button>
+              <button type="button" className="icon-btn" disabled={value.length === 1} onClick={() => onChange(value.filter((x) => x !== o))} aria-label={`Remove ${o}`}><X size={15} /></button>
             </>}
           </li>
         ))}

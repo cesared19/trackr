@@ -251,7 +251,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .avatar-filter { display: flex; }
 .avatar-toggle { border: 2px solid var(--bg); border-radius: 50%; padding: 0; background: none; margin-left: -6px; cursor: pointer; transition: transform .1s; }
 .avatar-toggle:first-child { margin-left: 0; }
-.avatar-toggle:hover { transform: translateY(-2px); }
+.avatar-toggle:hover { box-shadow: 0 0 0 2px var(--border-strong); }
 .avatar-toggle.on { border-color: var(--primary); z-index: 1; }
 
 /* Lozenges (co-bord badges: rounded-full px-2 py-0.5 text-xs font-medium) */
@@ -459,10 +459,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .report-card { background: var(--bg-sunken); border-radius: var(--radius-xl); padding: 6px 20px 18px; margin-bottom: 20px; }
 .stat-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .stat-tile { border-radius: var(--radius-lg); padding: 14px 16px; background: var(--bg-sunken); position: relative; overflow: hidden; }
-.stat-tile::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--todo-fg); }
 .report-card .stat-tile { background: var(--surface); }
-.stat-tile.stat-inprogress::before { background: var(--prog-fg); }
-.stat-tile.stat-done::before { background: var(--done-fg); }
 .stat-label { font-size: 12px; color: var(--text-subtle); font-weight: 600; }
 .stat-value { font-size: 28px; font-weight: 600; letter-spacing: -.02em; color: var(--text-strong); }
 .stat-unit { font-size: 14px; font-weight: 400; color: var(--text-subtle); }
@@ -1592,3 +1589,5 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .perm-grants { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .perm-grants .chip { padding: 3px 6px 3px 10px; font-size: 12px; cursor: default; }
 .perm-grants .select { min-width: 170px; }
+
+.days-left { display: inline-flex; align-items: center; gap: 4px; }

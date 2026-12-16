@@ -68,7 +68,7 @@ await step('Bob, a viewer, sees the issue read-only and can comment', async () =
   await bob.goto(`${B}/browse/PRV-1`);
   await bob.getByRole('note').getByText(/view and comment/).waitFor();
   if (await bob.getByRole('button', { name: 'Attach', exact: true }).count()) throw new Error('Attach shown read-only');
-  if (await bob.getByRole('button', { name: '📎 Attach' }).isVisible()) throw new Error('attachments open read-only');
+  if (await bob.getByRole('button', { name: 'Upload attachments' }).isVisible()) throw new Error('attachments open read-only');
   if (!(await bob.getByRole('combobox', { name: 'Priority' }).isDisabled())) throw new Error('priority editable');
   await bob.getByPlaceholder(/Add a comment/).click();
   await bob.keyboard.type('Can I help with this?');
