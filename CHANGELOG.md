@@ -19,6 +19,7 @@ When a version changes something to do by hand on the server, its entry says so 
 - When Tests or Stock can't start (a part not built, Java missing, or turned off), the server's log says why when it starts, instead of leaving them silently out.
 
 ### Fixed
+- Stock: going back to its home page (**Dashboard**) from another Stock page showed "Something went wrong… Unable to decode turbo-stream response". Trackr now forwards the request for that page's data to Stock. Every page linked from Stock's and Tests' home pages is checked by a new end-to-end suite, `apps-nav`.
 - Label chips are the same height as the epic and status chips next to them, avatars no longer show a halo on grey panels, and their initials are centred.
 - In an issue's details, **Time tracking** lines up with the other values.
 - Timeline: the **Scheduled outside any epic** heading has room on the left and spans the whole row, and it's as tall as the other rows, so the dependency lines drawn below it land on their bars.

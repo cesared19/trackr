@@ -38,13 +38,16 @@ export function mountStock(app) {
     on: { error: (_err, _req, res) => { if (res.writeHead && !res.headersSent) { res.writeHead(502, { 'content-type': 'text/plain' }); res.end("SparkStock's web client can't be reached."); } } },
   });
   app.use((req, res, next) => {
-    if (req.url !== '/sparkstock' && !req.url.startsWith('/sparkstock/') && !req.url.startsWith('/sparkstock?')) return next();
+    // /sparkstock.data is where its Remix router loads the data of its home page
+    if (req.url !== '/sparkstock' && !req.url.startsWith('/sparkstock/') && !req.url.startsWith('/sparkstock?') && !/^\/sparkstock\.data(\?|$)/.test(req.url)) return next();
     if (!builtinStock()) {
       const s = stockState();
       if (s.status === 'starting') return res.status(503).set('retry-after', '5').type('html').send(STARTING);
       return res.status(404).type('text').send(s.error ? `Stock (SparkStock) could not start: ${s.error}` : 'Stock (SparkStock) is not part of this server.');
     }
     if (req.url === '/sparkstock') req.url = '/sparkstock/';
+    // its Remix router asks for the home page's data at /sparkstock.data but only matches it as /sparkstock/.data
+    else if (req.url.startsWith('/sparkstock.data')) req.url = `/sparkstock/.data${req.url.slice('/sparkstock.data'.length)}`;
     return proxy(req, res, next);
   });
 }
