@@ -93,6 +93,10 @@ const RULES = [
   [/^(POST|PUT|DELETE)$/, new RegExp(`^/rest/api/${P}/project/([^/]+)/customfield(?:/(\\d+))?$`), 'Fields', (req, m) => ({ action: `${{ POST: 'Added', PUT: 'Changed', DELETE: 'Deleted' }[req.method]} a project field`, target: m[1], project: m[1], details: show(req.body, ['name', 'type', 'required']) })],
   ['PUT', /^\/rest\/trackr\/1\.0\/project\/([^/]+)\/notifications$/, 'Projects', (req, m) => ({ action: req.body?.reset ? 'Reset the notification settings' : 'Changed the notification settings', target: m[1], project: m[1],
     details: Object.entries(req.body?.events ?? {}).map(([e, l]) => `${e}: ${[].concat(l).join(' ')}`).join('; ') })],
+  ['PUT', /^\/rest\/trackr\/1\.0\/project\/([^/]+)\/sidebar$/, 'Projects', (req, m, res) => ({ action: 'Changed the project sidebar', target: m[1], project: m[1],
+    details: `hidden: ${res.locals.auditBody?.hidden?.join(', ') || 'none'}; shortcuts: ${res.locals.auditBody?.shortcuts?.map((x) => x.name).join(', ') || 'none'}` })],
+  ['PUT', /^\/rest\/trackr\/1\.0\/project\/([^/]+)\/tools$/, 'Projects', (req, m, res) => ({ action: 'Linked the project\'s tools', target: m[1], project: m[1],
+    details: `whiteboards: ${res.locals.auditBody?.whiteboards?.projectId ?? 'none'}; tests: ${res.locals.auditBody?.tests?.code ?? 'none'}` })],
   // Docs
   [/^(PUT|DELETE)$/, /^\/rest\/docs\/1\.0\/spaces\/([^/]+)\/access(?:\/(members|groups)\/(\d+))?$/, 'Docs', (req, m) => ({
     action: !m[2] ? `Made the space ${req.body?.access}` : req.method === 'PUT' ? `Gave ${m[2] === 'members' ? userName(m[3]) : `the group ${groupName(m[3])}`} the ${req.body?.role} role` : `Removed ${m[2] === 'members' ? userName(m[3]) : `the group ${groupName(m[3])}`} from the space`,

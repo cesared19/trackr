@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS dashboards (
 `);
 
 // Additive column migrations for databases created by earlier versions
-function addColumn(table, column, ddl) {
+export function addColumn(table, column, ddl) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column))
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
 }

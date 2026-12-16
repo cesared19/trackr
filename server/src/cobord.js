@@ -17,6 +17,7 @@ import { builtinCobord } from './builtinCobord.js';
 
 export const cobordUrl = () => builtinCobord()?.url ?? (getSetting('cobordUrl') || '').replace(/\/$/, '');
 const ssoSecret = () => builtinCobord()?.secret ?? getSetting('cobordSsoSecret');
+export const cobordSecret = ssoSecret;
 export const cobordEnabled = () => Boolean(cobordUrl() && ssoSecret());
 
 /** The same format co-bord's routes/trackr.ts reads: base64url(JSON).base64url(HMAC-SHA256). */

@@ -1,7 +1,7 @@
 // Saved filters, as in Jira: save a search, star it (favourite), edit it, and share it with everyone, with projects
 // (everyone who can see the project) or with particular people. Jira's paths and shapes, so its clients work too.
 import { Router } from 'express';
-import { db, tx, HttpError } from '../db.js';
+import { db, tx, HttpError, addColumn } from '../db.js';
 import { authenticate } from '../auth.js';
 import { serializeUser, publicUrl } from '../issues.js';
 import { compileJql } from '../jql.js';
@@ -12,6 +12,20 @@ filters.use('/filter', authenticate);
 
 const isAdmin = (u) => u.role === 'admin';
 const projectRow = (id) => db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
+// a filter can belong to a project: it's then listed in that project's sidebar (Filters)
+addColumn('filters', 'project_id', 'INTEGER REFERENCES projects(id) ON DELETE SET NULL');
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Saved in the project, or (from before filters had projects) a JQL that starts with "project = KEY". */
+const inProject = (f, p) => f.project_id === p.id || (f.project_id == null && new RegExp(`^\\s*project\\s*(=|in\\s*\\()\\s*"?${escapeRe(p.key)}"?\\s*\\)?(\\s|$)`, 'i').test(f.jql));
+/** The project a filter is saved in, from a body's "project" (key or id): checked like any project the person opens. */
+function projectFromBody(b, user) {
+  if (!('project' in b)) return undefined;
+  if (b.project == null || b.project === '') return null;
+  const ref = String(b.project?.key ?? b.project?.id ?? b.project);
+  const p = db.prepare('SELECT * FROM projects WHERE key = ? COLLATE NOCASE OR id = ?').get(ref, Number(ref) || -1);
+  if (!p || !can(user, p, 'browse')) throw new HttpError(400, `No project ${ref}.`, { project: 'Choose a project you can see.' });
+  return p.id;
+}
 
 /** SQL (on filters f) for the filters someone may see: theirs, everyone's, shared with them or a project they see. */
 function visibleSql(user) {
@@ -48,6 +62,7 @@ function serializeFilter(f, user) {
     id: String(f.id), name: f.name, description: f.description ?? '', jql: f.jql,
     owner: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(f.owner_id)),
     shared: !!f.shared, // shared with everyone (kept from before sharing could be narrower)
+    project: f.project_id && projectRow(f.project_id) && can(user, projectRow(f.project_id), 'browse') ? { key: projectRow(f.project_id).key, name: projectRow(f.project_id).name } : null,
     sharePermissions,
     favourite: !!db.prepare('SELECT 1 FROM filter_favourites WHERE filter_id = ? AND user_id = ?').get(f.id, user.id),
     favouritedCount: db.prepare('SELECT COUNT(*) AS n FROM filter_favourites WHERE filter_id = ?').get(f.id).n,
@@ -140,7 +155,14 @@ function writeShares(filterId, shares) {
 // every filter you can see (Trackr's client and Jira Server's /filter)
 filters.get('/filter', (req, res) => {
   const v = visibleSql(req.user);
-  res.json(db.prepare(`SELECT f.* FROM filters f WHERE ${v.sql} ORDER BY f.name COLLATE NOCASE`).all(...v.params).map((f) => serializeFilter(f, req.user)));
+  let rows = db.prepare(`SELECT f.* FROM filters f WHERE ${v.sql} ORDER BY f.name COLLATE NOCASE`).all(...v.params);
+  // ?projectKey=: the project's own filters, for its sidebar
+  if (req.query.projectKey) {
+    const p = db.prepare('SELECT * FROM projects WHERE key = ? COLLATE NOCASE').get(String(req.query.projectKey));
+    if (!p || !can(req.user, p, 'browse')) throw new HttpError(404, `No project could be found with key '${req.query.projectKey}'.`);
+    rows = rows.filter((f) => inProject(f, p));
+  }
+  res.json(rows.map((f) => serializeFilter(f, req.user)));
 });
 // starred
 filters.get('/filter/favourite', (req, res) => {
@@ -175,8 +197,8 @@ filters.post('/filter', (req, res) => {
   const b = req.body ?? {};
   const d = readBody(b, req.user, null);
   const id = tx(() => {
-    const info = db.prepare('INSERT INTO filters (owner_id, name, jql, shared, description) VALUES (?,?,?,?,?)')
-      .run(req.user.id, d.name, d.jql, d.shared ?? 0, d.description ?? '');
+    const info = db.prepare('INSERT INTO filters (owner_id, name, jql, shared, description, project_id) VALUES (?,?,?,?,?,?)')
+      .run(req.user.id, d.name, d.jql, d.shared ?? 0, d.description ?? '', projectFromBody(b, req.user) ?? null);
     const fid = Number(info.lastInsertRowid);
     if (d.shares) writeShares(fid, d.shares);
     // a filter you save is starred, so it's in your Filters menu, unless you say otherwise (Jira does the same)
@@ -190,8 +212,9 @@ filters.put('/filter/:id', (req, res) => {
   const f = editableFilter(req.params.id, req.user);
   const d = readBody(req.body ?? {}, req.user, f);
   tx(() => {
-    db.prepare('UPDATE filters SET name = ?, jql = ?, description = ?, shared = ? WHERE id = ?').run(
-      d.name ?? f.name, d.jql ?? f.jql, d.description ?? f.description ?? '', d.shared ?? f.shared, f.id);
+    const pid = projectFromBody(req.body ?? {}, req.user);
+    db.prepare('UPDATE filters SET name = ?, jql = ?, description = ?, shared = ?, project_id = ? WHERE id = ?').run(
+      d.name ?? f.name, d.jql ?? f.jql, d.description ?? f.description ?? '', d.shared ?? f.shared, pid === undefined ? f.project_id : pid, f.id);
     if (d.shares) writeShares(f.id, d.shares);
     if (typeof req.body?.favourite === 'boolean') setFavourite(f.id, req.user.id, req.body.favourite);
   });

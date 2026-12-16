@@ -82,7 +82,7 @@ function searchFilters(user, q, limit) {
 
 // ---------------- Tests and Stock, asked as the person ----------------
 const sessions = new Map(); // user id → { token, until }
-async function sparkyToken(user) {
+export async function sparkyToken(user) {
   const sparky = builtinSparky();
   if (!sparky?.backendUrl) return null;
   const hit = sessions.get(user.id);

@@ -1,7 +1,7 @@
 // Dashboards (/rest/api/2/dashboard) and gadget data (/rest/gadget/1.0/*), modelled on Jira's dashboard gadgets.
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { db, now, HttpError } from '../db.js';
+import { db, now, HttpError, addColumn } from '../db.js';
 import { authenticate } from '../auth.js';
 import { requireFeature } from '../userTypes.js';
 import { serializeUser, serializeIssues } from '../issues.js';
@@ -14,16 +14,24 @@ export const GADGET_TYPES = [
 ];
 const LAYOUTS = ['A', 'AA', 'AB', 'BA', 'AAA'];
 
+import { can } from '../permissions.js';
+
 export const dashboards = Router();
 dashboards.use(authenticate);
 // this router sits on /rest: only its own paths need the Dashboards part
 dashboards.use(['/api/2/dashboard', '/gadget/1.0'], requireFeature('dashboards'));
 
 // ---------------- Dashboards CRUD ----------------
-const serializeDashboard = (d, userId) => ({
+// a dashboard can belong to a project: it's then in the project's sidebar, for everyone who can see the project
+addColumn('dashboards', 'project_id', 'INTEGER REFERENCES projects(id) ON DELETE CASCADE');
+const projectById = (id) => (id ? db.prepare('SELECT * FROM projects WHERE id = ?').get(id) : null);
+const projectByKey = (key) => db.prepare('SELECT * FROM projects WHERE key = ? COLLATE NOCASE').get(String(key));
+const canEditDash = (d, user) => d.owner_id === user.id || user.role === 'admin' || (d.project_id && can(user, projectById(d.project_id), 'admin'));
+const serializeDashboard = (d, user) => ({
   id: String(d.id), name: d.name, description: d.description, layout: d.layout, shared: !!d.shared,
   gadgets: JSON.parse(d.gadgets), owner: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(d.owner_id)),
-  editable: d.owner_id === userId, updated: d.updated_at,
+  editable: canEditDash(d, user), updated: d.updated_at,
+  project: d.project_id ? { key: projectById(d.project_id)?.key, name: projectById(d.project_id)?.name } : null,
 });
 const gid = () => crypto.randomBytes(6).toString('hex');
 
@@ -50,24 +58,46 @@ function ensureDefaultDashboard(userId) {
 }
 
 dashboards.get('/api/2/dashboard', (req, res) => {
+  // ?projectKey=: the project's dashboards (its sidebar); otherwise yours and the shared ones, as before
+  if (req.query.projectKey) {
+    const p = projectByKey(req.query.projectKey);
+    if (!p || !can(req.user, p, 'browse')) throw new HttpError(404, `No project could be found with key '${req.query.projectKey}'.`);
+    const rows = db.prepare('SELECT * FROM dashboards WHERE project_id = ? ORDER BY name COLLATE NOCASE').all(p.id);
+    return res.json({ dashboards: rows.map((d) => serializeDashboard(d, req.user)), gadgetTypes: GADGET_TYPES, canCreate: can(req.user, p, 'browse') });
+  }
   ensureDefaultDashboard(req.user.id);
-  const rows = db.prepare('SELECT * FROM dashboards WHERE owner_id = ? OR shared = 1 ORDER BY owner_id != ?, name').all(req.user.id, req.user.id);
-  res.json({ dashboards: rows.map((d) => serializeDashboard(d, req.user.id)), gadgetTypes: GADGET_TYPES });
+  const rows = db.prepare('SELECT * FROM dashboards WHERE project_id IS NULL AND (owner_id = ? OR shared = 1) ORDER BY owner_id != ?, name').all(req.user.id, req.user.id);
+  res.json({ dashboards: rows.map((d) => serializeDashboard(d, req.user)), gadgetTypes: GADGET_TYPES });
 });
 const getDash = (req, write = false) => {
   const d = db.prepare('SELECT * FROM dashboards WHERE id = ?').get(Number(req.params.id));
-  if (!d || (d.owner_id !== req.user.id && !d.shared)) throw new HttpError(404, 'Dashboard not found.');
-  if (write && d.owner_id !== req.user.id && req.user.role !== 'admin') throw new HttpError(403, 'Only the owner can edit this dashboard. Copy it to make your own.');
+  const visible = d && (d.project_id ? can(req.user, projectById(d.project_id), 'browse') : (d.owner_id === req.user.id || d.shared));
+  if (!visible) throw new HttpError(404, 'Dashboard not found.');
+  if (write && !canEditDash(d, req.user)) throw new HttpError(403, 'Only the owner (or the project\'s admins) can edit this dashboard. Copy it to make your own.');
   return d;
 };
-dashboards.get('/api/2/dashboard/:id', (req, res) => res.json(serializeDashboard(getDash(req), req.user.id)));
+/** A new project dashboard starts with the project's own numbers. */
+const projectGadgets = (key) => [
+  { id: gid(), type: 'pie-chart', column: 0, title: 'Open issues by status', config: { jql: `project = ${key} AND resolution = Unresolved`, statType: 'status' } },
+  { id: gid(), type: 'filter-results', column: 0, title: 'Recently updated', config: { jql: `project = ${key} ORDER BY updated DESC`, maxResults: 10 } },
+  { id: gid(), type: 'created-vs-resolved', column: 1, title: 'Created vs resolved', config: { jql: `project = ${key}`, days: 30, period: 'daily' } },
+  { id: gid(), type: 'pie-chart', column: 1, title: 'Open issues by assignee', config: { jql: `project = ${key} AND resolution = Unresolved`, statType: 'assignee' } },
+];
+dashboards.get('/api/2/dashboard/:id', (req, res) => res.json(serializeDashboard(getDash(req), req.user)));
 dashboards.post('/api/2/dashboard', (req, res) => {
   const b = req.body ?? {};
   if (!String(b.name ?? '').trim()) throw new HttpError(400, 'Dashboard name is required.');
   const layout = LAYOUTS.includes(b.layout) ? b.layout : 'AA';
-  const info = db.prepare('INSERT INTO dashboards (owner_id, name, description, layout, gadgets, shared) VALUES (?,?,?,?,?,?)')
-    .run(req.user.id, b.name.trim(), b.description ?? '', layout, JSON.stringify(validateGadgets(b.gadgets ?? [])), b.shared ? 1 : 0);
-  res.status(201).json(serializeDashboard(db.prepare('SELECT * FROM dashboards WHERE id = ?').get(info.lastInsertRowid), req.user.id));
+  let projectId = null;
+  if (b.projectKey) {
+    const p = projectByKey(b.projectKey);
+    if (!p || !can(req.user, p, 'browse')) throw new HttpError(400, `No project ${b.projectKey}.`);
+    projectId = p.id;
+  }
+  const gadgets = b.gadgets ?? (projectId ? projectGadgets(projectById(projectId).key) : []);
+  const info = db.prepare('INSERT INTO dashboards (owner_id, name, description, layout, gadgets, shared, project_id) VALUES (?,?,?,?,?,?,?)')
+    .run(req.user.id, b.name.trim(), b.description ?? '', layout, JSON.stringify(validateGadgets(gadgets)), b.shared || projectId ? 1 : 0, projectId);
+  res.status(201).json(serializeDashboard(db.prepare('SELECT * FROM dashboards WHERE id = ?').get(info.lastInsertRowid), req.user));
 });
 dashboards.put('/api/2/dashboard/:id', (req, res) => {
   const d = getDash(req, true);
@@ -75,14 +105,14 @@ dashboards.put('/api/2/dashboard/:id', (req, res) => {
   db.prepare('UPDATE dashboards SET name = ?, description = ?, layout = ?, gadgets = ?, shared = ?, updated_at = ? WHERE id = ?').run(
     String(b.name ?? d.name).trim() || d.name, b.description ?? d.description, LAYOUTS.includes(b.layout) ? b.layout : d.layout,
     b.gadgets ? JSON.stringify(validateGadgets(b.gadgets)) : d.gadgets, b.shared === undefined ? d.shared : (b.shared ? 1 : 0), now(), d.id);
-  res.json(serializeDashboard(db.prepare('SELECT * FROM dashboards WHERE id = ?').get(d.id), req.user.id));
+  res.json(serializeDashboard(db.prepare('SELECT * FROM dashboards WHERE id = ?').get(d.id), req.user));
 });
 dashboards.post('/api/2/dashboard/:id/copy', (req, res) => {
   const d = getDash(req);
   const gadgets = JSON.parse(d.gadgets).map((g) => ({ ...g, id: gid() }));
   const info = db.prepare('INSERT INTO dashboards (owner_id, name, description, layout, gadgets) VALUES (?,?,?,?,?)')
     .run(req.user.id, req.body?.name || `Copy of ${d.name}`, d.description, d.layout, JSON.stringify(gadgets));
-  res.status(201).json(serializeDashboard(db.prepare('SELECT * FROM dashboards WHERE id = ?').get(info.lastInsertRowid), req.user.id));
+  res.status(201).json(serializeDashboard(db.prepare('SELECT * FROM dashboards WHERE id = ?').get(info.lastInsertRowid), req.user));
 });
 dashboards.delete('/api/2/dashboard/:id', (req, res) => {
   const d = getDash(req, true);
