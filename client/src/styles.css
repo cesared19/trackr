@@ -1,9 +1,11 @@
 /*
- * Trackr UI — co-bord's look and feel (tonal borderless surfaces, rounder corners, Google Sans Flex,
+ * Trackr UI — co-bord's look and feel (tonal borderless surfaces, rounder corners, IBM Plex Sans,
  * pill navigation, tonal secondary buttons) on Trackr's indigo palette.
  * Dark mode: the .dark class on <html>, chosen with the theme switch (localStorage "theme", shared with co-bord).
  */
-@import '@fontsource-variable/google-sans-flex/rond.css';
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
 
 :root {
   /* Trackr palette */
@@ -63,8 +65,8 @@
   --radius-ctl: .75rem;
   --topbar-h: 56px;
 
-  --font-sans: 'Google Sans Flex Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-family: var(--font-sans);
   font-variation-settings: 'ROND' 100;
   font-size: 14px;
@@ -242,7 +244,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .empty-state .btn { margin-top: 12px; }
 
 /* Avatars & icons */
-.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; flex-shrink: 0; user-select: none; box-shadow: 0 0 0 2px var(--bg); }
+.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; line-height: 1; letter-spacing: .02em; flex-shrink: 0; user-select: none; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar-empty { background: var(--gray-300); color: #fff; }
 .dark .avatar-empty { background: var(--gray-700); }
 .project-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 30%; color: #fff; font-weight: 700; flex-shrink: 0; }
@@ -251,7 +254,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .avatar-filter { display: flex; }
 .avatar-toggle { border: 2px solid var(--bg); border-radius: 50%; padding: 0; background: none; margin-left: -6px; cursor: pointer; transition: transform .1s; }
 .avatar-toggle:first-child { margin-left: 0; }
-.avatar-toggle:hover { transform: translateY(-2px); }
+.avatar-toggle:hover { box-shadow: 0 0 0 2px var(--border-strong); }
 .avatar-toggle.on { border-color: var(--primary); z-index: 1; }
 
 /* Lozenges (co-bord badges: rounded-full px-2 py-0.5 text-xs font-medium) */
@@ -260,7 +263,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .lozenge-inprogress { background: var(--prog-bg); color: var(--prog-fg); }
 .lozenge-done { background: var(--done-bg); color: var(--done-fg); }
 .lozenge-epic { background: var(--epic-bg); color: var(--epic-fg); }
-.label-chip { display: inline-block; background: var(--bg-hover); border-radius: 999px; padding: 1px 9px; font-size: 12px; margin: 0 4px 4px 0; color: var(--text); }
+.label-chip { display: inline-flex; align-items: center; vertical-align: middle; background: var(--bg-hover); border-radius: 999px; padding: 2px 9px; font-size: 12px; line-height: 1.5; margin: 0 4px 4px 0; color: var(--text); } /* the same height as .lozenge, so labels line up with the epic and status chips next to them */
 .issue-key { color: var(--text-subtle); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .issue-key.done { text-decoration: line-through; }
 .points { display: inline-block; min-width: 22px; text-align: center; background: var(--bg-hover); border-radius: 999px; font-size: 12px; padding: 0 7px; }
@@ -459,10 +462,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .report-card { background: var(--bg-sunken); border-radius: var(--radius-xl); padding: 6px 20px 18px; margin-bottom: 20px; }
 .stat-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .stat-tile { border-radius: var(--radius-lg); padding: 14px 16px; background: var(--bg-sunken); position: relative; overflow: hidden; }
-.stat-tile::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--todo-fg); }
 .report-card .stat-tile { background: var(--surface); }
-.stat-tile.stat-inprogress::before { background: var(--prog-fg); }
-.stat-tile.stat-done::before { background: var(--done-fg); }
 .stat-label { font-size: 12px; color: var(--text-subtle); font-weight: 600; }
 .stat-value { font-size: 28px; font-weight: 600; letter-spacing: -.02em; color: var(--text-strong); }
 .stat-unit { font-size: 14px; font-weight: 400; color: var(--text-subtle); }
@@ -796,6 +796,7 @@ pre.secret { background: var(--bg-sunken); padding: 10px 12px; border-radius: va
 .tt-over { position: absolute; inset: 0 0 0 auto; width: 4px; background: var(--danger); }
 .tt-legend { display: flex; justify-content: space-between; gap: 8px; }
 .timetracking .btn-row { margin-top: 2px; }
+.timetracking > :not(.btn-row) { margin-left: 8px; } /* in line with the other values, which sit inside 8px-padded controls */
 .timetracking .btn { display: inline-flex; align-items: center; gap: 4px; }
 .linked-issues .link-group { margin-top: 6px; }
 .linked-issues .link-label { margin: 6px 0 2px 2px; font-weight: 600; text-transform: lowercase; }
@@ -1592,3 +1593,10 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .perm-grants { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .perm-grants .chip { padding: 3px 6px 3px 10px; font-size: 12px; cursor: default; }
 .perm-grants .select { min-width: 170px; }
+
+.days-left { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Profile photo */
+.photo-row { display: flex; align-items: center; gap: 16px; }
+.photo-actions { display: flex; flex-direction: column; gap: 6px; }
+.photo-actions .btn { display: inline-flex; align-items: center; gap: 6px; }

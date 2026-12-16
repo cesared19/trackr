@@ -1,9 +1,12 @@
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+
 /*
- * co-bord inside Trackr: Trackr's palette on co-bord's look (tonal surfaces, radii, Google Sans Flex).
+ * co-bord inside Trackr: Trackr's palette and font (IBM Plex Sans) on co-bord's look (tonal surfaces, radii).
  * The brand scale is Trackr's indigo (#4c3fd1 at 600) and the neutrals are tinted with it instead of crimson.
  * Only applies under html.trackr (set in main.tsx when built with COBORD_BASE=/cobord/).
  */
 html.trackr {
+	--font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 	--color-brand-50: #f3f2fe;
 	--color-brand-100: #ecebfd;
 	--color-brand-200: #d6d3fb;

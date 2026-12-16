@@ -39,7 +39,7 @@ export default function SecurityLevels({ projectKey, canEdit }) {
   return (
     <div className="narrow-col security-levels">
       <p className="muted">
-        Security levels keep some issues to fewer people: a vulnerability for the security team, or HR matters for managers. An issue in a level is seen only by the level's members, and by the project's admins; for everyone else it doesn't exist, in search, boards, links, reports, Docs and email. People choose a level on the issue (the lock next to Watch) if they are in it themselves. Sub-tasks follow their parent. Search them with <code>level = "Name"</code>.
+        Keep some issues to fewer people: only a level's members and the project's admins can see them, anywhere in Trackr. Search with <code>level = "Name"</code>.
       </p>
       <ErrorBanner error={error} />
       {!canEdit && <p className="muted small">Levels you may use here: {data.usable.map((l) => l.name).join(', ') || 'none'}.</p>}

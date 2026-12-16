@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ImageUp, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Modal, formatDate, timeAgo } from '../components/ui.jsx';
@@ -33,6 +34,8 @@ export default function Profile() {
   return (
     <div className="page narrow">
       <div className="profile-head"><Avatar user={user} size={56} /><div><h1>{user.displayName}</h1><div className="muted">{user.emailAddress} · {user.role === 'admin' ? 'Administrator' : 'Member'}</div></div></div>
+
+      <PhotoSection user={user} onChange={(u) => { setUser({ ...user, avatarImage: u.avatarImage, avatarUrls: u.avatarUrls }); loadMeta?.(); }} toast={toast} />
 
       <section className="report-card">
         <h3>Profile</h3>
@@ -83,5 +86,60 @@ export default function Profile() {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** A picture → a 256 × 256 square from its middle, as WebP (PNG where the browser can't make WebP). */
+export async function squarePhoto(file, size = 256) {
+  if (!/^image\/(png|jpeg|webp|gif|avif|bmp)$/.test(file.type)) throw new Error('Choose a PNG, JPEG, WebP or GIF picture.');
+  if (file.size > 20 * 1024 * 1024) throw new Error('That picture is too large (20 MB at most).');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('That file can\'t be opened as a picture.')); i.src = url; });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+    const webp = canvas.toDataURL('image/webp', 0.88);
+    return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/** Profile → Photo: upload a picture (cropped to a square from its middle), or go back to initials. */
+function PhotoSection({ user, onChange, toast }) {
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const pick = async (file) => {
+    if (!file) return;
+    setBusy(true); setError(null);
+    try {
+      onChange(await api.setPhoto(await squarePhoto(file)));
+      toast('Photo saved.', 'success');
+    } catch (e) { setError(e); }
+    setBusy(false);
+  };
+  const remove = async () => {
+    setBusy(true); setError(null);
+    try { onChange(await api.removePhoto()); toast('Photo removed.', 'success'); } catch (e) { setError(e); }
+    setBusy(false);
+  };
+  return (
+    <section className="report-card photo-section">
+      <h3>Photo</h3>
+      <ErrorBanner error={error} />
+      <div className="photo-row">
+        <Avatar user={user} size={72} />
+        <div className="photo-actions">
+          <div className="btn-row">
+            <button type="button" className="btn" disabled={busy} onClick={() => input.current.click()}><ImageUp size={16} /> {user.avatarImage ? 'Change photo' : 'Upload photo'}</button>
+            {user.avatarImage && <button type="button" className="btn btn-subtle" disabled={busy} onClick={remove}><Trash2 size={16} /> Remove</button>}
+          </div>
+          <span className="muted small">Shown next to your name everywhere in Trackr. A square from the middle of the picture is used.</span>
+        </div>
+        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-label="Photo file" onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+      </div>
+    </section>
   );
 }

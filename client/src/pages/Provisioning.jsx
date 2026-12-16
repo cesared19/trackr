@@ -23,9 +23,7 @@ export function Provisioning() {
     <section className="settings-card">
       <h2>Automatic provisioning (SCIM)</h2>
       <p className="muted small">
-        Let your identity provider (Okta, Microsoft Entra ID, OneLogin, JumpCloud…) create Trackr accounts when people join, keep their names and
-        emails up to date, deactivate them when they leave, and push groups. People it creates sign in with single sign-on; groups it pushes are
-        read-only here and can be given project roles like any other.
+        Let your identity provider (Okta, Microsoft Entra ID, OneLogin…) create, update and deactivate accounts, and push groups.
       </p>
       <ErrorBanner error={error} />
       <label htmlFor="scim-base" className="small">SCIM base URL (tenant URL)</label>

@@ -1,6 +1,7 @@
 // Generated avatars, so users, projects, issue types and priorities have the image URLs Jira's API returns.
 import { Router } from 'express';
 import { db } from '../db.js';
+import { readPhoto } from '../avatarPhotos.js';
 
 export const avatars = Router();
 
@@ -26,3 +27,11 @@ avatars.get('/issuetype/:name.svg', (req, res) => { const [c, t] = TYPES[req.par
 const PRIOS = { highest: '#c9372c', high: '#f47230', medium: '#f2a600', low: '#257de0', lowest: '#5b6475' };
 avatars.get('/priority/:name.svg', (req, res) => svg(res, `<circle cx="24" cy="24" r="16" fill="${PRIOS[req.params.name] ?? '#8590a2'}"/>`, 16));
 avatars.get('/status.svg', (_req, res) => svg(res, '<circle cx="24" cy="24" r="16" fill="#8590a2"/>', 16));
+
+// a profile photo: the key in the address is the photo's own, so a new photo gets a new address and this one never changes
+avatars.get('/avatar/:id/photo/:key', (req, res) => {
+  const photo = readPhoto(req.params.id, req.params.key);
+  if (!photo) return res.status(404).type('text').send('No such photo.');
+  res.set('Content-Type', photo.mime).set('Cache-Control', 'public, max-age=31536000, immutable')
+    .set('X-Content-Type-Options', 'nosniff').set('Content-Security-Policy', "default-src 'none'; sandbox").send(photo.data);
+});

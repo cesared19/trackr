@@ -53,7 +53,7 @@ export default function Reports() {
 
       {project.projectTypeKey === 'scrum' && (
         <section className="report-card">
-          <h3>{board.sprint ? `${board.sprint.name}: progress` : 'No active sprint'}</h3>
+          <h3>{board.sprint ? `${board.sprint.name} progress` : 'No active sprint'}</h3>
           {board.sprint && (
             <div className="stat-tiles">
               {[['todo', 'To Do'], ['inprogress', 'In Progress'], ['done', 'Done']].map(([k, label]) => (
@@ -70,7 +70,8 @@ export default function Reports() {
 
       {project.projectTypeKey === 'scrum' && (
         <section className="report-card">
-          <h3>Velocity: story points committed vs completed, last {velocity.sprints.length || 0} sprints</h3>
+          <h3>Velocity</h3>
+          <p className="muted small">Story points committed and completed in the last {velocity.sprints.length || 0} sprints.</p>
           {velocity.sprints.length ? <VelocityChart sprints={velocity.sprints} /> : <p className="muted">Complete a sprint to see velocity.</p>}
         </section>
       )}
@@ -78,7 +79,8 @@ export default function Reports() {
       <FlowReports projectKey={projectKey} version={version} />
 
       <section className="report-card">
-        <h3>Workload: unresolved issues by assignee</h3>
+        <h3>Workload</h3>
+        <p className="muted small">Unresolved issues by assignee.</p>
         <table className="table">
           <thead><tr><th>Assignee</th><th className="num">Issues</th><th className="num">Story points</th><th /></tr></thead>
           <tbody>
@@ -121,13 +123,13 @@ function FlowReports({ projectKey, version }) {
       </div>
       <ErrorBanner error={error} />
       <section className="report-card">
-        <h3>Cumulative flow: issues in each stage, day by day</h3>
-        <p className="muted small">A widening In Progress band means work is piling up; a flat Done band means nothing is finishing. Epics are left out.</p>
+        <h3>Cumulative flow</h3>
+        <p className="muted small">Issues in each stage at the end of each day, epics left out. A widening In Progress band means work is piling up.</p>
         {!cfd ? <Spinner /> : <CumulativeFlowChart data={cfd} />}
       </section>
       <section className="report-card">
         <div className="report-card-head">
-          <h3>Control chart: how long issues take</h3>
+          <h3>Control chart</h3>
           <div className="segmented" role="group" aria-label="Measure">
             <button type="button" className={measure === 'cycle' ? 'active' : ''} aria-pressed={measure === 'cycle'} onClick={() => setMeasure('cycle')}>Cycle time</button>
             <button type="button" className={measure === 'lead' ? 'active' : ''} aria-pressed={measure === 'lead'} onClick={() => setMeasure('lead')}>Lead time</button>

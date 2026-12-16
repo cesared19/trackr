@@ -191,7 +191,7 @@ function LiveEditor({ page, draft, doc, provider }) {
       forgetBlobs(`/rest/docs/1.0/pages/${page.id}/`);
       const content = saved.flatMap((a) => (IMAGE.test(a.mediaType)
         ? [{ type: 'image', attrs: { src: a.url, alt: a.filename } }]
-        : [{ type: 'paragraph', content: [{ type: 'text', text: `📎 ${a.filename}`, marks: [{ type: 'link', attrs: { href: a.url } }] }] }]));
+        : [{ type: 'paragraph', content: [{ type: 'text', text: a.filename, marks: [{ type: 'link', attrs: { href: a.url } }] }] }]));
       const chain = editorRef.current.chain().focus();
       (pos != null ? chain.insertContentAt(pos, content) : chain.insertContent(content)).run();
     } catch (e) { toast(e.message, 'error'); }

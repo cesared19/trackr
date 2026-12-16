@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal, Spinner, UserSelect, formatDate, IssueTypeIcon } from '../components/ui.jsx';
@@ -130,7 +130,7 @@ function Access({ p, setP, canEdit }) {
       <h2>Members</h2>
       <p className="muted small">
         {defaultRole ? `Everyone else counts as a ${defaultRole.toLowerCase()}. ` : 'Nobody else can see the project. '}
-        {ROLES.map(([, l, what]) => `${l} ${what}`).join('; ')}. A group's role reaches everyone in it, including the teams and groups inside it. Someone in several gets the highest role. The project lead and Trackr administrators are always admins.
+        {ROLES.map(([, l, what]) => `${l} ${what}`).join('; ')}. The project lead is always an admin.
       </p>
       {canEdit && (
         <form className="add-member" onSubmit={async (e) => {
@@ -307,9 +307,9 @@ function Screens({ meta, projectKey, canEdit, dirty, onSaved }) {
         </div>
       </div>
       {screen === 'create' ? (
-        <p className="muted small">What each issue type asks for when someone creates an issue, and what waits until the issue exists. <strong>Optional</strong>: on Create and on the issue. <strong>Required</strong>: must be filled in to create the issue, and can't be emptied later. <strong>Issue only</strong>: not on Create; set it on the issue (for example Fix versions, or a root cause found later). A dash means that issue type doesn't use the field (change that in the table above). The Jira API's create metadata and issue creation follow these screens too.</p>
+        <p className="muted small"><strong>Optional</strong>: on Create and on the issue. <strong>Required</strong>: needed to create it. <strong>Issue only</strong>: set once the issue exists. A dash: the type doesn't use the field.</p>
       ) : (
-        <p className="muted small">What can be changed once the issue exists. <strong>Editable</strong>: by anyone who can change the issue. <strong>Read-only</strong>: shown, but changed only through a workflow transition that asks for it (Project settings → Workflow → Rules), or by the project's admins. <strong>Hidden</strong>: not shown on the issue; transitions and admins can still set it. Create follows the Create screen. The API refuses edits these settings don't allow.</p>
+        <p className="muted small"><strong>Editable</strong>: by anyone who can change the issue. <strong>Read-only</strong>: only through a workflow transition, or by admins. <strong>Hidden</strong>: not shown on the issue.</p>
       )}
       {dirty && <div className="banner small">Save or discard the field changes above first.</div>}
       <ErrorBanner error={error} />
@@ -382,7 +382,7 @@ function Fields({ projectKey, canEdit }) {
 
   return (
     <div className="fields-settings">
-      <p className="muted">Choose the fields this project uses and which issue types show them. Turning a field off hides it from the issue screens; values already saved are kept, so you can turn it back on. Summary, description, status, assignee, reporter, sprint and parent are always on. Which fields are required, and which wait until the issue exists, is set per issue type under <a href="#screens">Screens</a>.</p>
+      <p className="muted">The fields this project uses, and which issue types show them. Turning one off keeps its saved values. Required fields are set under <a href="#screens">Screens</a>.</p>
       <ErrorBanner error={error} />
       <section className="settings-card">
         <div className="table-wrap"><table className="table fields-table">
@@ -416,7 +416,7 @@ function Fields({ projectKey, canEdit }) {
           <h2>Project fields</h2>
           {canEdit && <button className="btn" onClick={() => setEditing({})}><Plus size={16} /> Add field</button>}
         </div>
-        <p className="muted small">Fields this project needs that Trackr doesn't have, like "Steps to reproduce", "Customer" or "Team". They show on the issue screens, work in search (<code>"Field name" = value</code>) and in the Jira API as <code>customfield_…</code>.</p>
+        <p className="muted small">Fields Trackr doesn't have, like "Customer" or "Team". Search them with <code>"Field name" = value</code>.</p>
         {meta.custom.length === 0 ? <p className="muted">No project fields yet.</p> : (
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Field</th><th>Type</th><th>Issue types</th><th>Used</th><th /></tr></thead>
@@ -466,9 +466,9 @@ function OptionsEditor({ value, onChange, disabled, label }) {
           <li key={o}>
             <span>{o}</span>
             {!disabled && <>
-              <button type="button" className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${o} up`}>↑</button>
-              <button type="button" className="icon-btn" disabled={i === value.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${o} down`}>↓</button>
-              <button type="button" className="icon-btn" disabled={value.length === 1} onClick={() => onChange(value.filter((x) => x !== o))} aria-label={`Remove ${o}`}>✕</button>
+              <button type="button" className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${o} up`}><ArrowUp size={15} /></button>
+              <button type="button" className="icon-btn" disabled={i === value.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${o} down`}><ArrowDown size={15} /></button>
+              <button type="button" className="icon-btn" disabled={value.length === 1} onClick={() => onChange(value.filter((x) => x !== o))} aria-label={`Remove ${o}`}><X size={15} /></button>
             </>}
           </li>
         ))}

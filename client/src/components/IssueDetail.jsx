@@ -10,7 +10,7 @@ import {
   componentOptions, versionOptions,
 } from './IssueFields.jsx';
 import { useFieldMeta, uses, customFieldsFor, severityOptions, editMode } from '../fieldsMeta.js';
-import { Flag, Link2, Lock, Paperclip, Plus } from 'lucide-react';
+import { ChevronDown, Eye, FileText, Flag, Link2, Lock, MoreHorizontal, Paperclip, Plus, X } from 'lucide-react';
 import { useAssignable } from '../lib/assignable.js';
 import { SecurityLevelButton } from './SecurityLevel.jsx';
 import TransitionDialog from './TransitionDialog.jsx';
@@ -110,9 +110,9 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           {f.flagged && <span className="flag-pill" title="Flagged"><Flag size={14} /> Flagged</span>}
           <SecurityLevelButton projectKey={f.project.key} value={f.security} disabled={readOnly} onChange={(security) => save({ security })} />
           <button className="btn btn-subtle" onClick={async () => { await (watching ? api.unwatch(issue.key) : api.watch(issue.key)); load(); }}
-            title={watching ? 'Stop watching' : 'Start watching'}>👁 {f.watchers.length}</button>
-          <button className="btn btn-subtle" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/browse/${issue.key}`); toast('Link copied'); }}>🔗</button>
-          <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="More actions">•••</button>}>
+            title={watching ? 'Stop watching' : 'Start watching'}><Eye size={15} /> {f.watchers.length}</button>
+          <button className="btn btn-subtle" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/browse/${issue.key}`); toast('Link copied'); }} aria-label="Copy link" title="Copy link"><Link2 size={15} /></button>
+          <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="More actions"><MoreHorizontal size={16} /></button>}>
             {openCreate && f.issuetype.name !== 'Subtask' && f.issuetype.name !== 'Epic' && (
               <button data-close className="menu-item" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}>Create sub-task</button>
             )}
@@ -122,7 +122,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
             {(may('deleteIssues') || (may('deleteOwnIssues') && f.reporter?.accountId === user.accountId)) && <button data-close className="menu-item danger" onClick={del}>Delete</button>}
             {readOnly && <div className="menu-item muted small">You can view and comment only</div>}
           </Dropdown>
-          {onClose && <button className="btn btn-subtle" onClick={onClose} aria-label="Close">✕</button>}
+          {onClose && <button className="btn btn-subtle" onClick={onClose} aria-label="Close"><X size={16} /></button>}
         </div>
       </div>
 
@@ -187,7 +187,7 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
         <div className="issue-side">
           <Dropdown trigger={({ toggle }) => (
             <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle} disabled={!may('transitionIssues')}
-              title={may('transitionIssues') ? undefined : "You don't have permission to move issues in this project"}>{f.status.name} ▾</button>
+              title={may('transitionIssues') ? undefined : "You don't have permission to move issues in this project"}>{f.status.name} <ChevronDown size={14} aria-hidden="true" /></button>
           )}>
             {(transitions ?? []).map((t) => (
               <button key={t.id} data-close className="menu-item" onClick={() => (t.hasScreen ? setMoving(t) : transition(t.id))}>
@@ -607,7 +607,7 @@ function DocPages({ issueKey }) {
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Docs pages" aria-label="Search Docs pages" />
           <ul>
             {found.filter((p) => !pages.some((x) => x.id === p.id)).map((p) => (
-              <li key={p.id}><button type="button" className="menu-item" onClick={() => link(p)}><span aria-hidden="true">{p.emoji || '📄'}</span> {p.title} <span className="muted small">{p.spaceName}</span></button></li>
+              <li key={p.id}><button type="button" className="menu-item" onClick={() => link(p)}><span aria-hidden="true">{p.emoji || <FileText size={14} />}</span> {p.title} <span className="muted small">{p.spaceName}</span></button></li>
             ))}
           </ul>
         </div>
@@ -616,7 +616,7 @@ function DocPages({ issueKey }) {
         <ul>
           {pages.map((p) => (
             <li key={p.id}>
-              <span className="web-link-icon" aria-hidden>{p.emoji || '📄'}</span>
+              <span className="web-link-icon" aria-hidden>{p.emoji || <FileText size={14} />}</span>
               <Link to={p.url}>{p.title}</Link>
               <span className="muted">{p.spaceName} · {p.relation.map((r) => RELATION[r]).join(', ')}</span>
               {p.relation.some((r) => r !== 'mention') && (

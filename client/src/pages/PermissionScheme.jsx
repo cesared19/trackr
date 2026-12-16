@@ -37,7 +37,7 @@ export default function PermissionScheme({ projectKey }) {
   };
   return (
     <div className="narrow-col permission-scheme">
-      <p className="muted">What people may do in the project, by their role in it (set in the Access tab), and named people or groups who may do it too, whatever their role. A grant never lets in anyone who can't see the project. Project admins, and Trackr administrators, can always do everything. The defaults are what Trackr does out of the box; a permission only differs from them where you change it.</p>
+      <p className="muted">What each role may do in this project. A permission can also go to named people or groups. Project admins can always do everything.</p>
       <ErrorBanner error={error} />
       {groups.map((g) => (
         <section key={g} className="settings-card">

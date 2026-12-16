@@ -420,7 +420,7 @@ trackr/
 │   ├── src/notificationScheme.js  who gets which email, per project (the digest is in notify.js)
 │   ├── src/audit.js        the audit log: one middleware that records admin changes and sign-ins
 │   └── test/               node:test suite (Trackr, Jira v3 clients, ProDash)
-├── client/                 React 18 + React Router + Vite, co-bord look (Google Sans Flex, lucide icons)
+├── client/                 React 18 + React Router + Vite, co-bord look (IBM Plex Sans, lucide icons)
 │   └── src/
 │       ├── pages/          Your work, Projects, Board, Backlog, Issues/Search, Reports, Dashboards,
 │       │                   Whiteboards, Insights, People, Filters

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import Select from './Select.jsx';
 
@@ -20,7 +21,7 @@ export function Avatar({ user, size = 24, title }) {
   return (
     <span className="avatar" title={title ?? user.displayName}
       style={{ width: size, height: size, background: user.avatarColor, fontSize: Math.max(9, size * 0.4) }}>
-      {initials}
+      {user.avatarImage ? <img src={user.avatarImage} alt="" loading="lazy" draggable="false" /> : initials}
     </span>
   );
 }
@@ -81,7 +82,7 @@ export function Modal({ title, onClose, children, width = 640, footer }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" style={{ width }} role="dialog" aria-label={title}>
-        {title && <div className="modal-header"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close">✕</button></div>}
+        {title && <div className="modal-header"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>}
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-footer">{footer}</div>}
       </div>

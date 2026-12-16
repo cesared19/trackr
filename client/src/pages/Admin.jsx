@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Mail, Webhook } from 'lucide-react';
 import { NavLink, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
@@ -102,8 +103,7 @@ function Webhooks() {
   if (!hooks) return <Spinner />;
   return (
     <>
-      <p className="muted">Webhooks POST a JSON payload to another system when something happens in Trackr. Use them to connect CI/CD, chat, BI dashboards or internal tools.
-        Each request carries an <code>X-Trackr-Signature: sha256=…</code> HMAC of the body (signed with the webhook secret) and an <code>X-Trackr-Event</code> header. Failed deliveries retry with backoff (1m, 5m, 30m, 2h, 12h).</p>
+      <p className="muted">Send a signed JSON request to another system when something happens in Trackr. Each carries an <code>X-Trackr-Signature</code> header, and failed deliveries are retried.</p>
       <div className="page-head"><span /><button className="btn btn-primary" onClick={() => setEditing({ name: '', url: '', events: ['issue_created', 'issue_updated'], jqlFilter: '', enabled: true })}>Create webhook</button></div>
       <table className="table">
         <thead><tr><th>Name</th><th>URL</th><th>Events</th><th>Filter</th><th>Deliveries</th><th>Status</th><th /></tr></thead>
@@ -213,7 +213,7 @@ function DeliveryLog() {
         <tbody>
           {log.values.map((r) => (
             <tr key={r.id}>
-              <td>{r.kind === 'email' ? '✉ Email' : '⚡ Webhook'}</td>
+              <td className="nowrap">{r.kind === 'email' ? <><Mail size={14} aria-hidden="true" /> Email</> : <><Webhook size={14} aria-hidden="true" /> Webhook</>}</td>
               <td className="small">{r.target}</td>
               <td className="small">{r.description}</td>
               <td>
