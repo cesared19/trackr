@@ -66,6 +66,7 @@ const RULES = [
   // people
   ['POST', new RegExp(`^/rest/api/${P}/user$`), 'People', (req) => ({ action: 'Added a person', target: req.body?.emailAddress, details: show(req.body, ['displayName', 'role', 'userTypeId']) })],
   ['PUT', new RegExp(`^/rest/api/${P}/user/(\\d+)$`), 'People', (req, m) => ({ action: Number(m[1]) === req.user?.id && !('role' in (req.body ?? {})) && !('active' in (req.body ?? {})) ? 'Changed their own profile' : 'Changed a person', target: userName(m[1]), details: show(req.body, ['displayName', 'emailAddress', 'role', 'active', 'userTypeId', 'password']) })],
+  [/^(PUT|DELETE)$/, new RegExp(`^/rest/api/${P}/user/(\\d+)/avatar$`), 'People', (req, m) => ({ action: req.method === 'PUT' ? 'Changed a person\'s photo' : 'Removed a person\'s photo', target: userName(m[1]) })],
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/scim\/v2\/(Users|Groups)(?:\/([^/]+))?$/, 'People', (req, m) => ({ action: `SCIM ${req.method} ${m[1]}`, target: m[2] ? (m[1] === 'Users' ? userName(m[2]) : groupName(m[2])) : (req.body?.userName ?? req.body?.displayName ?? ''), scim: true })],
   [/^(POST|PUT|DELETE)$/, /^\/rest\/trackr\/1\.0\/user-types(?:\/(\d+))?$/, 'People', (req, m) => ({ action: `${{ POST: 'Added', PUT: 'Changed', DELETE: 'Deleted' }[req.method]} a user type`, target: req.body?.name ?? `type ${m[1]}`, details: show(req.body, ['features', 'allFeatures', 'isDefault']) })],
   // groups

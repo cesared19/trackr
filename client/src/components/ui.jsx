@@ -21,7 +21,7 @@ export function Avatar({ user, size = 24, title }) {
   return (
     <span className="avatar" title={title ?? user.displayName}
       style={{ width: size, height: size, background: user.avatarColor, fontSize: Math.max(9, size * 0.4) }}>
-      {initials}
+      {user.avatarImage ? <img src={user.avatarImage} alt="" loading="lazy" draggable="false" /> : initials}
     </span>
   );
 }

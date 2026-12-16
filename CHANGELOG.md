@@ -6,6 +6,18 @@ When a version changes something to do by hand on the server, its entry says so 
 
 ## [Unreleased]
 
+### Added
+- **Profile photos.** Upload a photo in your profile (avatar → Profile → Photo): it's cropped to a square from the middle of the picture and shown next to your name everywhere in Trackr, also to Jira tools through `avatarUrls`. Admins can set someone else's with `PUT /rest/api/2/user/{id}/avatar`.
+
+### Changed
+- Trackr's text is set in IBM Plex Sans, and code and JQL in IBM Plex Mono, also inside Whiteboards. Both fonts are bundled with the app.
+- Interface icons drawn with emoji or text characters (📎, 👁, 🕑, ⚙, ✕, ▾…) are now proper icons, and Reports and settings pages open with shorter explanations.
+- The Attachments section's button is **Upload**, so it no longer has the same name as **Attach** under the issue title.
+
+### Fixed
+- Label chips are the same height as the epic and status chips next to them, avatars no longer show a halo on grey panels, and their initials are centred.
+- In an issue's details, **Time tracking** lines up with the other values.
+
 ## [1.0.0] - 2026-12-16
 
 The first release: everything Trackr has today.

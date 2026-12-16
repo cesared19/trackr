@@ -244,7 +244,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .empty-state .btn { margin-top: 12px; }
 
 /* Avatars & icons */
-.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; flex-shrink: 0; user-select: none; box-shadow: 0 0 0 2px var(--bg); }
+.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; line-height: 1; letter-spacing: .02em; flex-shrink: 0; user-select: none; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar-empty { background: var(--gray-300); color: #fff; }
 .dark .avatar-empty { background: var(--gray-700); }
 .project-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 30%; color: #fff; font-weight: 700; flex-shrink: 0; }
@@ -262,7 +263,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .lozenge-inprogress { background: var(--prog-bg); color: var(--prog-fg); }
 .lozenge-done { background: var(--done-bg); color: var(--done-fg); }
 .lozenge-epic { background: var(--epic-bg); color: var(--epic-fg); }
-.label-chip { display: inline-block; background: var(--bg-hover); border-radius: 999px; padding: 1px 9px; font-size: 12px; margin: 0 4px 4px 0; color: var(--text); }
+.label-chip { display: inline-flex; align-items: center; vertical-align: middle; background: var(--bg-hover); border-radius: 999px; padding: 2px 9px; font-size: 12px; line-height: 1.5; margin: 0 4px 4px 0; color: var(--text); } /* the same height as .lozenge, so labels line up with the epic and status chips next to them */
 .issue-key { color: var(--text-subtle); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .issue-key.done { text-decoration: line-through; }
 .points { display: inline-block; min-width: 22px; text-align: center; background: var(--bg-hover); border-radius: 999px; font-size: 12px; padding: 0 7px; }
@@ -795,6 +796,7 @@ pre.secret { background: var(--bg-sunken); padding: 10px 12px; border-radius: va
 .tt-over { position: absolute; inset: 0 0 0 auto; width: 4px; background: var(--danger); }
 .tt-legend { display: flex; justify-content: space-between; gap: 8px; }
 .timetracking .btn-row { margin-top: 2px; }
+.timetracking > :not(.btn-row) { margin-left: 8px; } /* in line with the other values, which sit inside 8px-padded controls */
 .timetracking .btn { display: inline-flex; align-items: center; gap: 4px; }
 .linked-issues .link-group { margin-top: 6px; }
 .linked-issues .link-label { margin: 6px 0 2px 2px; font-weight: 600; text-transform: lowercase; }
@@ -1593,3 +1595,8 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .perm-grants .select { min-width: 170px; }
 
 .days-left { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Profile photo */
+.photo-row { display: flex; align-items: center; gap: 16px; }
+.photo-actions { display: flex; flex-direction: column; gap: 6px; }
+.photo-actions .btn { display: inline-flex; align-items: center; gap: 6px; }

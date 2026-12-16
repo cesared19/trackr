@@ -12,6 +12,7 @@ import { currentViewer } from '../viewer.js';
 import { identitiesOf } from '../sso.js';
 import { can, permissionsIn, assertProject, assertIssue, assertOwnOrAll, browseSql, issueSeenSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
 import { projectStatuses, transitionsFor, transitionForm } from '../workflows.js';
+import { setPhoto, removePhoto } from '../avatarPhotos.js';
 import { removeStoredFiles } from './attachments.js';
 
 export const api = Router();
@@ -20,6 +21,23 @@ api.use(authenticate);
 // ---------------- Myself & users ----------------
 // with the parts of Trackr this person has (their user type): the web app only loads those
 api.get('/myself', (req, res) => res.json(serializeMe(req.user)));
+// Profile photos: your own, or anyone's for Trackr admins. Body: { image: "data:image/webp;base64,..." }
+const photoTarget = (req, id) => {
+  const target = id === 'me' ? req.user : db.prepare('SELECT * FROM users WHERE id = ?').get(Number(id));
+  if (!target) throw new HttpError(404, 'User not found.');
+  if (target.id !== req.user.id && req.user.role !== 'admin') throw new HttpError(403, 'Only administrators can change someone else\'s photo.');
+  return target;
+};
+api.put(['/myself/avatar', '/user/:id/avatar'], (req, res) => {
+  const target = photoTarget(req, req.params.id ?? 'me');
+  setPhoto(target.id, req.body?.image);
+  res.json(serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(target.id)));
+});
+api.delete(['/myself/avatar', '/user/:id/avatar'], (req, res) => {
+  const target = photoTarget(req, req.params.id ?? 'me');
+  removePhoto(target.id);
+  res.json(serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(target.id)));
+});
 
 api.get('/user/search', (req, res) => {
   const q = `%${req.query.query ?? ''}%`;

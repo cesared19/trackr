@@ -102,6 +102,8 @@ export const api = {
   allUsers: () => request('GET', `${A}/user/search?includeInactive=1&maxResults=1000`),
   createUser: (b) => request('POST', `${A}/user`, b),
   updateUser: (id, b) => request('PUT', `${A}/user/${id}`, b),
+  setPhoto: (image, id = null) => request('PUT', id ? `${A}/user/${enc(id)}/avatar` : `${A}/myself/avatar`, { image }),
+  removePhoto: (id = null) => request('DELETE', id ? `${A}/user/${enc(id)}/avatar` : `${A}/myself/avatar`),
   userTypes: () => request('GET', '/rest/trackr/1.0/user-types'),
   createUserType: (b) => request('POST', '/rest/trackr/1.0/user-types', b),
   saveUserType: (id, b) => request('PUT', `/rest/trackr/1.0/user-types/${id}`, b),
