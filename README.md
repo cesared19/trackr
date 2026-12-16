@@ -187,6 +187,8 @@ The APIs are `GET /rest/trackr/1.0/project/{key}/reports/cumulative-flow?days=` 
 
 Press **Ctrl+K** (⌘K on a Mac) anywhere, or click the search field in the top bar. Results appear as you type: issues (with the matching text highlighted), Docs pages and blog posts, test cases, Stock devices, projects, spaces, saved filters and people. You only see what you may open.
 
+<img src="docs/assets/search-light.jpg" alt="The search palette: issues with the matching word highlighted, and a Docs page" width="70%">
+
 - Arrow keys move through the results and Enter opens one.
 - An issue key such as `WEB-12` goes straight to that issue.
 - The footer links to every matching issue (as a JQL search) and to Docs search.
