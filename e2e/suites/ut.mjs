@@ -81,9 +81,16 @@ await step('admin adds Whiteboards; Bob gets it when he comes back to the tab', 
 });
 await step('admins keep everything', async () => {
   await ada.goto(`${B}/your-work`);
-  await ada.locator('.topnav-links').getByRole('link', { name: 'Tests' }).waitFor();
+  await ada.locator('.topnav-links').getByRole('button', { name: 'Create', exact: true }).waitFor();
   const nav = await ada.locator('.topnav-links').innerText();
-  for (const x of ['Your work', 'Dashboards', 'Docs', 'Whiteboards', 'Tests', 'People', 'Create']) if (!nav.includes(x)) throw new Error(`missing ${x}`);
+  for (const x of ['Your work', 'Projects', 'Docs', 'People', 'Create']) if (!nav.includes(x)) throw new Error(`missing ${x}`);
+  // the tools live in each project's sidebar, and across projects in the Projects menu
+  await ada.locator('.topnav-links').getByRole('button', { name: /Projects/ }).click();
+  for (const x of ['Filters', 'Dashboards', 'Whiteboards', 'Tests']) await ada.locator('.dropdown-menu').getByRole('link', { name: x, exact: true }).waitFor();
+  await ada.keyboard.press('Escape');
+  await ada.goto(`${B}/projects/SDCB/summary`);
+  const side = ada.getByRole('complementary', { name: 'Project' });
+  for (const x of ['Summary', 'Timeline', 'Backlog', 'Calendar', 'List', 'Releases', 'Filters', 'Dashboards', 'Docs', 'Whiteboards', 'Tests']) await side.getByRole('link', { name: x, exact: true }).waitFor();
 });
 await step('on a phone, Bob\'s menu has only his parts', async () => {
   const ph = await login(await b.newContext({ ...devices['iPhone 13'] }), 'bob@x.io', 'password2');

@@ -200,7 +200,7 @@ export default function IssueNavigator({ scoped }) {
           )}
         </>
       )}
-      {saving && <FilterForm jql={jql} filter={saving === 'edit' ? filter : null} copyOf={saving === 'copy' ? filter : null} onClose={() => setSaving(false)}
+      {saving && <FilterForm jql={jql} project={scoped ? projectKey : undefined} filter={saving === 'edit' ? filter : null} copyOf={saving === 'copy' ? filter : null} onClose={() => setSaving(false)}
         onSaved={(f) => { setSaving(false); setFilter(f); toast(`Filter "${f.name}" saved.`, 'success'); if (saving !== 'edit') setParams({ jql, filter: f.id }); }} />}
       {bulk && <BulkChange keys={[...picked]} onClose={() => setBulk(false)} onDone={() => { setBulk(false); setPicked(new Set()); setReload((n) => n + 1); }} />}
       <IssueModal />

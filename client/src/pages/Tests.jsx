@@ -7,11 +7,12 @@ import { ErrorBanner, Spinner } from '../components/ui.jsx';
  * Test management: SparkyTC, built in. Its own web client (served at /sparkytc/) in a frame inside Trackr's shell,
  * signed in with the Trackr session through a one-minute ticket. /tests/<path> opens that SparkyTC page.
  */
-export default function Tests() {
+export default function Tests({ target }) {
   const location = useLocation();
   const [state, setState] = useState({ loading: true });
   const rest = location.pathname.replace(/^\/tests/, '') || '/';
-  const next = `/sparkytc${rest}${location.search}${location.hash}`;
+  // `target`: a page inside SparkyTC to open instead (a project's own Tests: /projects/<code>)
+  const next = target ? `/sparkytc${target}` : `/sparkytc${rest}${location.search}${location.hash}`;
 
   useEffect(() => {
     let alive = true;

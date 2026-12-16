@@ -51,12 +51,12 @@ Trackr works the way Jira does, so anyone who has used Jira can find their way a
 | Kanban board | Continuous-flow board for non-sprint projects |
 | Issue view | `/browse/WEB-12` or the `?selectedIssue=` modal on boards, with inline editing, sub-tasks/child issues, comments, History tab |
 | JQL | Advanced search with `AND/OR/NOT`, `=, !=, ~, IN, IS EMPTY, >, <`, `ORDER BY`, `currentUser()`, `openSprints()`, `startOfWeek()`, relative dates (`-7d`)… plus a Basic mode |
-| Filters | Save a search as a filter, star it (starred filters are in the **Filters** menu), edit it or **Save as** a copy, and share it with everyone, with projects or with particular people. `filter = "name"` in JQL. CSV export |
+| Filters | Save a search as a filter, star it (starred ones are marked on **Filters**, in each project's sidebar or across projects under **Projects**), edit it or **Save as** a copy, and share it with everyone, with projects or with particular people. `filter = "name"` in JQL. CSV export |
 | Your work | Assigned to me / Worked on / Watching |
 | Attachments | **Attach** under the issue title, drag-and-drop or paste onto any issue, on Create issue and on comments, image thumbnails and preview, download, delete (25 MB default limit) |
 | Email notifications | Assignee, reporter and watchers are emailed on create, edit, transition, assign, comment and attachment. @mention by email (`@sam@example.com`) notifies and adds a watcher. Users can opt out. |
 | Sprint report | Same sections as Jira: burndown with guideline (story points or issue count), completed, not completed, completed outside the sprint, removed, `*` for issues added after start, estimate changes shown as `3 → 5`, full event log |
-| Dashboards | Multiple dashboards per user, 5 layouts, share or copy. Gadgets: Filter results, Assigned to me, Watched issues, Activity stream, Pie chart, Issue statistics, Two-dimensional filter statistics, Created vs. resolved, Recently created, Average age, Resolution time, Sprint burndown, Sprint health, Days remaining, Text |
+| Dashboards | Per project (in its sidebar, starting with the project's status, activity, created vs resolved and workload, visible to everyone in the project) or personal, under **Projects → Across projects**. Multiple dashboards, 5 layouts, share or copy. Gadgets: Filter results, Assigned to me, Watched issues, Activity stream, Pie chart, Issue statistics, Two-dimensional filter statistics, Created vs. resolved, Recently created, Average age, Resolution time, Sprint burndown, Sprint health, Days remaining, Text |
 | Reports | Sprint report, velocity (committed vs completed), sprint progress, team workload |
 | Integrations | Outgoing webhooks (signed with HMAC-SHA256, event and JQL filters, retries with backoff, delivery log) and personal API tokens for scripts |
 | Docs (Confluence) | **Docs** in the top bar (`/wiki`): spaces with a page tree (drag to move or reorder), templates (meeting notes, requirements, decision, retrospective, how-to, troubleshooting, project plan, release notes, plus your own), a rich editor (type `/` for headings, tables, action items, info/note/success/warning/error panels, status lozenges, dates, expand sections, code with highlighting, table of contents, child pages, images and files, `@` mentions), live Trackr issues and JQL issue tables on pages, **live co-editing** (several people type on the same page at once and see each other's cursors with names; **Edit** becomes **Join editing** while someone is on it; unpublished changes are kept for everyone until someone publishes), drafts saved as you type, version history with compare and restore, page and inline comments (select text → **Comment**, resolve), **Create issue** from selected text, labels, likes, stars, watching (emails), view and edit restrictions, copy and move, trash, search with highlights, and export to PDF, Word, HTML and Markdown. Issues list the pages that mention them, were created from them or are linked to them. Spaces can be linked to a project, which then shows **Docs** in its sidebar. Each space has a **Blog** (dated posts, newest first, outside the page tree, with the same editor, comments, likes and live editing; **Follow the blog** emails each new post without the space's page changes, and **Feed** gives a private RSS address for feed readers) and **Analytics** (views and readers per day, the most read pages and posts, who wrote most; views from before per-day counting are placed on each reader's last visit and marked as estimates); each page's ••• → **Analytics** shows its views, and to its editors who read it. The Confluence API has blog posts (`type=blogpost`, `/wiki/api/v2/blogposts`) and `/wiki/rest/api/analytics/content/{id}/views` and `/viewers` |
@@ -140,6 +140,16 @@ The workflow and its rules are enforced everywhere an issue changes status: the 
 - **Then**: move the issue to a status, assign it (to its reporter, whoever triggered the rule, someone, or nobody), set its priority, add or remove a label, set its due date some days ahead, add a comment, move its sub-tasks, move its parent once all its sub-tasks are done, or send an email (to the assignee, reporter, watchers or an address). Comments and emails can use `{{issue.key}}`, `{{issue.summary}}`, `{{issue.status}}`, `{{issue.type}}`, `{{issue.assignee}}`, `{{issue.reporter}}`, `{{issue.url}}` and `{{actor}}`.
 
 Rules act as the built-in **Automation** account, so their changes show in history and notifications like anyone's, and workflow validators still apply. A failing action undoes its whole run. What a rule changes never starts another rule, so rules can't loop. Each rule has an on/off switch, **Run now** (on an issue, or for a scheduled rule on what its JQL finds) and a **run log** of what it did, didn't match or failed at.
+
+### Project sidebar
+
+Each project's left bar has everything about it, so getting back to the active sprint is one click from anywhere in the project:
+
+- **Planning**: Summary (status, priority, types and workload at a glance, plus recent activity), Timeline, Backlog (Scrum), Active sprint or Kanban board, Calendar (issues by due date), List, Reports, Releases and Components.
+- **Tools**: Insights, Filters and Dashboards of the project, its Docs space, and its own Whiteboards (a co-bord project) and Tests (a SparkyTC project). A project admin links these the first time they're opened, to a new project made for it or one that exists, or later in **Project settings → Features**.
+- **Shortcuts**: links a project admin adds for everyone (a repository, a runbook page).
+
+**Customize sidebar** at its foot lets each person reorder items and hide the ones they don't use, for themselves; **Reset mine** puts them back. Project admins also turn items **On** or **Off** for everyone in the project. Filters, dashboards, whiteboards and tests across all projects stay under **Projects → Across projects** in the top bar.
 
 ### Timeline
 
@@ -419,14 +429,15 @@ trackr/
 │   ├── src/search.js       Ctrl+K search: issue full-text index (SQLite FTS5), Docs, Tests, Stock, people
 │   ├── src/notificationScheme.js  who gets which email, per project (the digest is in notify.js)
 │   ├── src/audit.js        the audit log: one middleware that records admin changes and sign-ins
+│   ├── src/projectSidebar.js  the project sidebar: items, per-person order, project On/Off, shortcuts, linked tools
 │   └── test/               node:test suite (Trackr, Jira v3 clients, ProDash)
 ├── client/                 React 18 + React Router + Vite, co-bord look (IBM Plex Sans, lucide icons)
 │   └── src/
 │       ├── pages/          Your work, Projects, Board, Backlog, Issues/Search, Reports, Dashboards,
-│       │                   Whiteboards, Insights, People, Filters
+│       │                   Whiteboards, Insights, People, Filters; ProjectPages (Summary, Calendar, project tools)
 │       ├── docs/           Docs UI: TipTap editor and its blocks, space tree, page view, history, search
 │       ├── insights/       ProDash's dashboard UI
-│       └── components/     Layout (header + project sidebar), IssueDetail, CreateIssueModal, UI kit
+│       └── components/     Layout (header), ProjectSidebar, IssueDetail, CreateIssueModal, UI kit
 ├── cobord/                 co-bord (server: Fastify + Yjs on Postgres or embedded PGlite; client built for /cobord/)
 ├── sparkytc/               SparkyTC (service: Spring Boot + Kotlin on PostgreSQL; client: React Router, built for /sparkytc/)
 ├── sparkstock/             SparkStock (service: Spring Boot + Kotlin, its database in SparkyTC's PostgreSQL; client: Remix, built for /sparkstock/)

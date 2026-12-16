@@ -7,12 +7,13 @@ import { ErrorBanner, Spinner } from '../components/ui.jsx';
  * co-bord, built in: its own client (served at /cobord/) in a frame inside Trackr's shell, signed in with the
  * Trackr session through a one-minute ticket. /whiteboards/boards/<id> opens a board directly.
  */
-export default function Whiteboards() {
+export default function Whiteboards({ target }) {
   const location = useLocation();
   const [state, setState] = useState({ loading: true });
   const frame = useRef(null);
   const rest = location.pathname.replace(/^\/whiteboards/, '') || '/';
-  const next = `/cobord${rest}${location.search}`;
+  // `target`: a page inside co-bord to open instead (a project's own Whiteboards: /projects/<id>)
+  const next = target ? `/cobord${target}` : `/cobord${rest}${location.search}`;
 
   useEffect(() => {
     let alive = true;

@@ -14,9 +14,10 @@ import SecurityLevels from './SecurityLevels.jsx';
 import PermissionScheme from './PermissionScheme.jsx';
 import Automation from './Automation.jsx';
 import AuditLog from './AuditLog.jsx';
+import { ProjectFeatures } from './ProjectPages.jsx';
 import ProjectNotifications from './ProjectNotifications.jsx';
 
-const TABS = [['details', 'Details'], ['access', 'Access'], ['permissions', 'Permissions'], ['workflow', 'Workflow'], ['automation', 'Automation'], ['notifications', 'Notifications'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions'], ['audit', 'Audit log']];
+const TABS = [['details', 'Details'], ['features', 'Features'], ['access', 'Access'], ['permissions', 'Permissions'], ['workflow', 'Workflow'], ['automation', 'Automation'], ['notifications', 'Notifications'], ['security', 'Security'], ['fields', 'Fields'], ['components', 'Components'], ['versions', 'Versions'], ['audit', 'Audit log']];
 const TYPES = ['Epic', 'Story', 'Task', 'Bug', 'Subtask'];
 const typeLabel = (t) => (t === 'Subtask' ? 'Sub-task' : t);
 const CUSTOM_TYPES = {
@@ -72,6 +73,7 @@ export default function ProjectSettings() {
       {tab === 'components' && <Components projectKey={p.key} canEdit={canEdit} />}
       {tab === 'versions' && <Versions projectKey={p.key} canEdit={canEdit} />}
       {tab === 'notifications' && (canEdit ? <ProjectNotifications projectKey={p.key} /> : <p className="muted">Only the project's admins change who gets notified.</p>)}
+      {tab === 'features' && <ProjectFeatures projectKey={p.key} />}
       {tab === 'audit' && (canEdit ? <AuditLog projectKey={p.key} /> : <p className="muted">Only the project's admins see its audit log.</p>)}
     </div>
   );
@@ -527,7 +529,7 @@ function CustomFieldForm({ projectKey, field, onClose, onSaved }) {
   );
 }
 
-function Components({ projectKey, canEdit }) {
+export function Components({ projectKey, canEdit }) {
   const { toast } = useApp();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState(null);
@@ -595,7 +597,7 @@ function LeadName({ id }) {
   return u ? u.displayName : <span className="muted">—</span>;
 }
 
-function Versions({ projectKey, canEdit }) {
+export function Versions({ projectKey, canEdit }) {
   const { toast } = useApp();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState(null);

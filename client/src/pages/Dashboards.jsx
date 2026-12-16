@@ -10,7 +10,9 @@ const LAYOUTS = { A: [1], AA: [1, 1], AB: [1, 2], BA: [2, 1], AAA: [1, 1, 1] };
 const LAYOUT_NAMES = { A: 'One column', AA: 'Two equal columns', AB: 'Narrow + wide', BA: 'Wide + narrow', AAA: 'Three columns' };
 
 export default function Dashboards() {
-  const { dashboardId } = useParams();
+  const { dashboardId, projectKey } = useParams();
+  // in a project (its sidebar → Dashboards): the project's dashboards, under /projects/KEY/dashboards
+  const root = projectKey ? `/projects/${projectKey}/dashboards` : '/dashboards';
   const nav = useNavigate();
   const { toast } = useApp();
   const [list, setList] = useState(null);
@@ -22,7 +24,7 @@ export default function Dashboards() {
   const [details, setDetails] = useState(null); // 'create' | 'edit'
   const [refresh, setRefresh] = useState(0);
 
-  const loadList = useCallback(() => api.dashboards().then((r) => setList(r.dashboards)), []);
+  const loadList = useCallback(() => api.dashboards(projectKey).then((r) => setList(r.dashboards)), [projectKey]);
   useEffect(() => { loadList(); }, [loadList]);
   useEffect(() => {
     if (!dashboardId) return;
@@ -38,7 +40,18 @@ export default function Dashboards() {
   const setGadgets = (gadgets) => save({ gadgets });
 
   if (!list) return <div className="page"><Spinner /></div>;
-  if (!dashboardId) return <Navigate to={`/dashboards/${list[0].id}`} replace />;
+  if (!dashboardId && !list.length) {
+    return (
+      <div className="page">
+        <h1>Dashboards</h1>
+        <div className="empty-state"><p>This project has no dashboards yet. A new one starts with the project's status, recent work, created vs resolved and workload.</p>
+          <button type="button" className="btn btn-primary" onClick={() => setDetails('create')}>Create dashboard</button></div>
+        {details && <DashboardDetails mode="create" projectKey={projectKey} onClose={() => setDetails(null)}
+          onSaved={async (d) => { setDetails(null); await loadList(); nav(`${root}/${d.id}`); }} />}
+      </div>
+    );
+  }
+  if (!dashboardId) return <Navigate to={`${root}/${list[0].id}`} replace />;
   if (error) return <div className="page"><ErrorBanner error={error} /></div>;
   if (!dash) return <div className="page"><Spinner /></div>;
 
@@ -66,7 +79,7 @@ export default function Dashboards() {
           <Dropdown trigger={({ toggle }) => <button className="dash-picker" onClick={toggle}><h1>{dash.name}</h1> <span className="muted">▾</span></button>}>
             <div className="menu-heading">Dashboards</div>
             {list.map((d) => (
-              <button key={d.id} data-close className="menu-item" onClick={() => nav(`/dashboards/${d.id}`)}>
+              <button key={d.id} data-close className="menu-item" onClick={() => nav(`${root}/${d.id}`)}>
                 {d.name} {!d.editable && <span className="muted small">· {d.owner?.displayName}</span>}{d.shared && <span className="muted small"> · shared</span>}
               </button>
             ))}
@@ -83,12 +96,12 @@ export default function Dashboards() {
             : <button className="btn" onClick={() => setEditing(true)}>Edit</button>)}
           <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Dashboard actions"><MoreHorizontal size={16} /></button>}>
             {dash.editable && <button data-close className="menu-item" onClick={() => setDetails('edit')}>Rename, layout & sharing</button>}
-            <button data-close className="menu-item" onClick={async () => { const d = await api.copyDashboard(dash.id); await loadList(); nav(`/dashboards/${d.id}`); toast('Dashboard copied', 'success'); }}>Copy dashboard</button>
+            <button data-close className="menu-item" onClick={async () => { const d = await api.copyDashboard(dash.id); await loadList(); nav(`${root}/${d.id}`); toast('Dashboard copied', 'success'); }}>Copy dashboard</button>
             <button data-close className="menu-item" onClick={() => setDetails('create')}>Create dashboard</button>
             {dash.editable && list.filter((d) => d.editable).length > 1 && (
               <button data-close className="menu-item danger" onClick={async () => {
                 if (!confirm(`Delete dashboard "${dash.name}"?`)) return;
-                await api.deleteDashboard(dash.id); await loadList(); nav('/dashboards');
+                await api.deleteDashboard(dash.id); await loadList(); nav(root);
               }}>Delete dashboard</button>
             )}
           </Dropdown>
@@ -136,8 +149,8 @@ export default function Dashboards() {
           onSave={(g) => { setConfiguring(null); setGadgets(dash.gadgets.map((x) => (x.id === g.id ? g : x))); }} />
       )}
       {details && (
-        <DashboardDetails mode={details} dash={details === 'edit' ? dash : null} onClose={() => setDetails(null)}
-          onSaved={async (d) => { setDetails(null); await loadList(); if (details === 'create') nav(`/dashboards/${d.id}`); else setDash(d); }} />
+        <DashboardDetails mode={details} dash={details === 'edit' ? dash : null} projectKey={projectKey} onClose={() => setDetails(null)}
+          onSaved={async (d) => { setDetails(null); await loadList(); if (details === 'create') nav(`${root}/${d.id}`); else setDash(d); }} />
       )}
     </div>
   );
@@ -171,12 +184,12 @@ function ConfigureGadget({ gadget, onClose, onSave }) {
   );
 }
 
-function DashboardDetails({ mode, dash, onClose, onSaved }) {
+function DashboardDetails({ mode, dash, projectKey, onClose, onSaved }) {
   const [f, setF] = useState({ name: dash?.name ?? '', description: dash?.description ?? '', layout: dash?.layout ?? 'AA', shared: dash?.shared ?? false });
   const [error, setError] = useState(null);
   const submit = async (e) => {
     e.preventDefault();
-    try { onSaved(mode === 'create' ? await api.createDashboard(f) : await api.updateDashboard(dash.id, f)); } catch (err) { setError(err); }
+    try { onSaved(mode === 'create' ? await api.createDashboard({ ...f, ...(projectKey ? { projectKey } : {}) }) : await api.updateDashboard(dash.id, f)); } catch (err) { setError(err); }
   };
   return (
     <Modal title={mode === 'create' ? 'Create dashboard' : 'Dashboard details'} onClose={onClose} width={520}

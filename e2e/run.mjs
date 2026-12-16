@@ -49,6 +49,7 @@ const SUITES = [
   ['security', 'issue security levels: who sees an issue'],
   ['permscheme', 'permission schemes: what each role may do'],
   ['ut', 'user types: what each kind of person sees'],
+  ['sidebar', 'the project sidebar: customise it, project filters, dashboards, tools'],
   ['invite', 'inviting guests and members by email'],
   ['email-in', 'issues and comments from incoming email'],
   ['stock', 'Stock (SparkStock) inside Trackr'],

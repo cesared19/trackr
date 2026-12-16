@@ -82,7 +82,7 @@ await step('Bob, a viewer, sees the issue read-only and can comment', async () =
   await bob.keyboard.press('Escape'); await bob.keyboard.press('Escape');
 });
 
-await step('Bob saves a filter, shares it with Ada; it is starred in his Filters menu', async () => {
+await step('Bob saves a filter, shares it with Ada; it is starred on his Filters page', async () => {
   await bob.goto(`${B}/issues?jql=${encodeURIComponent('project = SDCB ORDER BY created DESC')}`);
   await bob.getByRole('button', { name: 'Save filter' }).click();
   await bob.getByLabel('Name').fill("Bob's SDCB");
@@ -95,10 +95,13 @@ await step('Bob saves a filter, shares it with Ada; it is starred in his Filters
   await bob.getByRole('button', { name: 'Save', exact: true }).click();
   await bob.getByRole('heading', { name: "Bob's SDCB" }).waitFor();
   await bob.getByRole('button', { name: /Unstar Bob's SDCB/ }).waitFor();
-  await bob.getByRole('button', { name: /^Filters/ }).click();
-  await bob.getByText('Starred filters').waitFor();
+  const url = bob.url();
+  await bob.goto(`${B}/filters`);
+  await bob.getByRole('heading', { name: 'Filters' }).waitFor();
+  await bob.getByRole('link', { name: "Bob's SDCB" }).first().waitFor();
   await bob.screenshot({ path: `${D}/perm-6-menu.png` });
-  await bob.getByRole('link', { name: "Bob's SDCB" }).click();
+  await bob.goto(url);
+  await bob.getByRole('heading', { name: "Bob's SDCB" }).waitFor();
 });
 
 await step('Bob changes the search and saves the change to his filter', async () => {

@@ -1,32 +1,15 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
-  BarChart3, ChartGantt, ChevronDown, Columns3, Gauge, Kanban, LayoutDashboard, ListTodo, LogOut, Menu, Monitor, Moon,
-  BookOpen, FlaskConical, Package, PenTool, Search, Settings, Star, Sun, UserRound, Users, X, Rows3, Briefcase, Server,
+  ChevronDown, Columns3, LayoutDashboard, LogOut, Menu, Monitor, Moon, BookOpen, FlaskConical, Package, PenTool, Search, Settings, Sun, UserRound, Users, X, Briefcase, Server,
 } from 'lucide-react';
 import { useApp } from '../App.jsx';
 import { api, docsApi } from '../api.js';
 import { useTheme } from '../lib/theme.js';
 import SearchPalette from './SearchPalette.jsx';
+import ProjectSidebar from './ProjectSidebar.jsx';
 import { Avatar, Dropdown } from './ui.jsx';
 
-/** Your starred filters, at the top of the Filters menu (loaded each time it opens). */
-function StarredFilters() {
-  const [list, setList] = useState(null);
-  useEffect(() => { api.starredFilters().then(setList).catch(() => setList([])); }, []);
-  if (!list?.length) return null;
-  return (
-    <>
-      <div className="menu-heading">Starred filters</div>
-      {list.slice(0, 12).map((f) => (
-        <Link key={f.id} data-close to={`/issues?jql=${encodeURIComponent(f.jql)}&filter=${f.id}`} className="menu-item">
-          <Star size={14} fill="currentColor" className="star-icon" /> {f.name}
-        </Link>
-      ))}
-      <div className="menu-sep" />
-    </>
-  );
-}
 
 export function Logo() {
   return (
@@ -57,12 +40,6 @@ export function ThemeSwitch() {
   );
 }
 
-const FILTERS = [
-  ['My open issues', 'assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC'],
-  ['Reported by me', 'reporter = currentUser() ORDER BY created DESC'],
-  ['All issues', 'ORDER BY updated DESC'],
-  ['Updated recently', 'updated >= -1w ORDER BY updated DESC'],
-];
 const jqlLink = (jql) => `/issues?jql=${encodeURIComponent(jql)}`;
 
 // Inside the desktop app (Electron preload) or the iOS/Android app (Capacitor): offer to switch servers.
@@ -146,23 +123,18 @@ export default function Layout() {
             ))}
             <div className="menu-sep" />
             <Link data-close to="/projects" className="menu-item">View all projects</Link>
+            {(can('filters') || can('dashboards') || can('whiteboards') || hasTests) && <div className="menu-heading">Across projects</div>}
+            {can('filters') && <Link data-close to="/filters" className="menu-item">Filters</Link>}
+            {can('filters') && <Link data-close to="/issues" className="menu-item">Search all issues</Link>}
+            {can('dashboards') && <Link data-close to="/dashboards" className="menu-item">Dashboards</Link>}
+            {can('whiteboards') && <Link data-close to="/whiteboards" className="menu-item">Whiteboards</Link>}
+            {hasTests && <Link data-close to="/tests" className="menu-item">Tests</Link>}
           </Dropdown>}
-          {can('filters') && <Dropdown trigger={({ toggle, open }) => (
-            <button className={`navbtn ${open ? 'active' : ''}`} onClick={toggle} aria-haspopup="menu">
-              Filters <ChevronDown size={14} />
-            </button>
-          )}>
-            <StarredFilters />
-            <div className="menu-heading">Default filters</div>
-            {FILTERS.map(([label, jql]) => <Link key={label} data-close to={jqlLink(jql)} className="menu-item">{label}</Link>)}
-            <div className="menu-sep" />
-            <Link data-close to="/issues" className="menu-item">Advanced issue search</Link>
-            <Link data-close to="/filters" className="menu-item">View all filters</Link>
-          </Dropdown>}
-          {can('dashboards') && <NavLink to="/dashboards">Dashboards</NavLink>}
           {can('docs') && <NavLink to="/wiki">Docs</NavLink>}
-          {can('whiteboards') && <NavLink to="/whiteboards">Whiteboards</NavLink>}
-          {hasTests && <NavLink to="/tests">Tests</NavLink>}
+          {/* people without projects have no project sidebar: their tools stay up here */}
+          {!can('projects') && can('dashboards') && <NavLink to="/dashboards">Dashboards</NavLink>}
+          {!can('projects') && can('whiteboards') && <NavLink to="/whiteboards">Whiteboards</NavLink>}
+          {!can('projects') && hasTests && <NavLink to="/tests">Tests</NavLink>}
           {hasStock && <NavLink to="/stock">Stock</NavLink>}
           {can('people') && <NavLink to="/people">People</NavLink>}
           {create && <button className="btn btn-primary" onClick={create}>Create</button>}
@@ -221,27 +193,7 @@ export default function Layout() {
         )}
       </header>
       <div className="body">
-        {project && (
-          <aside className="sidebar" aria-label="Project">
-            <div className="sidebar-project">
-              <ProjectAvatar project={project} size={32} />
-              <div>
-                <div className="sidebar-project-name">{project.name}</div>
-                <div className="muted small">{project.projectTypeKey === 'scrum' ? 'Software project · Scrum' : 'Software project · Kanban'}</div>
-              </div>
-            </div>
-            <div className="sidebar-heading">Planning</div>
-            {can('boards') && <SideLink to={`/projects/${project.key}/timeline`} Icon={ChartGantt}>Timeline</SideLink>}
-            {can('boards') && project.projectTypeKey === 'scrum' && <SideLink to={`/projects/${project.key}/backlog`} Icon={ListTodo}>Backlog</SideLink>}
-            {can('boards') && <SideLink to={`/projects/${project.key}/board`} Icon={Kanban}>{project.projectTypeKey === 'scrum' ? 'Active sprint' : 'Kanban board'}</SideLink>}
-            {can('reports') && <SideLink to={`/projects/${project.key}/reports`} Icon={BarChart3}>Reports</SideLink>}
-            {can('insights') && <SideLink to={`/projects/${project.key}/insights`} Icon={Gauge}>Insights</SideLink>}
-            <SideLink to={`/projects/${project.key}/issues`} Icon={Rows3}>Issues</SideLink>
-            {projectSpace && <SideLink to={`/wiki/spaces/${projectSpace.key}/overview`} Icon={BookOpen}>Docs</SideLink>}
-            <div className="sidebar-heading">Settings</div>
-            <SideLink to={`/projects/${project.key}/settings`} Icon={Settings}>Project settings</SideLink>
-          </aside>
-        )}
+        {project && <ProjectSidebar key={project.key} project={project} />}
         <main className="main"><Suspense fallback={<div className="page"><div className="spinner" aria-label="Loading" /></div>}><Outlet /></Suspense></main>
       </div>
     </div>

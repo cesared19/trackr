@@ -1600,3 +1600,53 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .photo-row { display: flex; align-items: center; gap: 16px; }
 .photo-actions { display: flex; flex-direction: column; gap: 6px; }
 .photo-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Project sidebar: groups, shortcuts, customize mode */
+.side-group { display: flex; flex-direction: column; gap: 2px; }
+button.side-link { border: 0; background: none; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.side-add { color: var(--text-subtle); }
+.side-customize { color: var(--text-subtle); font-size: 13px; }
+.side-foot { margin-top: auto; padding-top: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.side-help { padding: 4px 12px 0; }
+.side-error { color: var(--danger-fg); background: var(--danger-soft); border-radius: var(--radius); padding: 6px 10px; font-size: 12px; margin: 6px 0; }
+.side-edit-row { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; border-radius: var(--radius); }
+.side-edit-row:hover { background: var(--bg-hover); }
+.side-edit-name { flex: 1; min-width: 0; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-edit-row.hidden-mine .side-edit-name { color: var(--text-subtle); text-decoration: line-through; }
+.side-edit-row.off .side-edit-name { color: var(--text-subtle); font-style: italic; }
+.side-edit-actions { display: flex; align-items: center; gap: 0; }
+.side-edit-actions .icon-btn { padding: 3px; }
+.side-project-toggle { font-size: 11px; font-weight: 600; min-width: 30px; border-radius: 999px !important; color: var(--text-subtle); }
+.side-project-toggle.on { color: var(--primary); background: var(--primary-soft); }
+.side-shortcut-form { display: flex; flex-direction: column; gap: 6px; padding: 6px 12px; }
+.side-shortcut-form input { font-size: 13px; padding: 6px 8px; }
+
+/* Project summary */
+.summary-tiles { grid-template-columns: repeat(4, 1fr); margin-bottom: 16px; }
+a.summary-tile { text-decoration: none; color: inherit; display: block; }
+a.summary-tile:hover { background: var(--bg-hover); }
+.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.summary-card { margin: 0; min-width: 0; }
+.summary-card.wide { grid-column: 1 / -1; }
+@media (max-width: 900px) { .summary-grid, .summary-tiles { grid-template-columns: 1fr; } }
+
+/* Project calendar */
+.cal-nav { display: flex; align-items: center; gap: 8px; }
+.cal-month { min-width: 150px; text-align: center; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+.cal-dow { padding: 8px 10px; font-size: 12px; font-weight: 600; color: var(--text-subtle); border-bottom: 1px solid var(--border); background: var(--bg-sunken); }
+.cal-day { min-height: 112px; padding: 6px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-day:nth-child(7n) { border-right: 0; }
+.cal-day.other { background: color-mix(in srgb, var(--bg-sunken) 60%, transparent); }
+.cal-day.other .cal-date { color: var(--text-subtle); }
+.cal-date { font-size: 12px; font-weight: 600; padding: 2px 4px; align-self: flex-start; border-radius: 999px; }
+.cal-day.today .cal-date { background: var(--primary); color: #fff; }
+.cal-issue { display: flex; align-items: center; gap: 5px; border: 0; background: var(--bg-hover); border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 12px; text-align: left; cursor: pointer; min-width: 0; color: var(--text); }
+.cal-issue:hover { background: var(--primary-soft); }
+.cal-issue.done .ellipsis { text-decoration: line-through; color: var(--text-subtle); }
+.cal-more { padding: 0 6px; }
+
+/* Linking a project's Whiteboards or Tests */
+.link-tool { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.link-existing { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.link-existing .select { min-width: 220px; }

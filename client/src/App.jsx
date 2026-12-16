@@ -19,6 +19,13 @@ const People = lazy(() => import('./pages/People.jsx'));
 const ProjectSettings = lazy(() => import('./pages/ProjectSettings.jsx'));
 const Reports = lazy(() => import('./pages/Reports.jsx'));
 const Timeline = lazy(() => import('./pages/Timeline.jsx'));
+const ProjectSummary = lazy(() => import('./pages/ProjectPages.jsx').then((m) => ({ default: m.ProjectSummary })));
+const ProjectCalendar = lazy(() => import('./pages/ProjectPages.jsx').then((m) => ({ default: m.ProjectCalendar })));
+const ProjectReleases = lazy(() => import('./pages/ProjectPages.jsx').then((m) => ({ default: m.ProjectReleases })));
+const ProjectComponents = lazy(() => import('./pages/ProjectPages.jsx').then((m) => ({ default: m.ProjectComponents })));
+const ProjectFilters = lazy(() => import('./pages/ProjectPages.jsx').then((m) => ({ default: m.ProjectFilters })));
+const ProjectTool = lazy(() => import('./pages/ProjectPages.jsx').then((m) => ({ default: m.ProjectTool })));
+const ProjectDocs = lazy(() => import('./pages/ProjectPages.jsx').then((m) => ({ default: m.ProjectDocs })));
 const Filters = lazy(() => import('./pages/Filters.jsx'));
 const SprintReport = lazy(() => import('./pages/SprintReport.jsx'));
 const Dashboards = lazy(() => import('./pages/Dashboards.jsx'));
@@ -38,6 +45,16 @@ const ROUTES = [
   ['/projects/:projectKey/board', 'boards', <Board />],
   ['/projects/:projectKey/backlog', 'boards', <Backlog />],
   ['/projects/:projectKey/timeline', 'boards', <Timeline />],
+  ['/projects/:projectKey/summary', 'projects', <ProjectSummary />],
+  ['/projects/:projectKey/calendar', 'projects', <ProjectCalendar />],
+  ['/projects/:projectKey/releases', 'projects', <ProjectReleases />],
+  ['/projects/:projectKey/components', 'projects', <ProjectComponents />],
+  ['/projects/:projectKey/filters', 'filters', <ProjectFilters />],
+  ['/projects/:projectKey/dashboards', 'dashboards', <Dashboards />],
+  ['/projects/:projectKey/dashboards/:dashboardId', 'dashboards', <Dashboards />],
+  ['/projects/:projectKey/docs', 'docs', <ProjectDocs />],
+  ['/projects/:projectKey/whiteboards', 'whiteboards', <ProjectTool tool="whiteboards" />],
+  ['/projects/:projectKey/tests', 'tests', <ProjectTool tool="tests" />],
   ['/projects/:projectKey/issues', 'projects', <IssueNavigator scoped />],
   ['/projects/:projectKey/reports', 'reports', <Reports />],
   ['/projects/:projectKey/reports/sprint', 'reports', <SprintReport />],

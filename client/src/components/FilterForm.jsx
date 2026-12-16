@@ -35,14 +35,16 @@ export function FilterStar({ filter, onChange }) {
  * Save a new filter (filter = null), "Save as" a copy (copyOf), or edit one you own: name, description, and who it's
  * shared with: just you, everyone, or chosen projects and people.
  */
-export default function FilterForm({ filter, jql, copyOf, onClose, onSaved }) {
+export default function FilterForm({ filter, jql, copyOf, project, onClose, onSaved }) {
   const { projects, users, user } = useApp();
   const src = filter ?? copyOf;
   const perms = src?.sharePermissions ?? [];
   const [name, setName] = useState(copyOf ? `Copy of ${copyOf.name}` : filter?.name ?? '');
   const [description, setDescription] = useState(src?.description ?? '');
-  const [mode, setMode] = useState(perms.some((p) => p.type === 'global') ? 'everyone' : perms.length ? 'some' : 'private');
-  const [shareProjects, setShareProjects] = useState(perms.filter((p) => p.type === 'project' && p.project).map((p) => p.project.key));
+  // a new filter saved in a project belongs to it, and is shared with it unless you choose otherwise
+  const inProject = project && !filter;
+  const [mode, setMode] = useState(perms.some((p) => p.type === 'global') ? 'everyone' : perms.length || (inProject && !copyOf) ? 'some' : 'private');
+  const [shareProjects, setShareProjects] = useState(inProject && !copyOf && !perms.length ? [project] : perms.filter((p) => p.type === 'project' && p.project).map((p) => p.project.key));
   const [sharePeople, setSharePeople] = useState(perms.filter((p) => p.type === 'user').map((p) => p.user.accountId));
   const [shareGroups, setShareGroups] = useState(perms.filter((p) => p.type === 'group' && p.group).map((p) => p.group.groupId));
   const [groups, setGroups] = useState([]);
@@ -56,7 +58,7 @@ export default function FilterForm({ filter, jql, copyOf, onClose, onSaved }) {
       ? [...shareProjects.map((key) => ({ type: 'project', project: { key } })), ...shareGroups.map((groupId) => ({ type: 'group', group: { groupId } })),
         ...sharePeople.map((accountId) => ({ type: 'user', user: { accountId } }))]
       : [];
-    const body = { name, description, sharePermissions, ...(filter ? {} : { jql }) };
+    const body = { name, description, sharePermissions, ...(filter ? {} : { jql, ...(project ? { project } : {}) }) };
     setBusy(true);
     try { onSaved(filter ? await api.updateFilter(filter.id, body) : await api.createFilter(body)); } catch (err) { setError(err); setBusy(false); }
   };
