@@ -29,8 +29,10 @@ CREATE TRIGGER IF NOT EXISTS issues_fts_au AFTER UPDATE OF key, summary, descrip
   INSERT INTO issues_fts(rowid, key, summary, description, labels) VALUES (new.id, new.key, new.summary, new.description, new.labels);
 END;
 `);
-// issues from before the index existed (or a database restored without it) are indexed once
-if (db.prepare('SELECT COUNT(*) n FROM issues').get().n !== db.prepare('SELECT COUNT(*) n FROM issues_fts').get().n) {
+// issues from before the index existed (or a database restored without it) are indexed once. Counting issues_fts
+// itself would read the issues table (it's an external-content index), so count what the index holds: one
+// docsize row per indexed issue.
+if (db.prepare('SELECT COUNT(*) n FROM issues').get().n !== db.prepare('SELECT COUNT(*) n FROM issues_fts_docsize').get().n) {
   db.exec("INSERT INTO issues_fts(issues_fts) VALUES ('rebuild')");
 }
 

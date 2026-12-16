@@ -1,6 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CATEGORICAL, ChartFrame, Legend, YAxis, fmtDay, niceMax } from './charts.jsx';
+import { CATEGORICAL, ChartFrame, Legend, YAxis, fmtDay } from './charts.jsx';
+
+/** A y-scale for counts: whole-number steps (1, 2, 5, 10, 20…), at most five of them. */
+function countScale(max) {
+  let step = 1;
+  for (let k = 0; Math.ceil(Math.max(1, max) / step) > 5; k++) step = [1, 2, 5][(k + 1) % 3] * 10 ** Math.floor((k + 1) / 3);
+  const top = Math.ceil(Math.max(1, max) / step) * step;
+  return { top, ticks: Array.from({ length: top / step + 1 }, (_, i) => i * step) };
+}
 
 // To Do, In Progress, Done: the first three categorical slots, in that fixed order (checked for colour-blind
 // separation in light and dark); each band is also named at its right end, so colour never carries identity alone.
@@ -20,7 +28,7 @@ export function CumulativeFlowChart({ data, height = 260 }) {
     let acc = 0;
     return Object.fromEntries(FLOW_SERIES.map((s) => { const lo = acc; acc += data.series[s.key][i]; return [s.key, [lo, acc]]; }));
   }), [data]);
-  const top = niceMax(Math.max(1, ...stacks.map((s) => s.todo[1])));
+  const { top, ticks } = countScale(Math.max(...stacks.map((s) => s.todo[1])));
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / top);
   const x = (i) => pad.l + (n <= 1 ? 0 : ((W - pad.l - pad.r) * i) / (n - 1));
   const every = Math.ceil(n / 8);
@@ -46,7 +54,7 @@ export function CumulativeFlowChart({ data, height = 260 }) {
     <ChartFrame table={table} legend={<Legend series={FLOW_SERIES.slice().reverse()} />}>
       <div className="chart-area chart-wide">
         <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cumulative flow diagram" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-          <YAxis ticks={[0, top / 4, top / 2, (3 * top) / 4, top]} y={y} x0={pad.l} x1={W - pad.r} />
+          <YAxis ticks={ticks} y={y} x0={pad.l} x1={W - pad.r} />
           {data.days.map((d, i) => i % every === 0 && <text key={d} x={x(i)} y={H - 6} className="axis-label" textAnchor="middle">{fmtDay(d)}</text>)}
           {FLOW_SERIES.map((s) => <path key={s.key} d={band(s.key)} fill={s.color} fillOpacity="0.85" className="flow-band" />)}
           <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} className="baseline" />
@@ -74,7 +82,7 @@ export function ControlChart({ data, measure = 'cycle', height = 260 }) {
   const key = measure === 'lead' ? 'leadDays' : 'cycleDays';
   const st = data[measure];
   const t0 = Date.parse(data.from), t1 = Date.parse(data.to) + 864e5;
-  const top = niceMax(Math.max(1, ...data.points.map((p) => p[key])));
+  const { top, ticks } = countScale(Math.max(...data.points.map((p) => p[key])));
   const x = (iso) => pad.l + ((W - pad.l - pad.r) * (Date.parse(iso) - t0)) / Math.max(1, t1 - t0);
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / top);
   // rolling average over the 5 issues around each one
@@ -97,7 +105,7 @@ export function ControlChart({ data, measure = 'cycle', height = 260 }) {
     <ChartFrame table={table} legend={<Legend series={series} />}>
       <div className="chart-area chart-wide">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Control chart, ${measure} time`}>
-          <YAxis ticks={[0, top / 4, top / 2, (3 * top) / 4, top]} y={y} x0={pad.l} x1={W - pad.r} />
+          <YAxis ticks={ticks} y={y} x0={pad.l} x1={W - pad.r} />
           {months.map((d, i) => i % every === 0 && <text key={d} x={x(d)} y={H - 6} className="axis-label" textAnchor="middle">{fmtDay(d)}</text>)}
           <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} className="baseline" />
           {refs.map(([label, v, ly]) => (

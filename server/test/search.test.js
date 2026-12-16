@@ -70,3 +70,30 @@ test('only what the person may see', async () => {
   await call('DELETE', '/rest/api/2/issue/PAY-2');
   assert.equal((await search('receipts')).issues.length, 0);
 });
+
+test('issues that existed before the index are indexed when the server starts', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trackr-fts-'));
+  const file = path.join(dir, 'old.db');
+  // a database written by a Trackr without the index: an issue, no issues_fts
+  const { execFileSync } = await import('node:child_process');
+  const script = `process.env.TRACKR_DB = ${JSON.stringify(file)};
+    const { db } = await import(${JSON.stringify(new URL('../src/db.js', import.meta.url).href)});
+    const u = db.prepare("INSERT INTO users (email, display_name, password_hash, role) VALUES ('o@x.io','o','x','admin')").run().lastInsertRowid;
+    const p = db.prepare("INSERT INTO projects (key, name, type, lead_id) VALUES ('OLD','Old','kanban',?)").run(u).lastInsertRowid;
+    const s = db.prepare('SELECT id FROM statuses LIMIT 1').get().id;
+    db.prepare("INSERT INTO issues (project_id, number, key, type, summary, status_id) VALUES (?, 1, 'OLD-1', 'Task', 'Quarterly zanzibar report', ?)").run(p, s);`;
+  execFileSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', script]);
+  const out = execFileSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `process.env.TRACKR_DB = ${JSON.stringify(file)};
+    await import(${JSON.stringify(new URL('../src/search.js', import.meta.url).href)});
+    const { db } = await import(${JSON.stringify(new URL('../src/db.js', import.meta.url).href)});
+    console.log(db.prepare("SELECT COUNT(*) n FROM issues_fts WHERE issues_fts MATCH 'zanzibar*'").get().n);`]).toString().trim();
+  assert.equal(out.split('\n').at(-1), '1');
+  const raw = new DatabaseSync(file);
+  assert.equal(raw.prepare('SELECT COUNT(*) n FROM issues_fts_docsize').get().n, 1);
+  raw.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});

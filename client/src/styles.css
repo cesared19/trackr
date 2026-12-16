@@ -1529,7 +1529,7 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .tl-track.empty { cursor: copy; }
 .tl-track.empty:hover { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--bg-hover) 8px 16px); }
 .tl-bar { position: absolute; top: 8px; height: calc(var(--tl-row) - 16px); border-radius: 6px; background: var(--gray-400); color: #fff; font-size: 12px; display: flex; align-items: center; overflow: hidden; cursor: grab; box-shadow: var(--shadow-card); outline-offset: 2px; }
-.tl-bar.epic { background: var(--epic-fg, #6e5dc6); }
+.tl-bar.epic { background: #7048c8; } /* the same purple in light and dark: white text stays readable */
 .tl-bar.cat-inprogress { background: var(--primary); }
 .tl-bar.cat-done { background: #1f845a; }
 .tl-bar.derived { opacity: .6; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 6px, transparent 6px 12px); }
