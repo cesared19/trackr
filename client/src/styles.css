@@ -1583,3 +1583,9 @@ a.doc-issue:hover { background: var(--bg-hover); }
 .report-filters { margin-top: 8px; }
 .report-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .stat-tiles-small .stat-value { font-size: 22px; }
+
+/* Project notification settings */
+.notif-scheme .table td.center, .notif-scheme .table th.center { text-align: center; }
+.notif-scheme .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.notif-scheme .chips .chip { padding: 3px 6px 3px 10px; font-size: 12px; cursor: default; }
+.notif-scheme .chips .select { min-width: 190px; }

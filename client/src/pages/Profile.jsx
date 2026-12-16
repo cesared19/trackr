@@ -22,10 +22,12 @@ export default function Profile() {
       setUser({ ...user, ...u }); setF({ ...f, password: '' }); loadMeta(); toast('Profile saved', 'success');
     } catch (err) { setError(err); }
   };
-  const setNotify = async (on) => {
-    await api.updateUser(user.accountId, { emailNotifications: on });
-    setUser({ ...user, emailNotifications: on });
-    toast(on ? 'Email notifications on' : 'Email notifications off');
+  const mode = user.emailNotifications === false ? 'off' : user.emailDigest ? 'digest' : 'each';
+  const setMode = async (m) => {
+    const patch = { emailNotifications: m !== 'off', emailDigest: m === 'digest' };
+    await api.updateUser(user.accountId, patch);
+    setUser({ ...user, ...patch });
+    toast(m === 'off' ? 'Email notifications off' : m === 'digest' ? 'You\'ll get one email a day' : 'You\'ll get an email for each change', 'success');
   };
 
   return (
@@ -44,8 +46,12 @@ export default function Profile() {
 
       <section className="report-card">
         <h3>Notifications</h3>
-        <label className="checkbox"><input type="checkbox" checked={user.emailNotifications !== false} onChange={(e) => setNotify(e.target.checked)} />
-          Email me when issues I'm assigned to, reported or watch are changed or commented on, and when someone @mentions me</label>
+        <p className="muted small">About issues you're assigned to, reported or watch (or that the project's notification settings send you), and when someone @mentions you.</p>
+        <div className="radio-row" role="radiogroup" aria-label="Email notifications">
+          <label className="check"><input type="radio" name="notify-mode" checked={mode === 'each'} onChange={() => setMode('each')} /> Email me as things happen</label>
+          <label className="check"><input type="radio" name="notify-mode" checked={mode === 'digest'} onChange={() => setMode('digest')} /> One email a day: a digest of everything since the last one</label>
+          <label className="check"><input type="radio" name="notify-mode" checked={mode === 'off'} onChange={() => setMode('off')} /> No emails</label>
+        </div>
       </section>
 
       <section className="report-card">

@@ -37,6 +37,7 @@ const SUITES = [
   ['timeline', 'the timeline: bars, drag, keys, dependencies, zoom'],
   ['bulk', 'bulk changes: edit, status, move, delete, refusals'],
   ['reports', 'reports: cumulative flow and control chart'],
+  ['notify', 'notification settings per project and the daily digest'],
   ['docs', 'Docs: spaces, pages, templates, editor, issues, history, export'],
   ['space', 'Docs space access: private, limited, viewers'],
   ['blog', 'Docs blog posts and page and space analytics'],

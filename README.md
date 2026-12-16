@@ -138,6 +138,24 @@ The server enforces this everywhere issues show up: issue pages and the v2, v3 a
 
 The API is `GET /rest/trackr/1.0/project/{key}/timeline`.
 
+### Notification settings and the daily digest
+
+**Project settings → Notifications** sets, for each kind of change, who gets an email. The kinds are: issue created, assigned, status changed, comment added, file attached, and other changes. Recipients can be:
+
+- the assignee, the reporter or the watchers;
+- the project lead, the project's admins, or everyone in the project;
+- named groups or people.
+
+A project starts with assignee, reporter and watchers for everything, which is what Trackr always did. Some rules always apply:
+
+- People @mentioned in a comment always hear about it.
+- Whoever made the change doesn't get an email.
+- Neither does anyone who can't see the issue, or who turned emails off.
+
+In their profile, each person chooses **as things happen**, **one email a day** or **no emails**. The daily digest gathers everything since the last one, grouped by issue. It goes out at `TRACKR_DIGEST_HOUR` (default 8) in the server's time zone, and leaves out issues the person can no longer see.
+
+The API is `GET|PUT /rest/trackr/1.0/project/{key}/notifications` (`{events: {commented: ["assignee", "group:3", "user:7"]}}`, or `{reset: true}`).
+
 ### Flow reports
 
 A project's **Reports** page has two flow reports, for a period you choose above both (2 weeks to 6 months):
@@ -637,7 +655,7 @@ Main endpoints: `GET/POST /rest/api/2/issue`, `GET/PUT/DELETE /issue/{key}`, `/i
 
 Compared with full Jira and Confluence, Trackr doesn't have yet:
 
-- **Notifications and permissions:** per-project notification settings, an email digest, and permission grants to named people or groups. Today permissions go by project role.
+- **Permissions:** permission grants to named people or groups. Today permissions go by project role.
 - **Workflows:** post functions beyond assigning. Automation rules cover most of the rest.
 - **Sign-in and hosting:** single sign-on with Bitrix24 (planned, see docs/SSO-PLAN.md), and a database other than SQLite.
 

@@ -11,6 +11,7 @@
  */
 import { canSeeIssue } from './permissions.js';
 import { emailsMuted } from './viewer.js';
+import { schemeRecipients, eventsOfChanges } from './notificationScheme.js';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { db, bus, now } from './db.js';
@@ -38,11 +39,9 @@ const user = (id) => (id == null ? null : db.prepare('SELECT * FROM users WHERE 
 const issueRow = (id) => db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
 
 // ---------------- Recipients ----------------
-function recipients(issue, actorId, extraIds = []) {
-  const ids = new Set([
-    issue.assignee_id, issue.reporter_id, ...extraIds,
-    ...db.prepare('SELECT user_id FROM watchers WHERE issue_id = ?').all(issue.id).map((r) => r.user_id),
-  ]);
+function recipients(issue, actorId, extraIds = [], events = []) {
+  // who the project's notification settings name for these events, and anyone @mentioned
+  const ids = new Set([...schemeRecipients(issue, events), ...extraIds]);
   ids.delete(actorId);
   ids.delete(null);
   ids.delete(undefined);
@@ -63,7 +62,7 @@ function renderEmail({ issue, actor, headline, changes = [], body = '' }) {
   ${rows ? `<table style="border-collapse:collapse;margin:8px 0">${rows}</table>` : ''}
   ${body ? `<div style="border-left:3px solid #dfe1e6;padding:4px 12px;margin:12px 0;white-space:pre-wrap">${esc(body)}</div>` : ''}
   <p><a href="${url}" style="display:inline-block;background:#4c3fd1;color:#fff;padding:8px 14px;border-radius:4px;text-decoration:none">View issue</a></p>
-  <p style="color:#8590a2;font-size:12px">You're receiving this because you're the assignee, reporter or a watcher of this issue. Turn off email notifications in your Trackr profile.</p>
+  <p style="color:#8590a2;font-size:12px">You're receiving this because of this project's notification settings (you're the assignee, reporter, a watcher, or named there). Choose a daily digest, or turn emails off, in your Trackr profile.</p>
 </div>`;
   const text = `${actor?.display_name ?? 'Someone'} ${headline}\n\n${issue.key} ${issue.summary}\n${changes.map((c) => `  ${c.field}: ${c.fromString ?? 'None'} -> ${c.toString ?? 'None'}`).join('\n')}${body ? `\n\n${body}` : ''}\n\n${url}\n`;
   return { subject, html, text };
@@ -74,12 +73,18 @@ export function queueEmail(to, { subject, text, html }) {
   db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('email', ?, ?)").run(to, JSON.stringify({ subject, text, html }));
 }
 
-function queueEmails(issue, actorId, msg, extraIds) {
+function queueEmails(issue, actorId, msg, extraIds, events) {
   if (emailsMuted()) return; // a bulk change sent without notifications
   const actor = user(actorId);
+  const list = recipients(issue, actorId, extraIds, events);
+  if (!list.length) return;
   const mail = renderEmail({ issue, actor, ...msg });
   const ins = db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('email', ?, ?)");
-  for (const r of recipients(issue, actorId, extraIds)) ins.run(r.email, JSON.stringify(mail));
+  const later = db.prepare('INSERT INTO notification_digest (user_id, issue_id, issue_key, summary, actor, headline, changes, body, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
+  for (const r of list) {
+    if (r.email_digest) later.run(r.id, issue.id, issue.key, issue.summary, actor?.display_name ?? 'Someone', msg.headline, JSON.stringify((msg.changes ?? []).map((c) => ({ field: c.field, fromString: c.fromString ?? null, toString: c.toString ?? null }))), String(msg.body ?? '').slice(0, 600), now());
+    else ins.run(r.email, JSON.stringify(mail));
+  }
 }
 
 // ---------------- Webhooks ----------------
@@ -117,7 +122,7 @@ export function wireNotifications() {
 
   bus.on('issue_created', safe(({ issueId, actorId }) => {
     const issue = issueRow(issueId);
-    queueEmails(issue, actorId, { headline: `created ${issue.type === 'Epic' ? 'an' : 'a'} ${issue.type.toLowerCase()}`, body: issue.description }, []);
+    queueEmails(issue, actorId, { headline: `created ${issue.type === 'Epic' ? 'an' : 'a'} ${issue.type.toLowerCase()}`, body: issue.description }, [], ['created']);
     queueWebhooks('issue_created', { issueId, actorId });
   }));
 
@@ -130,7 +135,7 @@ export function wireNotifications() {
     const headline = assigned && visible.length === 1 ? (assigned.toString ? `assigned this issue to ${assigned.toString}` : 'unassigned this issue')
       : status && visible.filter((c) => c.field !== 'resolution').length === 1 ? `changed the status to ${status.toString}`
       : 'made changes';
-    queueEmails(issue, actorId, { headline, changes: visible.filter((c) => c.field !== 'description') }, []);
+    queueEmails(issue, actorId, { headline, changes: visible.filter((c) => c.field !== 'description') }, [], eventsOfChanges(visible));
     queueWebhooks('issue_updated', { issueId, actorId, data: { changelog: { items: changes } } });
   }));
 
@@ -140,7 +145,7 @@ export function wireNotifications() {
     const issue = issueRow(issueId);
     const mentioned = mentionedIds(comment.body);
     for (const id of mentioned) db.prepare('INSERT OR IGNORE INTO watchers (issue_id, user_id) VALUES (?, ?)').run(issueId, id);
-    queueEmails(issue, actorId, { headline: 'commented', body: comment.body }, mentioned);
+    queueEmails(issue, actorId, { headline: 'commented', body: comment.body }, mentioned, ['commented']);
     queueWebhooks('comment_created', { issueId, actorId, data: { comment } });
   }));
   bus.on('comment_updated', safe(({ issueId, actorId, comment }) => queueWebhooks('comment_updated', { issueId, actorId, data: { comment } })));
@@ -148,13 +153,92 @@ export function wireNotifications() {
 
   bus.on('attachment_created', safe(({ issueId, actorId, attachment }) => {
     const issue = issueRow(issueId);
-    queueEmails(issue, actorId, { headline: `attached ${attachment.filename}` }, []);
+    queueEmails(issue, actorId, { headline: `attached ${attachment.filename}` }, [], ['attached']);
     queueWebhooks('attachment_created', { issueId, actorId, data: { attachment } });
   }));
   bus.on('attachment_deleted', safe(({ issueId, actorId, attachment }) => queueWebhooks('attachment_deleted', { issueId, actorId, data: { attachment } })));
 
   for (const ev of ['sprint_created', 'sprint_started', 'sprint_closed'])
     bus.on(ev, safe(({ sprint, actorId }) => queueWebhooks(ev, { actorId, data: { sprint } })));
+}
+
+// ---------------- Daily digest ----------------
+// People who chose "once a day" get one email with everything since the last one, at TRACKR_DIGEST_HOUR (default 8)
+// in the server's time zone (System settings → Server).
+db.exec(`CREATE TABLE IF NOT EXISTS notification_digest (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  issue_id   INTEGER,
+  issue_key  TEXT NOT NULL,
+  summary    TEXT NOT NULL,
+  actor      TEXT NOT NULL,
+  headline   TEXT NOT NULL,
+  changes    TEXT NOT NULL DEFAULT '[]',
+  body       TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+)`);
+const digestHour = () => { const h = Number(process.env.TRACKR_DIGEST_HOUR); return Number.isInteger(h) && h >= 0 && h < 24 ? h : 8; };
+const localParts = (t) => {
+  const tz = getSetting('timezone') || 'UTC';
+  let parts;
+  try { parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(t); } catch { parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(t); }
+  const g = (k) => parts.find((x) => x.type === k)?.value;
+  return { day: `${g('year')}-${g('month')}-${g('day')}`, hour: Number(g('hour')) };
+};
+
+/** One email per person with what's waiting; `force` sends now whatever the hour. Returns how many were sent. */
+export function runDigest({ at = new Date(), force = false } = {}) {
+  const { day, hour } = localParts(at);
+  if (!force) {
+    if (hour < digestHour()) return 0;
+    if (db.prepare("SELECT value FROM settings WHERE key = 'digestSentOn'").get()?.value === day) return 0;
+  }
+  let sent = 0;
+  for (const { user_id: uid } of db.prepare('SELECT DISTINCT user_id FROM notification_digest').all()) {
+    const u = user(uid);
+    const items = db.prepare('SELECT * FROM notification_digest WHERE user_id = ? ORDER BY issue_key, id').all(uid);
+    db.prepare('DELETE FROM notification_digest WHERE user_id = ? AND id <= ?').run(uid, Math.max(...items.map((i) => i.id)));
+    if (!u || !u.active || !u.email_notifications) continue;
+    // still allowed to see each issue? (it may have moved or become private since)
+    const byIssue = new Map();
+    for (const it of items) {
+      const row = it.issue_id ? issueRow(it.issue_id) : null;
+      if (!row || !canSeeIssue(u, row)) continue;
+      if (!byIssue.has(row.id)) byIssue.set(row.id, { row, items: [] });
+      byIssue.get(row.id).items.push(it);
+    }
+    if (!byIssue.size) continue;
+    db.prepare("INSERT INTO outbox (kind, target, payload) VALUES ('email', ?, ?)").run(u.email, JSON.stringify(renderDigest([...byIssue.values()])));
+    sent += 1;
+  }
+  db.prepare("INSERT INTO settings (key, value) VALUES ('digestSentOn', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(day);
+  return sent;
+}
+function renderDigest(groups) {
+  const n = groups.reduce((a, g) => a + g.items.length, 0);
+  const subject = `[Trackr] Your daily digest: ${n} update${n === 1 ? '' : 's'} on ${groups.length} issue${groups.length === 1 ? '' : 's'}`;
+  const block = (g) => {
+    const url = `${APP_URL()}/browse/${g.row.key}`;
+    const lines = g.items.map((it) => {
+      const ch = JSON.parse(it.changes);
+      return `<li style="margin:4px 0"><b>${esc(it.actor)}</b> ${esc(it.headline)}${ch.length ? `: ${ch.map((c) => `${esc(c.field)} <s style="color:#8590a2">${esc(c.fromString ?? 'None')}</s> &rarr; ${esc(c.toString ?? 'None')}`).join(', ')}` : ''}${it.body ? `<div style="color:#5b6475;white-space:pre-wrap">${esc(it.body.slice(0, 200))}</div>` : ''}</li>`;
+    }).join('');
+    return `<div style="margin:16px 0"><a href="${url}" style="color:#4c3fd1;text-decoration:none;font-size:15px"><b>${esc(g.row.key)}</b> ${esc(g.row.summary)}</a><ul style="padding-left:18px;margin:6px 0">${lines}</ul></div>`;
+  };
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;color:#1f2633;max-width:640px">
+  <p>Here's what changed on your issues since your last digest.</p>${groups.map(block).join('')}
+  <p style="color:#8590a2;font-size:12px">You get one email a day because you chose a daily digest. Change it in your Trackr profile.</p></div>`;
+  const text = `Here's what changed on your issues since your last digest.\n\n${groups.map((g) => `${g.row.key} ${g.row.summary}\n${g.items.map((it) => {
+    const ch = JSON.parse(it.changes);
+    return `  - ${it.actor} ${it.headline}${ch.length ? `: ${ch.map((c) => `${c.field} ${c.fromString ?? 'None'} -> ${c.toString ?? 'None'}`).join(', ')}` : ''}`;
+  }).join('\n')}\n${APP_URL()}/browse/${g.row.key}`).join('\n\n')}\n`;
+  return { subject, html, text };
+}
+let digestTimer = null;
+export function startDigest() {
+  if (digestTimer || process.env.NODE_ENV === 'test') return;
+  digestTimer = setInterval(() => { try { runDigest(); } catch (e) { console.error('digest', e); } }, 10 * 60_000);
+  digestTimer.unref?.();
 }
 
 // ---------------- Delivery worker ----------------

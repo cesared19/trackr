@@ -8,6 +8,7 @@ import { createDocsCollab } from './docsCollab.js';
 import { startMailboxPoller } from './inboundEmail.js';
 import { startAutomationSchedule } from './automation.js';
 import { startAuditPruning } from './audit.js';
+import { startDigest } from './notify.js';
 import { startBuiltinSparky, stopBuiltinSparky } from './builtinSparky.js';
 
 // Whiteboards start first, so the first request already finds them
@@ -22,6 +23,7 @@ const server = app.listen(port, () => {
   startBuiltinSparky({ port });
   startMailboxPoller(); // incoming email, when a mailbox is set
   startAutomationSchedule(); // scheduled automation rules
+  startDigest(); // daily digest emails
   startAuditPruning(); // the audit log keeps TRACKR_AUDIT_DAYS (400) days
   if (!smtpConfigured()) console.log('Email: no mail server set; notification emails will be logged instead of sent.');
   const code = currentSetupCode();

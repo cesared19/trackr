@@ -192,6 +192,7 @@ function addColumn(table, column, ddl) {
 addColumn('changelog', 'from_id', 'TEXT');           // machine ids for sprint/status changes (reports)
 addColumn('changelog', 'to_id', 'TEXT');
 addColumn('users', 'email_notifications', 'INTEGER NOT NULL DEFAULT 1');
+addColumn('users', 'email_digest', 'INTEGER NOT NULL DEFAULT 0'); // issue emails gathered into one a day
 addColumn('users', 'kind', "TEXT NOT NULL DEFAULT 'person'");
 // user types (admin-configured): which parts of Trackr each person sees; NULL means the default type
 db.exec(`CREATE TABLE IF NOT EXISTS user_types (

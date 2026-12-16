@@ -90,6 +90,8 @@ const RULES = [
   [/^(POST|PUT|DELETE)$/, /^\/rest\/trackr\/1\.0\/project\/([^/]+)\/automation(?:\/(\d+))?(\/run)?$/, 'Automation', (req, m) => ({ action: m[3] ? 'Ran an automation rule' : `${{ POST: 'Added', PUT: 'Changed', DELETE: 'Deleted' }[req.method]} an automation rule`, target: m[1], project: m[1], details: show(req.body, ['name', 'enabled', 'trigger', 'condition', 'actions', 'issueKey']) })],
   ['PUT', new RegExp(`^/rest/api/${P}/project/([^/]+)/fieldconfig$`), 'Fields', (req, m) => ({ action: `Changed the ${[req.body?.fields && 'fields', req.body?.screens && 'Create screen', req.body?.editScreens && 'Issue screen'].filter(Boolean).join(', ')}`, target: m[1], project: m[1] })],
   [/^(POST|PUT|DELETE)$/, new RegExp(`^/rest/api/${P}/project/([^/]+)/customfield(?:/(\\d+))?$`), 'Fields', (req, m) => ({ action: `${{ POST: 'Added', PUT: 'Changed', DELETE: 'Deleted' }[req.method]} a project field`, target: m[1], project: m[1], details: show(req.body, ['name', 'type', 'required']) })],
+  ['PUT', /^\/rest\/trackr\/1\.0\/project\/([^/]+)\/notifications$/, 'Projects', (req, m) => ({ action: req.body?.reset ? 'Reset the notification settings' : 'Changed the notification settings', target: m[1], project: m[1],
+    details: Object.entries(req.body?.events ?? {}).map(([e, l]) => `${e}: ${[].concat(l).join(' ')}`).join('; ') })],
   // Docs
   [/^(PUT|DELETE)$/, /^\/rest\/docs\/1\.0\/spaces\/([^/]+)\/access(?:\/(members|groups)\/(\d+))?$/, 'Docs', (req, m) => ({
     action: !m[2] ? `Made the space ${req.body?.access}` : req.method === 'PUT' ? `Gave ${m[2] === 'members' ? userName(m[3]) : `the group ${groupName(m[3])}`} the ${req.body?.role} role` : `Removed ${m[2] === 'members' ? userName(m[3]) : `the group ${groupName(m[3])}`} from the space`,

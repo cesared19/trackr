@@ -54,6 +54,7 @@ api.put('/user/:id', (req, res) => {
   if (b.displayName) db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(b.displayName, id);
   if (b.password) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.password), id);
   if (isSelf && b.emailNotifications !== undefined) db.prepare('UPDATE users SET email_notifications = ? WHERE id = ?').run(b.emailNotifications ? 1 : 0, id);
+  if (isSelf && b.emailDigest !== undefined) db.prepare('UPDATE users SET email_digest = ? WHERE id = ?').run(b.emailDigest ? 1 : 0, id);
   if (req.user.role === 'admin' && !isSelf) {
     if (b.emailAddress && b.emailAddress !== u.email) {
       if (!/^[^\s@]+@[^\s@]+$/.test(b.emailAddress)) throw new HttpError(400, 'Enter a valid email address.');
