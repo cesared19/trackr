@@ -58,9 +58,12 @@ test('project admins hide features and add shortcuts; only safe addresses', asyn
 
 test('each person orders and hides items for themselves', async () => {
   const r = await call('PUT', '/rest/trackr/1.0/myself/sidebar', { order: ['board', 'list', 'summary', 'bogus'], hidden: ['insights', 'shortcut:abc'] }, 'mem');
-  assert.deepEqual(r.body, { order: ['board', 'list', 'summary'], hidden: ['insights', 'shortcut:abc'] });
+  assert.deepEqual(r.body, { order: ['board', 'list', 'summary'], hidden: ['insights', 'shortcut:abc'], collapsed: [] });
   assert.deepEqual((await call('GET', S(), null, 'mem')).body.personal.order, ['board', 'list', 'summary']);
-  assert.deepEqual((await call('GET', S(), null, 'ada')).body.personal, { order: [], hidden: [] }); // only theirs
+  assert.deepEqual((await call('GET', S(), null, 'ada')).body.personal, { order: [], hidden: [], collapsed: [] }); // only theirs
+  // folding a group keeps the rest as it was
+  const f = await call('PUT', '/rest/trackr/1.0/myself/sidebar', { collapsed: ['shortcuts', 'starred', 'nope'] }, 'mem');
+  assert.deepEqual(f.body, { order: ['board', 'list', 'summary'], hidden: ['insights', 'shortcut:abc'], collapsed: ['shortcuts', 'starred'] });
 });
 
 test('filters belong to a project when saved there, or when their JQL starts with the project', async () => {
@@ -105,4 +108,31 @@ test('tools: linking needs a project admin, and says so when Whiteboards or Test
   assert.equal(r.status, 409);
   assert.match(r.body.errorMessages.join(' '), /not running/);
   assert.equal((await call('PUT', '/rest/trackr/1.0/project/SB/tools', { whiteboards: null, tests: null })).status, 200);
+});
+
+test('starred: projects, filters, dashboards and Docs pages, only what the person can still see', async () => {
+  const st = (who) => call('GET', '/rest/trackr/1.0/myself/starred', null, who);
+  assert.deepEqual((await st('mem2')).body.items, []);
+  assert.equal((await call('PUT', '/rest/trackr/1.0/myself/starred/project/SB', null, 'mem2')).status, 200);
+  assert.equal((await call('PUT', '/rest/trackr/1.0/myself/starred/project/KB', null, 'out')).status, 404); // not theirs to see
+  assert.equal((await call('PUT', '/rest/trackr/1.0/myself/starred/issue/1', null, 'mem2')).status, 404);
+  const dash = (await call('GET', '/rest/api/2/dashboard?projectKey=SB', null, 'mem2')).body.dashboards[0];
+  assert.equal(dash.isFavourite, false);
+  await call('PUT', `/rest/trackr/1.0/myself/starred/dashboard/${dash.id}`, null, 'mem2');
+  assert.equal((await call('GET', `/rest/api/2/dashboard/${dash.id}`, null, 'mem2')).body.isFavourite, true);
+  const filter = (await call('POST', '/rest/api/2/filter', { name: 'Shared bugs', jql: 'project = SB AND type = Bug', project: 'SB', sharePermissions: [{ type: 'project', project: { key: 'SB' } }], favourite: false }, 'mem')).body;
+  await call('PUT', `/rest/trackr/1.0/myself/starred/filter/${filter.id}`, null, 'mem2');
+  assert.equal((await call('GET', `/rest/api/2/filter/${filter.id}`, null, 'mem2')).body.favourite, true); // the same star as Jira's API
+  const items = (await st('mem2')).body.items;
+  assert.deepEqual(items.map((i) => [i.kind, i.name, i.url]), [
+    ['project', 'Sidebar', '/projects/SB'],
+    ['filter', 'Shared bugs', `/projects/SB/issues?filter=${filter.id}`],
+    ['dashboard', 'Team health', `/projects/SB/dashboards/${dash.id}`],
+  ]);
+  // losing access to the project takes them out of the list
+  await call('DELETE', `/rest/trackr/1.0/project/SB/access/members/${ID.mem2}`);
+  assert.deepEqual((await st('mem2')).body.items, []);
+  await call('PUT', `/rest/trackr/1.0/project/SB/access/members/${ID.mem2}`, { role: 'member' });
+  const un = await call('DELETE', '/rest/trackr/1.0/myself/starred/project/SB', null, 'mem2');
+  assert.deepEqual(un.body.items.map((i) => i.kind), ['filter', 'dashboard']);
 });

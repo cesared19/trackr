@@ -51,7 +51,7 @@ Trackr works the way Jira does, so anyone who has used Jira can find their way a
 | Kanban board | Continuous-flow board for non-sprint projects |
 | Issue view | `/browse/WEB-12` or the `?selectedIssue=` modal on boards, with inline editing, sub-tasks/child issues, comments, History tab |
 | JQL | Advanced search with `AND/OR/NOT`, `=, !=, ~, IN, IS EMPTY, >, <`, `ORDER BY`, `currentUser()`, `openSprints()`, `startOfWeek()`, relative dates (`-7d`)… plus a Basic mode |
-| Filters | Save a search as a filter, star it (starred ones are marked on **Filters**, in each project's sidebar or across projects under **Projects**), edit it or **Save as** a copy, and share it with everyone, with projects or with particular people. `filter = "name"` in JQL. CSV export |
+| Filters | Save a search as a filter, star it (starred ones are in the sidebar's **Starred** and marked on **Filters**), edit it or **Save as** a copy, and share it with everyone, with projects or with particular people. `filter = "name"` in JQL. CSV export |
 | Your work | Assigned to me / Worked on / Watching |
 | Attachments | **Attach** under the issue title, drag-and-drop or paste onto any issue, on Create issue and on comments, image thumbnails and preview, download, delete (25 MB default limit) |
 | Email notifications | Assignee, reporter and watchers are emailed on create, edit, transition, assign, comment and attachment. @mention by email (`@sam@example.com`) notifies and adds a watcher. Users can opt out. |
@@ -148,8 +148,9 @@ Each project's left bar has everything about it, so getting back to the active s
 - **Planning**: Summary (status, priority, types and workload at a glance, plus recent activity), Timeline, Backlog (Scrum), Active sprint or Kanban board, Calendar (issues by due date), List, Reports, Releases and Components.
 - **Tools**: Insights, Filters and Dashboards of the project, its Docs space, and its own Whiteboards (a co-bord project) and Tests (a SparkyTC project). A project admin links these the first time they're opened, to a new project made for it or one that exists, or later in **Project settings → Features**.
 - **Shortcuts**: links a project admin adds for everyone (a repository, a runbook page).
+- **Starred**, at the top: the projects, filters, dashboards and Docs pages you starred (the star next to a project's name in its sidebar, a dashboard's or filter's title, or a page), the same in every project.
 
-**Customize sidebar** at its foot lets each person reorder items and hide the ones they don't use, for themselves; **Reset mine** puts them back. Project admins also turn items **On** or **Off** for everyone in the project. Filters, dashboards, whiteboards and tests across all projects stay under **Projects → Across projects** in the top bar.
+Each group folds up with its heading (click **Shortcuts** to hide them), and stays folded for you. **Customize sidebar** at its foot lets each person reorder items and hide the ones they don't use, for themselves; **Reset mine** puts them back. Project admins also turn items **On** or **Off** for everyone in the project. Filters, dashboards, whiteboards and tests across all projects stay under **Projects → Across projects** in the top bar.
 
 ### Timeline
 

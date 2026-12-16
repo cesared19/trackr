@@ -31,6 +31,7 @@ const serializeDashboard = (d, user) => ({
   id: String(d.id), name: d.name, description: d.description, layout: d.layout, shared: !!d.shared,
   gadgets: JSON.parse(d.gadgets), owner: serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(d.owner_id)),
   editable: canEditDash(d, user), updated: d.updated_at,
+  isFavourite: !!db.prepare("SELECT 1 FROM stars WHERE user_id = ? AND kind = 'dashboard' AND ref = ?").get(user.id, d.id),
   project: d.project_id ? { key: projectById(d.project_id)?.key, name: projectById(d.project_id)?.name } : null,
 });
 const gid = () => crypto.randomBytes(6).toString('hex');
@@ -117,6 +118,7 @@ dashboards.post('/api/2/dashboard/:id/copy', (req, res) => {
 dashboards.delete('/api/2/dashboard/:id', (req, res) => {
   const d = getDash(req, true);
   db.prepare('DELETE FROM dashboards WHERE id = ?').run(d.id);
+  db.prepare("DELETE FROM stars WHERE kind = 'dashboard' AND ref = ?").run(d.id);
   res.status(204).end();
 });
 

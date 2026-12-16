@@ -15,6 +15,7 @@ import { MoveCopyDialog, RestrictionsDialog, SaveTemplateDialog } from './dialog
 import { useSpace } from './Space.jsx';
 import { PageAnalyticsDialog } from './Analytics.jsx';
 import { BarChart3 } from 'lucide-react';
+import { starredChanged } from '../components/StarButton.jsx';
 import {
   downloadText, editPath, exportHtml, fileSafe, findQuote, forgetBlobs, htmlToMarkdown, pagePath, spacePath,
 } from './lib.js';
@@ -309,7 +310,7 @@ export default function PageView({ home }) {
   const link = `${window.location.origin}${pagePath(page.spaceKey, page.id, page.title)}`;
   const toggle = async (what) => {
     try {
-      if (what === 'star') { await docsApi.star(page.id, !page.starred); setPage((p) => ({ ...p, starred: !p.starred })); }
+      if (what === 'star') { await docsApi.star(page.id, !page.starred); setPage((p) => ({ ...p, starred: !p.starred })); starredChanged(); }
       if (what === 'watch') { await docsApi.watch(page.id, !page.watching); setPage((p) => ({ ...p, watching: !p.watching })); toast(page.watching ? 'You\'ll no longer get emails about this page.' : 'You\'ll get an email when this page changes or gets comments.'); }
       if (what === 'like') { const likes = await docsApi.like(page.id, !page.likes.mine); setPage((p) => ({ ...p, likes })); }
     } catch (e) { toast(e.message, 'error'); }

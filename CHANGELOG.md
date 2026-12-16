@@ -7,6 +7,8 @@ When a version changes something to do by hand on the server, its entry says so 
 ## [Unreleased]
 
 ### Added
+- **Starred in the sidebar.** Star a project (next to its name in the sidebar), a filter, a dashboard or a Docs page and it's in **Starred** at the top of every project's sidebar. Unstar there while customizing. `GET /rest/trackr/1.0/myself/starred`; dashboards carry `isFavourite`.
+- **Folding sidebar groups.** Starred, Planning, Tools and Shortcuts fold up with their heading, as in Jira, and stay folded for you.
 - **Project sidebar.** Filters, dashboards, Docs, whiteboards and tests now live inside each project, in its left bar next to Summary, Timeline, Backlog, the active sprint, a new Calendar, List, Reports, Releases and Components. Everyone can reorder and hide items for themselves (**Customize sidebar**); project admins turn items off for the project and add shortcuts. A project's Whiteboards and Tests open its own co-bord and SparkyTC project, linked by a project admin. Across-project filters, dashboards, whiteboards and tests are under **Projects** in the top bar.
 - **Profile photos.** Upload a photo in your profile (avatar → Profile → Photo): it's cropped to a square from the middle of the picture and shown next to your name everywhere in Trackr, also to Jira tools through `avatarUrls`. Admins can set someone else's with `PUT /rest/api/2/user/{id}/avatar`.
 
@@ -19,6 +21,7 @@ When a version changes something to do by hand on the server, its entry says so 
 - When Tests or Stock can't start (a part not built, Java missing, or turned off), the server's log says why when it starts, instead of leaving them silently out.
 
 ### Fixed
+- Stock was missing from the top bar for the first minutes after Trackr started (after an update, for instance), until the page was reloaded once Stock was up. It now shows while it starts.
 - Stock: going back to its home page (**Dashboard**) from another Stock page showed "Something went wrong… Unable to decode turbo-stream response". Trackr now forwards the request for that page's data to Stock. Every page linked from Stock's and Tests' home pages is checked by a new end-to-end suite, `apps-nav`.
 - Label chips are the same height as the epic and status chips next to them, avatars no longer show a halo on grey panels, and their initials are centred.
 - In an issue's details, **Time tracking** lines up with the other values.

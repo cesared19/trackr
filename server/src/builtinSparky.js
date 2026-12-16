@@ -14,7 +14,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { db, DATA_DIR } from './db.js';
 import { getSetting } from './settings.js';
 import { createApiToken, hashPassword } from './auth.js';
-import { prepareStock, startBuiltinStock, stopBuiltinStock, stockOffWith } from './builtinStock.js';
+import { prepareStock, startBuiltinStock, stopBuiltinStock, stockOffWith, stockStartingWithTests } from './builtinStock.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../sparkytc');
 const BOT_EMAIL = 'sparkytc@trackr.app';
@@ -209,6 +209,7 @@ export function startBuiltinSparky({ port, keepDatabase = false } = {}) {
     return null;
   }
   state = { status: 'starting' };
+  stockStartingWithTests(); // so Stock's menu entry is there while Tests (then Stock) starts
   const started = Date.now();
   return boot().then((r) => {
     running = r;

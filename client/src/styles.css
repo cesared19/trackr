@@ -628,7 +628,9 @@ pre.secret { background: var(--bg-sunken); padding: 10px 12px; border-radius: va
 @media (max-width: 900px) {
   .body { flex-direction: column; }
   .sidebar { width: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 12px; gap: 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; scrollbar-width: none; }
-  .sidebar-project, .sidebar-heading { display: none; }
+  .sidebar-project, .sidebar-heading, .side-empty { display: none; }
+  /* a phone's sidebar is one scrolling row with no headings: folded groups show anyway */
+  .side-group, .side-group-items, .side-group-items[hidden] { display: contents; }
   .side-link { padding: 7px 12px; }
   .issue-columns { grid-template-columns: 1fr; }
   .page { padding: 20px 16px; }
@@ -1650,3 +1652,18 @@ a.summary-tile:hover { background: var(--bg-hover); }
 .link-tool { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
 .link-existing { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .link-existing .select { min-width: 220px; }
+
+/* sidebar groups fold up with their heading; Starred at the top */
+.side-group-toggle { display: flex; align-items: center; gap: 4px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--text-subtle); padding: 14px 8px 6px; border-radius: var(--radius); }
+.side-group-toggle:hover:not(:disabled) { color: var(--text-strong); }
+.side-group-toggle:disabled { cursor: default; }
+.side-group-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.side-group-items { display: flex; flex-direction: column; gap: 2px; }
+.side-group-items[hidden] { display: none; }
+.side-empty { margin: 2px 12px 6px; line-height: 1.4; }
+.side-link-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.side-link-where { margin-left: auto; padding-left: 6px; flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-project-text { flex: 1; min-width: 0; }
+.sidebar-project-text > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-project .star-btn { align-self: flex-start; padding: 2px; margin: -2px -4px 0 0; }
+.dash-title-row { display: flex; align-items: center; gap: 4px; }

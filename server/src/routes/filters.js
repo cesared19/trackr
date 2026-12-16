@@ -28,7 +28,7 @@ function projectFromBody(b, user) {
 }
 
 /** SQL (on filters f) for the filters someone may see: theirs, everyone's, shared with them or a project they see. */
-function visibleSql(user) {
+export function visibleSql(user) {
   const seen = browseSql(user, 's.project_id');
   return {
     // "everyone" means everyone with an account in the organization: not guests

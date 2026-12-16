@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal } from './ui.jsx';
 import ChipPicker from './ChipPicker.jsx';
+import { starredChanged } from './StarButton.jsx';
 
 /** A filter's sharing, in words: "Private", "Everyone", "WEB, Ada Lovelace"… */
 export function sharingText(f) {
@@ -13,18 +14,18 @@ export function sharingText(f) {
   return perms.map((p) => (p.type === 'project' ? (p.project ? `${p.project.key} project` : 'A project') : p.type === 'group' ? p.group?.name ?? 'A group' : p.user?.displayName ?? 'Someone')).join(', ');
 }
 
-/** The star that adds a filter to your Filters menu. */
+/** The star that keeps a filter in your sidebar's Starred. */
 export function FilterStar({ filter, onChange }) {
   const { toast } = useApp();
   const [busy, setBusy] = useState(false);
   const on = filter.favourite;
   return (
     <button type="button" className={`star-btn ${on ? 'on' : ''}`} disabled={busy} aria-pressed={on}
-      aria-label={on ? `Unstar ${filter.name}` : `Star ${filter.name}`} title={on ? 'Starred: in your Filters menu' : 'Star to add it to your Filters menu'}
+      aria-label={on ? `Unstar ${filter.name}` : `Star ${filter.name}`} title={on ? 'Starred: in your sidebar and Filters' : 'Star to keep it in your sidebar'}
       onClick={async (e) => {
         e.stopPropagation();
         setBusy(true);
-        try { onChange(await api.starFilter(filter.id, !on)); } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+        try { onChange(await api.starFilter(filter.id, !on)); starredChanged(); } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
       }}>
       <Star size={16} fill={on ? 'currentColor' : 'none'} />
     </button>

@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { GADGETS, Gadget, GadgetConfigForm } from '../components/Gadgets.jsx';
 import { Avatar, Dropdown, ErrorBanner, Modal, Spinner } from '../components/ui.jsx';
+import { StarButton } from '../components/StarButton.jsx';
 
 const LAYOUTS = { A: [1], AA: [1, 1], AB: [1, 2], BA: [2, 1], AAA: [1, 1, 1] };
 const LAYOUT_NAMES = { A: 'One column', AA: 'Two equal columns', AB: 'Narrow + wide', BA: 'Wide + narrow', AAA: 'Three columns' };
@@ -24,7 +25,7 @@ export default function Dashboards() {
   const [details, setDetails] = useState(null); // 'create' | 'edit'
   const [refresh, setRefresh] = useState(0);
 
-  const loadList = useCallback(() => api.dashboards(projectKey).then((r) => setList(r.dashboards)), [projectKey]);
+  const loadList = useCallback(() => api.dashboards(projectKey).then((r) => setList(r.dashboards), (e) => { setError(e); setList([]); }), [projectKey]);
   useEffect(() => { loadList(); }, [loadList]);
   useEffect(() => {
     if (!dashboardId) return;
@@ -40,6 +41,7 @@ export default function Dashboards() {
   const setGadgets = (gadgets) => save({ gadgets });
 
   if (!list) return <div className="page"><Spinner /></div>;
+  if (error && !dashboardId) return <div className="page"><h1>Dashboards</h1><ErrorBanner error={error} /></div>;
   if (!dashboardId && !list.length) {
     return (
       <div className="page">
@@ -76,6 +78,7 @@ export default function Dashboards() {
     <div className="page page-wide">
       <div className="page-head">
         <div className="dash-title">
+          <div className="dash-title-row">
           <Dropdown trigger={({ toggle }) => <button className="dash-picker" onClick={toggle}><h1>{dash.name}</h1> <span className="muted">▾</span></button>}>
             <div className="menu-heading">Dashboards</div>
             {list.map((d) => (
@@ -86,6 +89,8 @@ export default function Dashboards() {
             <div className="menu-sep" />
             <button data-close className="menu-item" onClick={() => setDetails('create')}>Create dashboard</button>
           </Dropdown>
+          <StarButton kind="dashboard" id={dash.id} name={dash.name} starred={dash.isFavourite} onChange={(on) => setDash((d) => ({ ...d, isFavourite: on }))} />
+          </div>
           {dash.description && <div className="muted small">{dash.description}</div>}
         </div>
         <div className="head-actions">

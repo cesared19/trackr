@@ -22,7 +22,8 @@ const bob = await login('bob@x.io', 'password2');
 // a clean start
 await rest(ada, 'PUT', '/rest/trackr/1.0/project/SDCB/sidebar', { hidden: [], shortcuts: [] });
 await rest(ada, 'PUT', '/rest/trackr/1.0/myself/sidebar', { order: [], hidden: [] });
-await rest(bob, 'PUT', '/rest/trackr/1.0/myself/sidebar', { order: [], hidden: [] });
+await rest(bob, 'PUT', '/rest/trackr/1.0/myself/sidebar', { order: [], hidden: [], collapsed: [] });
+for (const x of (await rest(bob, 'GET', '/rest/trackr/1.0/myself/starred')).body.items) await rest(bob, 'DELETE', `/rest/trackr/1.0/myself/starred/${x.kind}/${x.id}`);
 
 await step('the sidebar has the project\'s planning pages and its tools', async () => {
   await ada.goto(`${B}/projects/SDCB/summary`);
@@ -119,6 +120,49 @@ await step('Ada gives the project its own whiteboards', async () => {
   await ada.locator('iframe').first().waitFor();
   const s = (await rest(ada, 'GET', '/rest/trackr/1.0/project/SDCB/sidebar')).body;
   if (!s.tools.whiteboards.projectId) throw new Error('not linked');
+});
+
+await step('Bob folds Shortcuts and Tools away; they stay folded', async () => {
+  await bob.goto(`${B}/projects/SDCB/summary`); await bob.getByRole('heading', { name: 'Summary' }).waitFor();
+  const side = bob.getByRole('complementary', { name: 'Project' });
+  await side.getByRole('button', { name: 'Shortcuts' }).click();
+  await side.getByRole('button', { name: 'Tools' }).click();
+  await side.getByRole('button', { name: 'Tools', expanded: false }).waitFor();
+  await bob.reload(); await bob.getByRole('heading', { name: 'Summary' }).waitFor();
+  await side.getByRole('button', { name: 'Shortcuts', expanded: false }).waitFor();
+  if (await side.getByRole('link', { name: 'Filters' }).isVisible()) throw new Error('Tools still open');
+  if (await side.getByRole('link', { name: 'Repository' }).isVisible()) throw new Error('Shortcuts still open');
+  await side.getByRole('link', { name: 'Calendar' }).waitFor(); // Planning is still open
+  await side.getByRole('button', { name: 'Tools' }).click();
+  await side.getByRole('link', { name: 'Filters' }).waitFor();
+});
+
+await step('Bob stars the project, a filter and a dashboard; they are in Starred, in every project', async () => {
+  const side = bob.getByRole('complementary', { name: 'Project' });
+  await side.getByRole('button', { name: /^Star SDCB/ }).click();
+  await side.getByRole('group', { name: 'Starred' }).getByRole('link', { name: /SDCB/ }).waitFor();
+  await bob.goto(`${B}/projects/SDCB/dashboards`); await bob.getByRole('heading', { name: 'Sprint health' }).waitFor();
+  await bob.getByRole('button', { name: 'Star Sprint health' }).click();
+  await side.getByRole('group', { name: 'Starred' }).getByRole('link', { name: 'Sprint health' }).waitFor();
+  const f = (await rest(bob, 'GET', '/rest/api/2/filter?projectKey=SDCB')).body.find((x) => x.name === 'SDCB everything');
+  await rest(bob, 'PUT', `/rest/trackr/1.0/myself/starred/filter/${f.id}`);
+  await bob.goto(`${B}/projects/SDCB/summary`); await bob.getByRole('heading', { name: 'Summary' }).waitFor();
+  const starred = side.getByRole('group', { name: 'Starred' });
+  await starred.getByRole('link', { name: 'SDCB everything' }).click();
+  await bob.waitForURL(/issues\?filter=/);
+  await bob.getByRole('heading', { name: 'SDCB everything' }).waitFor();
+  await bob.screenshot({ path: `${D}/sidebar-4-starred.png` });
+});
+
+await step('Bob unstars from the sidebar while customizing', async () => {
+  const side = bob.getByRole('complementary', { name: 'Project' });
+  await bob.getByRole('button', { name: 'Customize sidebar' }).click();
+  await side.getByRole('button', { name: 'Unstar Sprint health' }).click();
+  await bob.getByRole('button', { name: 'Done' }).click();
+  const names = await side.getByRole('group', { name: 'Starred' }).getByRole('link').allInnerTexts();
+  if (names.some((n) => n.includes('Sprint health'))) throw new Error(names.join(','));
+  const d = (await rest(bob, 'GET', '/rest/api/2/dashboard?projectKey=SDCB')).body.dashboards[0];
+  if (d.isFavourite) throw new Error('still starred');
 });
 
 await step('nobody else can change the project\'s sidebar', async () => {

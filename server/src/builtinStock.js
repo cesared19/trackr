@@ -21,6 +21,10 @@ let children = [];
 export const builtinStock = () => running;
 export const stockState = () => state;
 /** Stock never starts when Tests doesn't: record why, and say so once. */
+/** Called as Tests starts: Stock will start after it, so it says "starting" (and stays in the menu) meanwhile. */
+export function stockStartingWithTests() {
+  if (state.status === 'off' && stockAvailability().available) state = { status: 'starting' };
+}
 export function stockOffWith(reason) {
   state = { status: 'off', reason };
   if (process.env.NODE_ENV !== 'test') console.log(`Stock (SparkStock) is off: ${reason}`);

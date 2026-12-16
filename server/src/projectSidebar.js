@@ -8,7 +8,9 @@
 //
 // GET  /rest/trackr/1.0/project/:key/sidebar          what the sidebar shows for this person
 // PUT  /rest/trackr/1.0/project/:key/sidebar          { hidden: [ids], shortcuts: [{ name, url }] } (project admins)
-// PUT  /rest/trackr/1.0/myself/sidebar                { order: [ids], hidden: [ids] } (anyone, for themselves)
+// PUT  /rest/trackr/1.0/myself/sidebar                { order: [ids], hidden: [ids], collapsed: [groups] } (anyone, for themselves)
+// GET  /rest/trackr/1.0/myself/starred                the person's starred projects, filters, dashboards and Docs pages
+// PUT|DELETE /rest/trackr/1.0/myself/starred/:kind/:id  star or unstar one (kind: project, filter, dashboard, page)
 // GET  /rest/trackr/1.0/project/:key/tools/options    co-bord and Tests projects to link (project admins)
 // PUT  /rest/trackr/1.0/project/:key/tools            { whiteboards: { projectId } | { create: true } | null, tests: { code } | { create: true } | null }
 import { Router } from 'express';
@@ -19,11 +21,22 @@ import { assertProject, can } from './permissions.js';
 import { cobordEnabled, cobordUrl, makeTicket, cobordSecret } from './cobord.js';
 import { builtinSparky } from './builtinSparky.js';
 import { sparkyToken } from './search.js';
+import { visibleSql as filterVisibleSql } from './routes/filters.js';
+import { canView as canViewPage, starPage } from './docs.js';
+import { hasFeature } from './userTypes.js';
 
 addColumn('projects', 'sidebar', "TEXT NOT NULL DEFAULT '{}'"); // { hidden: [feature ids], shortcuts: [{ id, name, url }] }
 addColumn('projects', 'cobord_project_id', 'INTEGER');          // its Whiteboards project
 addColumn('projects', 'tests_project_code', 'TEXT');            // its Tests (SparkyTC) project
-addColumn('users', 'sidebar_prefs', "TEXT NOT NULL DEFAULT '{}'"); // { order: [ids], hidden: [ids] }
+addColumn('users', 'sidebar_prefs', "TEXT NOT NULL DEFAULT '{}'"); // { order: [ids], hidden: [ids], collapsed: [groups] }
+// stars on projects and dashboards (filters and Docs pages keep theirs in filter_favourites and doc_stars)
+db.exec(`CREATE TABLE IF NOT EXISTS stars (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('project','dashboard')),
+  ref        INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (user_id, kind, ref)
+)`);
 
 /** Everything a project sidebar can show, in Jira's order, then Trackr's own tools. `feature` is the user-type part it needs. */
 export const SIDEBAR_ITEMS = [
@@ -44,6 +57,7 @@ export const SIDEBAR_ITEMS = [
   { id: 'tests', label: 'Tests', group: 'tools', feature: 'tests' },
 ];
 const IDS = new Set(SIDEBAR_ITEMS.map((i) => i.id));
+const GROUP_IDS = new Set(['starred', 'planning', 'tools', 'shortcuts']);
 const parse = (s) => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
 
 export function projectSidebar(project) {
@@ -56,6 +70,7 @@ export function personalSidebar(user) {
   return {
     order: (s.order ?? []).filter((id) => IDS.has(id) || shortcutIds(id)),
     hidden: (s.hidden ?? []).filter((id) => IDS.has(id) || shortcutIds(id)),
+    collapsed: (s.collapsed ?? []).filter((g) => GROUP_IDS.has(g)),
   };
 }
 
@@ -140,10 +155,13 @@ projectSidebarApi.put('/project/:key/sidebar', (req, res) => {
 
 projectSidebarApi.put('/myself/sidebar', (req, res) => {
   const b = req.body ?? {};
+  const cur = personalSidebar(req.user);
   const ok = (id) => IDS.has(id) || /^shortcut:[\w-]+$/.test(id);
+  // what's left out stays as it was: folding a group doesn't need the order
   const next = {
-    order: Array.isArray(b.order) ? [...new Set(b.order.map(String).filter(ok))].slice(0, 80) : [],
-    hidden: Array.isArray(b.hidden) ? [...new Set(b.hidden.map(String).filter(ok))].slice(0, 80) : [],
+    order: Array.isArray(b.order) ? [...new Set(b.order.map(String).filter(ok))].slice(0, 80) : cur.order,
+    hidden: Array.isArray(b.hidden) ? [...new Set(b.hidden.map(String).filter(ok))].slice(0, 80) : cur.hidden,
+    collapsed: Array.isArray(b.collapsed) ? [...new Set(b.collapsed.map(String).filter((g) => GROUP_IDS.has(g)))] : cur.collapsed,
   };
   db.prepare('UPDATE users SET sidebar_prefs = ? WHERE id = ?').run(JSON.stringify(next), req.user.id);
   res.json(next);
@@ -198,3 +216,69 @@ projectSidebarApi.put('/project/:key/tools', async (req, res, next) => {
     res.json(toolsOf(db.prepare('SELECT * FROM projects WHERE id = ?').get(p.id)));
   } catch (e) { next(e); }
 });
+
+// ---------------- Starred: what each person pins to the top of the sidebar ----------------
+const KINDS = { project: 'projects', filter: 'filters', dashboard: 'dashboards', page: 'docs' }; // kind -> the part of Trackr it needs
+const projectRow = (id) => (id ? db.prepare('SELECT * FROM projects WHERE id = ?').get(id) : null);
+const dashboardVisible = (d, user) => (d.project_id ? can(user, projectRow(d.project_id), 'browse') : (d.owner_id === user.id || d.shared));
+const pagePath = (spaceKey, id) => `/wiki/spaces/${spaceKey}/pages/${id}`;
+
+/** The person's starred items, each with where it opens; what they can no longer see is left out. */
+export function starredOf(user) {
+  const out = [];
+  if (hasFeature(user, 'projects')) {
+    for (const p of db.prepare("SELECT p.* FROM stars s JOIN projects p ON p.id = s.ref WHERE s.user_id = ? AND s.kind = 'project' ORDER BY p.name COLLATE NOCASE").all(user.id)) {
+      if (can(user, p, 'browse')) out.push({ kind: 'project', id: p.key, name: p.name, url: `/projects/${p.key}`, project: { key: p.key, name: p.name } });
+    }
+  }
+  if (hasFeature(user, 'filters')) {
+    const v = filterVisibleSql(user);
+    for (const f of db.prepare(`SELECT f.* FROM filters f JOIN filter_favourites x ON x.filter_id = f.id AND x.user_id = ? WHERE ${v.sql} ORDER BY f.name COLLATE NOCASE`).all(user.id, ...v.params)) {
+      const p = projectRow(f.project_id);
+      out.push({ kind: 'filter', id: String(f.id), name: f.name, url: p ? `/projects/${p.key}/issues?filter=${f.id}` : `/issues?filter=${f.id}`, project: p ? { key: p.key, name: p.name } : null });
+    }
+  }
+  if (hasFeature(user, 'dashboards')) {
+    for (const d of db.prepare("SELECT d.* FROM stars s JOIN dashboards d ON d.id = s.ref WHERE s.user_id = ? AND s.kind = 'dashboard' ORDER BY d.name COLLATE NOCASE").all(user.id)) {
+      if (!dashboardVisible(d, user)) continue;
+      const p = projectRow(d.project_id);
+      out.push({ kind: 'dashboard', id: String(d.id), name: d.name, url: p ? `/projects/${p.key}/dashboards/${d.id}` : `/dashboards/${d.id}`, project: p ? { key: p.key, name: p.name } : null });
+    }
+  }
+  if (hasFeature(user, 'docs')) {
+    for (const pg of db.prepare("SELECT p.*, sp.key AS space_key, sp.name AS space_name FROM doc_stars s JOIN doc_pages p ON p.id = s.page_id JOIN doc_spaces sp ON sp.id = p.space_id WHERE s.user_id = ? AND p.status = 'current' ORDER BY p.title COLLATE NOCASE LIMIT 100").all(user.id)) {
+      if (canViewPage(user, pg)) out.push({ kind: 'page', id: String(pg.id), name: pg.title, url: pagePath(pg.space_key, pg.id), space: { key: pg.space_key, name: pg.space_name } });
+    }
+  }
+  return out;
+}
+
+/** Whether the person has starred a project or a dashboard. */
+export const isStarred = (user, kind, ref) => !!db.prepare('SELECT 1 FROM stars WHERE user_id = ? AND kind = ? AND ref = ?').get(user.id, kind, ref);
+
+function setStar(user, kind, id, on) {
+  if (!KINDS[kind]) throw new HttpError(404, 'Only projects, filters, dashboards and Docs pages can be starred.');
+  if (!hasFeature(user, KINDS[kind])) throw new HttpError(403, 'That part of Trackr is not in your user type.');
+  if (kind === 'page') { starPage(id, on, user); return; }
+  let ref;
+  if (kind === 'project') {
+    const p = db.prepare('SELECT * FROM projects WHERE key = ? COLLATE NOCASE').get(String(id));
+    if (!p || !can(user, p, 'browse')) throw new HttpError(404, `No project could be found with key '${id}'.`);
+    ref = p.id;
+  } else if (kind === 'filter') {
+    const v = filterVisibleSql(user);
+    const f = db.prepare(`SELECT f.* FROM filters f WHERE f.id = ? AND ${v.sql}`).get(Number(id) || -1, ...v.params);
+    if (!f) throw new HttpError(404, 'Filter not found.');
+    db.prepare(on ? 'INSERT OR IGNORE INTO filter_favourites (filter_id, user_id) VALUES (?, ?)' : 'DELETE FROM filter_favourites WHERE filter_id = ? AND user_id = ?').run(f.id, user.id);
+    return;
+  } else {
+    const d = db.prepare('SELECT * FROM dashboards WHERE id = ?').get(Number(id) || -1);
+    if (!d || !dashboardVisible(d, user)) throw new HttpError(404, 'Dashboard not found.');
+    ref = d.id;
+  }
+  db.prepare(on ? 'INSERT OR IGNORE INTO stars (user_id, kind, ref) VALUES (?, ?, ?)' : 'DELETE FROM stars WHERE user_id = ? AND kind = ? AND ref = ?').run(user.id, kind, ref);
+}
+
+projectSidebarApi.get('/myself/starred', (req, res) => res.json({ items: starredOf(req.user) }));
+projectSidebarApi.put('/myself/starred/:kind/:id', (req, res) => { setStar(req.user, req.params.kind, req.params.id, true); res.json({ items: starredOf(req.user) }); });
+projectSidebarApi.delete('/myself/starred/:kind/:id', (req, res) => { setStar(req.user, req.params.kind, req.params.id, false); res.json({ items: starredOf(req.user) }); });

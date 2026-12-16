@@ -168,6 +168,8 @@ api.delete('/project/:key', requireAdmin, (req, res) => {
   const p = getProject(req.params.key);
   const files = db.prepare('SELECT a.storage FROM attachments a JOIN issues i ON i.id = a.issue_id WHERE i.project_id = ?').all(p.id);
   db.prepare('DELETE FROM projects WHERE id = ?').run(p.id);
+  db.prepare("DELETE FROM stars WHERE kind = 'project' AND ref = ?").run(p.id);
+  db.prepare("DELETE FROM stars WHERE kind = 'dashboard' AND ref NOT IN (SELECT id FROM dashboards)").run();
   removeStoredFiles(files.map((f) => f.storage));
   res.status(204).end();
 });

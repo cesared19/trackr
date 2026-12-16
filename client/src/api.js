@@ -131,6 +131,8 @@ export const api = {
   projectSidebar: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/sidebar`),
   saveProjectSidebar: (key, b) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/sidebar`, b),
   saveMySidebar: (b) => request('PUT', '/rest/trackr/1.0/myself/sidebar', b),
+  starred: () => request('GET', '/rest/trackr/1.0/myself/starred'),
+  setStar: (kind, id, on) => request(on ? 'PUT' : 'DELETE', `/rest/trackr/1.0/myself/starred/${enc(kind)}/${enc(id)}`),
   projectToolOptions: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/tools/options`),
   linkProjectTools: (key, b) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/tools`, b),
   timeline: (key, { done = true } = {}) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/timeline${done ? '' : '?done=false'}`),
