@@ -10,7 +10,8 @@ android {
     namespace = "com.trackr.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.trackr.app"
+        // TRACKR_APP_ID (at build time): your own app ID, e.g. com.yourcompany.trackr; it can never change once published
+        applicationId System.getenv("TRACKR_APP_ID") ?: "com.trackr.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
