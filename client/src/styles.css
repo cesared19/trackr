@@ -1686,3 +1686,9 @@ a.summary-tile:hover { background: var(--bg-hover); }
 .side-sub-empty { margin: 2px 10px 4px; }
 .side-phone-only { display: none; }
 @media (max-width: 900px) { .side-sub, .side-expand { display: none !important; } .side-phone-only { display: flex; } }
+
+/* phones: the project sidebar is one scrolling row of links, without headings or folding (after the rules above) */
+@media (max-width: 900px) {
+  .sidebar .side-group, .sidebar .side-group-items, .sidebar .side-group-items[hidden] { display: contents; }
+  .sidebar .side-group-toggle, .sidebar .side-empty, .sidebar .side-sub, .sidebar .side-help { display: none; }
+}
