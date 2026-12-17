@@ -151,7 +151,8 @@ function TopNavigation({
 					))}
 				</nav>
 				<div className="ml-auto hidden items-center gap-3 lg:flex">
-					<LanguageSwitch />
+					{/* inside Trackr, the language is Trackr's (Profile → Language) */}
+					{!inTrackr && <LanguageSwitch />}
 					{sparkyTCUrl && (
 						<a
 							href={sparkyTCUrl}
@@ -221,7 +222,7 @@ function TopNavigation({
 								</button>
 							</Form>
 						)}
-						<LanguageSwitch />
+						{!inTrackr && <LanguageSwitch />}
 					</div>
 				</nav>
 			)}

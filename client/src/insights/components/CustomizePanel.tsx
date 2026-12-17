@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { IssueType, StatusForecast } from '../api'
 import { durationText } from '../format'
-import { LANGS, useT } from '../i18n'
+import { useT } from '../i18n'
 import type { BlockId, Settings } from '../settings'
 import { ArrowDownIcon, ArrowUpIcon } from './icons'
 
@@ -70,21 +70,6 @@ export function CustomizePanel({
 					<button className="button primary" onClick={onClose}>
 						{t.done}
 					</button>
-				</div>
-
-				<h3>{t.language}</h3>
-				<div className="segmented" role="radiogroup" aria-label={t.language}>
-					{LANGS.map((l) => (
-						<button
-							key={l.value}
-							role="radio"
-							aria-checked={settings.lang === l.value}
-							className={settings.lang === l.value ? 'active' : ''}
-							onClick={() => update({ lang: l.value })}
-						>
-							{l.label}
-						</button>
-					))}
 				</div>
 
 				<h3>{t.text}</h3>

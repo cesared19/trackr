@@ -110,7 +110,7 @@ v3.get('/serverInfo', (_req, res) => res.json({
   baseUrl: publicUrl(), version: '1001.0.0-SNAPSHOT', versionNumbers: [1001, 0, 0], deploymentType: 'Cloud',
   buildNumber: 100000, serverTitle: 'Trackr', serverTime: now(),
 }));
-v3.get('/myself', (req, res) => res.json({ self: `${publicUrl()}/rest/api/3/user?accountId=${req.user.id}`, ...serializeUser(req.user), locale: 'en_US', groups: { size: 1, items: [] } }));
+v3.get('/myself', (req, res) => res.json({ self: `${publicUrl()}/rest/api/3/user?accountId=${req.user.id}`, ...serializeUser(req.user), locale: req.user.language === 'es' ? 'es_ES' : 'en_US', groups: { size: 1, items: [] } }));
 
 const searchUsers = (query, max, includeInactive = false) => {
   const viewer = currentViewer(); // a guest finds only the people of their projects

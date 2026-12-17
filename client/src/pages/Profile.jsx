@@ -31,6 +31,15 @@ export default function Profile() {
     toast(m === 'off' ? 'Email notifications off' : m === 'digest' ? 'You\'ll get one email a day' : 'You\'ll get an email for each change', 'success');
   };
 
+  const setLanguage = async (language) => {
+    const before = user;
+    setUser({ ...user, language }); // at once; put back if the server says no
+    try {
+      await api.updateUser(user.accountId, { language });
+      toast(language === 'es' ? 'Idioma: español' : 'Language: English', 'success');
+    } catch (err) { setUser(before); toast(err.message, 'error'); }
+  };
+
   return (
     <div className="page narrow">
       <div className="profile-head"><Avatar user={user} size={56} /><div><h1>{user.displayName}</h1><div className="muted">{user.emailAddress} · {user.role === 'admin' ? 'Administrator' : 'Member'}</div></div></div>
@@ -45,6 +54,16 @@ export default function Profile() {
           <label>New password <input type="password" autoComplete="new-password" placeholder="Leave blank to keep your current password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
           <div><button className="btn btn-primary">Save</button></div>
         </form>
+      </section>
+
+      <section className="report-card">
+        <h3>Language</h3>
+        <p className="muted small">One setting for all of Trackr. Stock and Insights follow it; Trackr's other screens are in English.</p>
+        <div className="radio-row" role="radiogroup" aria-label="Language">
+          {[['en', 'English'], ['es', 'Español']].map(([v, l]) => (
+            <label key={v} className="check" lang={v}><input type="radio" name="language" checked={(user.language ?? 'en') === v} onChange={() => setLanguage(v)} /> {l}</label>
+          ))}
+        </div>
       </section>
 
       <section className="report-card">

@@ -17,20 +17,24 @@ export function parseLang(value: string | null | undefined): Lang | undefined {
 	return undefined
 }
 
-/**
- * The language of a request: the person's choice (a cookie in their browser), or else their browser's language,
- * like ProDash (inside Trackr: English, Trackr's language). Spanish or English; anything else is English.
- */
-export function requestLang(request: Request): Lang {
-	const cookie = request.headers.get('Cookie') ?? ''
-	const chosen = cookie
+/** Inside Trackr, the person's language is Trackr's (Profile → Language), which Trackr keeps in this cookie. */
+export const TRACKR_LANG_COOKIE = 'trackr_lang'
+
+const cookieValue = (request: Request, name: string) =>
+	(request.headers.get('Cookie') ?? '')
 		.split(';')
 		.map((part) => part.trim().split('='))
-		.find(([name]) => name === LANG_COOKIE)?.[1]
-	const fromCookie = parseLang(chosen)
+		.find(([key]) => key === name)?.[1]
+
+/**
+ * The language of a request. Inside Trackr: the person's Trackr language, English until they pick one there (Stock
+ * has no switch of its own then). On its own: the person's choice (a cookie in their browser), or else their
+ * browser's language, like ProDash. Spanish or English; anything else is English.
+ */
+export function requestLang(request: Request): Lang {
+	if (inTrackr) return parseLang(cookieValue(request, TRACKR_LANG_COOKIE)) ?? 'en'
+	const fromCookie = parseLang(cookieValue(request, LANG_COOKIE))
 	if (fromCookie) return fromCookie
-	// inside Trackr, Stock speaks Trackr's language (English) until the person picks one with the switch
-	if (inTrackr) return 'en'
 	const browser = (request.headers.get('Accept-Language') ?? '')
 		.split(',')
 		.map((part) => parseLang(part.split(';')[0]))

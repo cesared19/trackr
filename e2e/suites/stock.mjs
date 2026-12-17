@@ -99,18 +99,35 @@ await step('a user type without Stock: no menu entry, no page, and the server re
   await stock(p).getByText(/My devices/).waitFor();
   await rest(ada, 'PUT', `/rest/trackr/1.0/user-types/${st.id}`, { features: st.features });
 });
-await step('a browser set to Spanish: Stock and Insights speak Trackr\'s English until Spanish is picked', async () => {
+await step('one language setting in Trackr: Stock and Insights follow it, with no switches of their own', async () => {
+  // a browser set to Spanish doesn't change them: Trackr's setting does
   const p = await login('bob@x.io', 'password2', { locale: 'es-ES', extraHTTPHeaders: { 'Accept-Language': 'es-ES,es;q=0.9' } });
   await p.goto(`${B}/stock`);
   const f = stock(p);
   await f.getByText(/My devices/).waitFor();
-  await f.getByRole('button', { name: 'ES', exact: true }).click(); // the person's own choice still counts
-  await f.getByText(/Mis dispositivos/).waitFor();
-  await f.getByRole('button', { name: 'EN', exact: true }).click();
-  await f.getByText(/My devices/).waitFor();
+  if (await f.getByRole('button', { name: 'ES', exact: true }).count()) throw new Error('Stock still has its own language switch');
   await p.goto(`${B}/projects/SDCB/insights`);
-  await p.getByRole('button', { name: /Customize/ }).first().waitFor();
-  if (await p.getByRole('button', { name: /Personalizar/ }).count()) throw new Error('Insights in Spanish');
+  const ins = p.locator('.insights');
+  await ins.getByRole('button', { name: 'Menu', exact: true }).waitFor();
+  // Bob picks Español in his profile
+  await p.goto(`${B}/profile`);
+  await p.getByRole('radio', { name: 'Español' }).check();
+  await p.getByText('Idioma: español').waitFor();
+  await p.screenshot({ path: `${D}/stock-e2e-lang-profile.png` });
+  await p.goto(`${B}/stock`);
+  await stock(p).getByText(/Mis dispositivos/).waitFor();
+  await p.goto(`${B}/projects/SDCB/insights`);
+  await ins.getByRole('button', { name: 'Menú', exact: true }).click();
+  if (await ins.getByText('Idioma').count()) throw new Error('Insights still has its own language menu');
+  await ins.getByRole('menuitem', { name: /Personalizar/ }).click();
+  await p.getByRole('dialog', { name: 'Personalizar' }).waitFor();
+  if (await p.getByRole('radiogroup', { name: 'Idioma' }).count()) throw new Error('Insights still has its own language setting');
+  // and back to English
+  await p.goto(`${B}/profile`);
+  await p.getByRole('radio', { name: 'English' }).check();
+  await p.getByText('Language: English').waitFor();
+  await p.goto(`${B}/stock`);
+  await stock(p).getByText(/My devices/).waitFor();
 });
 await step('phone: Stock fits', async () => {
   const p = await login('bob@x.io', 'password2', { viewport: { width: 390, height: 844 }, isMobile: true });

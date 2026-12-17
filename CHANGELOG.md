@@ -7,6 +7,7 @@ When a version changes something to do by hand on the server, its entry says so 
 ## [Unreleased]
 
 ### Added
+- **One language setting.** Avatar → Profile → **Language**: English or Español, for each person, English by default. Stock and Insights follow it and no longer have language switches of their own; Trackr's other screens are in English. `language` on `/rest/api/2/myself` (and `PUT /rest/api/2/user/{id}` for yourself); Jira's `/rest/api/3/myself` reports the matching `locale`.
 - **Starred in the sidebar.** Star a project (next to its name in the sidebar), a filter, a dashboard or a Docs page and it's in **Starred** at the top of every project's sidebar. Unstar there while customizing. `GET /rest/trackr/1.0/myself/starred`; dashboards carry `isFavourite`.
 - **Filters in the sidebar opens up**, as in Jira: your starred filters, the project's default filters (My open issues, Reported by me, All issues, Open, Done, Created, Resolved and Updated recently) and **View all filters**.
 - **Starred can be reordered** in **Customize sidebar**, with the up and down buttons.
@@ -23,7 +24,7 @@ When a version changes something to do by hand on the server, its entry says so 
 - When Tests or Stock can't start (a part not built, Java missing, or turned off), the server's log says why when it starts, instead of leaving them silently out.
 
 ### Fixed
-- Stock and Insights were in Spanish when the browser was set to Spanish, while the rest of Trackr is in English. Inside Trackr they now start in English; Spanish is still there to pick (Stock's **ES/EN** switch, Insights' **Customize → Language**) and stays picked.
+- Stock and Insights were in Spanish when the browser was set to Spanish, while the rest of Trackr is in English. They now follow Trackr's language setting (below), English unless you pick Español.
 - Stock was missing from the top bar for the first minutes after Trackr started (after an update, for instance), until the page was reloaded once Stock was up. It now shows while it starts.
 - Stock: going back to its home page (**Dashboard**) from another Stock page showed "Something went wrong… Unable to decode turbo-stream response". Trackr now forwards the request for that page's data to Stock. Every page linked from Stock's and Tests' home pages is checked by a new end-to-end suite, `apps-nav`.
 - Label chips are the same height as the epic and status chips next to them, avatars no longer show a halo on grey panels, and their initials are centred.

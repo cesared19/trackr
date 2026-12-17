@@ -28,6 +28,7 @@ await step('Bob uploads a photo; it becomes a square and shows in his profile an
   await p.getByText('Photo saved.').waitFor();
   const img = p.locator('.photo-section .avatar img');
   await img.waitFor();
+  await p.waitForFunction(() => document.querySelector('.photo-section .avatar img')?.complete && document.querySelector('.photo-section .avatar img').naturalWidth > 0); // loaded
   const size = await img.evaluate((i) => [i.naturalWidth, i.naturalHeight]);
   if (size[0] !== 256 || size[1] !== 256) throw new Error(`not a 256 square: ${size}`);
   await p.locator('header .avatar img, .topnav .avatar img').first().waitFor();

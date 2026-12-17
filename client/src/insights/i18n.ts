@@ -501,10 +501,6 @@ const en: Messages = {
 
 export const MESSAGES: Record<Lang, Messages> = { es, en }
 
-export function browserLang(): Lang {
-	return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es') ? 'es' : 'en'
-}
-
 export const LangContext = createContext<Messages>(es)
 
 export const useT = () => useContext(LangContext)

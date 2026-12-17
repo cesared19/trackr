@@ -9,7 +9,7 @@ import {
 	type Summary,
 } from '../api'
 import { longDate, periodLabel } from '../format'
-import { LANGS, useT } from '../i18n'
+import { useT } from '../i18n'
 import { exportPng, REPORT_WIDTH } from '../exportPng'
 import type { BlockId, Period, Settings } from '../settings'
 import { ClosedBlock, EtaBlock, OpenBlock, StatusesBlock, TimesBlock, TrajectoryBlock } from './Blocks'
@@ -22,7 +22,6 @@ import {
 	CalendarIcon,
 	ChartIcon,
 	ChevronDownIcon,
-	GlobeIcon,
 	ImageIcon,
 	LayersIcon,
 	LogoutIcon,
@@ -302,24 +301,6 @@ export function Dashboard({
 							>
 								{t.customize}
 							</MenuItem>
-							<SubMenu
-								icon={<GlobeIcon />}
-								label={t.language}
-								value={LANGS.find((l) => l.value === settings.lang)?.label}
-							>
-								{LANGS.map((l) => (
-									<MenuRadio
-										key={l.value}
-										checked={settings.lang === l.value}
-										onSelect={() => {
-											update({ lang: l.value })
-											close()
-										}}
-									>
-										{l.label}
-									</MenuRadio>
-								))}
-							</SubMenu>
 							{onLogout && (
 								<>
 									<MenuSeparator />

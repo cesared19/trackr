@@ -108,6 +108,13 @@ export default function App() {
     return () => window.removeEventListener('trackr:logout', onLogout);
   }, []);
 
+  // the person's language (Profile → Language), for the parts that have more than one: Insights reads it from here,
+  // Stock (served by Trackr on the same address) from this cookie
+  const language = user?.language ?? 'en';
+  useEffect(() => {
+    if (user) document.cookie = `trackr_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+  }, [user, language]);
+
   // the parts of Trackr this person has (their user type); a server without user types gives everything
   const features = useMemo(() => (user?.features ? new Set(user.features) : null), [user]);
   const can = useCallback((key) => !key || !features || features.has(key), [features]);
@@ -117,7 +124,7 @@ export default function App() {
     if (!user) return undefined;
     const check = () => {
       if (document.visibilityState !== 'visible') return;
-      api.myself().then((me) => { if (JSON.stringify(me.features) !== JSON.stringify(user.features)) setUser(me); }).catch(() => {});
+      api.myself().then((me) => { if (JSON.stringify(me.features) !== JSON.stringify(user.features) || me.language !== user.language) setUser(me); }).catch(() => {});
       loadMeta?.().catch?.(() => {}); // project access may have changed too
     };
     document.addEventListener('visibilitychange', check);

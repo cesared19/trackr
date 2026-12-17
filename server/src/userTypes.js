@@ -75,7 +75,7 @@ export const hasFeature = (user, key) => featuresOf(user).includes(key);
 export function serializeMe(user) {
   const type = userTypeOf(user);
   return {
-    ...serializeUser(user), emailNotifications: !!user.email_notifications, emailDigest: !!user.email_digest,
+    ...serializeUser(user), emailNotifications: !!user.email_notifications, emailDigest: !!user.email_digest, language: user.language ?? 'en',
     features: featuresOf(user), userType: type ? { id: String(type.id), name: type.name } : null,
   };
 }

@@ -193,6 +193,9 @@ addColumn('changelog', 'from_id', 'TEXT');           // machine ids for sprint/s
 addColumn('changelog', 'to_id', 'TEXT');
 addColumn('users', 'email_notifications', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('users', 'email_digest', 'INTEGER NOT NULL DEFAULT 0'); // issue emails gathered into one a day
+// each person's language, for every part of Trackr that has more than one (Stock and Insights speak English and Spanish)
+addColumn('users', 'language', "TEXT NOT NULL DEFAULT 'en'");
+export const LANGUAGES = ['en', 'es'];
 addColumn('users', 'kind', "TEXT NOT NULL DEFAULT 'person'");
 // user types (admin-configured): which parts of Trackr each person sees; NULL means the default type
 db.exec(`CREATE TABLE IF NOT EXISTS user_types (

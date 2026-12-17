@@ -1,6 +1,6 @@
 // Core platform API — mirrors the layout of Jira's /rest/api/2
 import { Router } from 'express';
-import { db, tx, now, HttpError, bus } from '../db.js';
+import { db, tx, now, HttpError, bus, LANGUAGES } from '../db.js';
 import { authenticate, requireAdmin, hashPassword, pickColor } from '../auth.js';
 import { serializeMe, parseUserTypeId } from '../userTypes.js';
 import {
@@ -72,6 +72,10 @@ api.put('/user/:id', (req, res) => {
   if (b.displayName) db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(b.displayName, id);
   if (b.password) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.password), id);
   if (isSelf && b.emailNotifications !== undefined) db.prepare('UPDATE users SET email_notifications = ? WHERE id = ?').run(b.emailNotifications ? 1 : 0, id);
+  if (isSelf && b.language !== undefined) {
+    if (!LANGUAGES.includes(b.language)) throw new HttpError(400, `Language must be one of ${LANGUAGES.join(', ')}.`, { language: 'Choose English or Español.' });
+    db.prepare('UPDATE users SET language = ? WHERE id = ?').run(b.language, id);
+  }
   if (isSelf && b.emailDigest !== undefined) db.prepare('UPDATE users SET email_digest = ? WHERE id = ?').run(b.emailDigest ? 1 : 0, id);
   if (req.user.role === 'admin' && !isSelf) {
     if (b.emailAddress && b.emailAddress !== u.email) {
