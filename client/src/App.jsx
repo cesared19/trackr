@@ -2,6 +2,7 @@ import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useM
 import { Link, Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom';
 import { api, getToken, setToken } from './api.js';
 import { getLang, setLanguage, trm } from './i18n.js';
+import { readTheme, setThemeChoice } from './lib/theme.js';
 import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
 import { tr } from './i18n.js';
@@ -73,6 +74,7 @@ const ROUTES = [
   ['/dashboards/:dashboardId', 'dashboards', <Dashboards />],
   ['/people', 'people', <People />],
   ['/profile', null, <Profile />],
+  ['/profile/:section', null, <Profile />],
 ];
 /** Where someone lands: the first of these they have. */
 const HOMES = [['yourWork', '/your-work'], ['projects', '/projects'], ['docs', '/wiki'], ['whiteboards', '/whiteboards'], ['tests', '/tests'], ['stock', '/stock'], ['dashboards', '/dashboards'], ['people', '/people']];
@@ -116,6 +118,9 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     document.cookie = `trackr_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    // the person's theme: theirs wherever they sign in (a choice made in this browser before themes were saved is kept)
+    if (user.theme === 'system' && readTheme() !== 'system') api.updateUser(user.accountId, { theme: readTheme() }).then(() => setUser((u) => ({ ...u, theme: readTheme() })), () => {});
+    else if (user.theme && user.theme !== readTheme()) setThemeChoice(user.theme);
     // another language: remember it and start again in it (text in Trackr's code is worked out as it loads)
     if (language !== getLang()) setLanguage(language).then(() => window.location.reload(), () => {});
   }, [user, language]);

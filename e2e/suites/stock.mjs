@@ -65,11 +65,15 @@ await step('Tests and Stock know each other: the integration API lists Bob\'s de
   if (r.status !== 'ready') throw new Error(JSON.stringify(r));
 });
 await step('dark theme follows Trackr\'s', async () => {
+  // the theme is the person's (Profile → Preferences), saved with them
+  const meId = (await rest(ada, 'GET', '/rest/api/2/myself')).body.accountId;
+  await rest(ada, 'PUT', `/rest/api/2/user/${meId}`, { theme: 'dark' });
   await ada.evaluate(() => localStorage.setItem('theme', 'dark'));
   await ada.goto(`${B}/stock`);
   await stock(ada).locator('html.dark.trackr').waitFor({ state: 'attached' });
   await ada.waitForTimeout(800);
   await ada.screenshot({ path: `${D}/stock-e2e-4-dark.png` });
+  await rest(ada, 'PUT', `/rest/api/2/user/${meId}`, { theme: 'light' });
   await ada.evaluate(() => localStorage.setItem('theme', 'light'));
 });
 await step('opened on its own (a QR label), a Stock page goes to Trackr\'s Stock page', async () => {

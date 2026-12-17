@@ -39,6 +39,7 @@ const SUITES = [
   ['reports', 'reports: cumulative flow and control chart'],
   ['notify', 'notification settings per project and the daily digest'],
   ['photo', 'profile photos: upload, shown to others, remove'],
+  ['profile', 'profile settings: sections, theme, password, signing out elsewhere, tokens'],
   ['docs', 'Docs: spaces, pages, templates, editor, issues, history, export'],
   ['space', 'Docs space access: private, limited, viewers'],
   ['blog', 'Docs blog posts and page and space analytics'],

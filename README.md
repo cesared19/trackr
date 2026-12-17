@@ -67,7 +67,8 @@ Trackr works the way Jira does, so anyone who has used Jira can find their way a
 | Confluence REST API | `/wiki/rest/api` (v1: `content`, `content/{id}/child/attachment`, `label`, `space`, `search?cql=` with `type`, `space`, `title ~`, `text ~`, `label`, `ancestor`, `parent`, `creator`, `lastmodified`, `AND/OR/NOT`, `ORDER BY`) and `/wiki/api/v2` (`pages`, `spaces`, `children`, `attachments`, `labels`, `versions`, comments). Bodies in Confluence storage format, converted both ways (panels, status, Jira issue and JQL macros, code, expand, task lists, images, page links). Sign in with the email and a Trackr API token, as for Jira, so co-bord's Confluence export and other Confluence tools work with Trackr's address |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
-| Language | Avatar → Profile → **Language**: English or Español, per person. The whole web app follows it (menus, pages, dates, messages from the server), and so do Stock and Insights, which have no language switches of their own inside Trackr. Names people give things (projects, statuses they add, issues, pages) stay as written. Whiteboards and Tests are in English, and emails are sent in English |
+| Your settings | Avatar → Profile: sections for **Profile** (photo, name), **Preferences** (language, theme), **Notifications**, **Security** (how you sign in, changing your password with the current one, signing out everywhere else) and **API tokens**. Language and theme are saved with you, so they follow you to every browser and app |
+| Language | Avatar → Profile → Preferences → **Language**: English or Español, per person. The whole web app follows it (menus, pages, dates, messages from the server), and so do Stock and Insights, which have no language switches of their own inside Trackr. Names people give things (projects, statuses they add, issues, pages) stay as written. Whiteboards and Tests are in English, and emails are sent in English |
 | User types | ⚙ → **System settings → User types**: choose which parts of Trackr each kind of person sees (Your work, Projects and issues, Create issues, Boards and backlog, Filters, Reports, Insights, Dashboards, Docs, Whiteboards, Tests, People), then give people a type in **People**. Trackr on the web and in the apps only loads those parts for them, so their menus and downloads stay small. Starts with Full access (the default), Stakeholder and Tester as examples. Admins always see everything |
 | Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates, and components, versions, severity, environment, flag, estimates, work log and issue links. Re-import with **Fill in fields on issues already in Trackr** to add these to issues imported earlier |
 | REST API | `/rest/api/2/...` and `/rest/agile/1.0/...` with Jira-shaped JSON (`{ key, fields: {...} }`) and `{ errorMessages: [] }` errors |
@@ -360,7 +361,7 @@ All apps open your team's Trackr server, so they always have the current version
 
 - **Jira URL:** Trackr's address, e.g. `https://trackr.example.com`, with no `/rest` suffix.
 - **Email:** your Trackr email.
-- **API token:** create one under avatar → Profile → API tokens. Tokens start with `trk_`.
+- **API token:** create one under avatar → Profile → **API tokens**. Tokens start with `trk_`.
 
 Trackr serves the Jira Cloud endpoints those tools call. For SparkyTC: `issue` (ADF description, reporter), `user/search`, `user/assignable/search`, `mypermissions`, transitions, assignee, comments, `remotelink`, `project/search`, `createmeta` and `search/jql`. co-bord also uses the Agile boards, sprints and board configuration endpoints, and ProDash uses `search/jql` with changelogs, labels and components. Issue links in those tools point to `/browse/KEY` as they would in Jira.
 
@@ -373,7 +374,7 @@ const expected = 'sha256=' + crypto.createHmac('sha256', SECRET).update(rawBody)
 if (req.headers['x-trackr-signature'] !== expected) return res.status(401).end();
 ```
 
-**API tokens** (avatar → Profile): create a token and use it as the password in HTTP Basic auth. Tokens can be revoked at any time and record when they were last used.
+**API tokens** (avatar → Profile → API tokens): create a token and use it as the password in HTTP Basic auth. Tokens can be revoked at any time and record when they were last used.
 
 ### Using the API
 

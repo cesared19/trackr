@@ -33,7 +33,7 @@ try {
   });
 
   await step('Bob picks Español in his profile; Trackr reloads in Spanish', async () => {
-    await p.goto(`${B}/profile`);
+    await p.goto(`${B}/profile/preferences`);
     await p.getByRole('heading', { name: 'Language' }).waitFor();
     await Promise.all([p.waitForEvent('load'), p.getByRole('radio', { name: 'Español' }).click()]);
     await p.getByRole('heading', { name: 'Idioma' }).waitFor();
@@ -99,7 +99,7 @@ try {
   });
 
   await step('back to English from the profile', async () => {
-    await p.goto(`${B}/profile`);
+    await p.goto(`${B}/profile/preferences`);
     await Promise.all([p.waitForEvent('load'), p.getByRole('radio', { name: 'English' }).click()]);
     await p.getByRole('heading', { name: 'Language' }).waitFor();
     if (stockOn) { await p.goto(`${B}/stock`); await stock().getByText(/My devices/).waitFor(); }

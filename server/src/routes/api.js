@@ -10,6 +10,7 @@ import {
 import { compileJql } from '../jql.js';
 import { currentViewer } from '../viewer.js';
 import { identitiesOf } from '../sso.js';
+import { THEMES } from '../myAccount.js';
 import { can, permissionsIn, assertProject, assertIssue, assertOwnOrAll, browseSql, issueSeenSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
 import { projectStatuses, transitionsFor, transitionForm } from '../workflows.js';
 import { setPhoto, removePhoto } from '../avatarPhotos.js';
@@ -75,6 +76,10 @@ api.put('/user/:id', (req, res) => {
   if (isSelf && b.language !== undefined) {
     if (!LANGUAGES.includes(b.language)) throw new HttpError(400, `Language must be one of ${LANGUAGES.join(', ')}.`, { language: 'Choose English or Español.' });
     db.prepare('UPDATE users SET language = ? WHERE id = ?').run(b.language, id);
+  }
+  if (isSelf && b.theme !== undefined) {
+    if (!THEMES.includes(b.theme)) throw new HttpError(400, `Theme must be one of ${THEMES.join(', ')}.`);
+    db.prepare('UPDATE users SET theme = ? WHERE id = ?').run(b.theme, id);
   }
   if (isSelf && b.emailDigest !== undefined) db.prepare('UPDATE users SET email_digest = ? WHERE id = ?').run(b.emailDigest ? 1 : 0, id);
   if (req.user.role === 'admin' && !isSelf) {

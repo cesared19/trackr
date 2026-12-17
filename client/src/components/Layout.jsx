@@ -28,7 +28,10 @@ const THEMES = [
 ];
 
 export function ThemeSwitch() {
-  const [choice, setChoice] = useTheme();
+  const [choice, setTheme] = useTheme();
+  const { user, setUser } = useApp();
+  // the choice is the person's: saved with them, so it follows them to other browsers and the apps
+  const setChoice = (v) => { setTheme(v); if (user && v !== user.theme) { setUser({ ...user, theme: v }); api.updateUser(user.accountId, { theme: v }).catch(() => {}); } };
   return (
     <div role="radiogroup" aria-label={tr("Theme")} className="theme-switch">
       {THEMES.map(({ value, label, Icon }) => (

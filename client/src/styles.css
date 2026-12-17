@@ -1692,3 +1692,71 @@ a.summary-tile:hover { background: var(--bg-hover); }
   .sidebar .side-group, .sidebar .side-group-items, .sidebar .side-group-items[hidden] { display: contents; }
   .sidebar .side-group-toggle, .sidebar .side-empty, .sidebar .side-sub, .sidebar .side-help { display: none; }
 }
+
+/* ---------- Profile settings: a list of sections on the left, one section at a time ---------- */
+.settings-page { max-width: 1080px; }
+.settings-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-width: 0; gap: 40px; align-items: start; }
+.settings-nav { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 14px; }
+.settings-nav nav { display: flex; flex-direction: column; gap: 2px; }
+.settings-who { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--bg-sunken); border-radius: var(--radius-lg); }
+.settings-who-text { display: flex; flex-direction: column; min-width: 0; }
+.settings-who-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.settings-head h1 { margin: 4px 0 6px; }
+.settings-head p { margin: 0; max-width: 62ch; line-height: 1.5; }
+.settings-panel { background: var(--bg-sunken); border-radius: var(--radius-xl); padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+.settings-panel h2 { font-size: 15px; margin: 0; }
+.settings-panel > p { margin: -6px 0 2px; }
+.setting-row { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 20px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.settings-panel > .setting-row:first-child, .settings-panel > form:first-child > .setting-row:first-of-type, .photo-section .setting-row,
+.settings-panel > h2 + .setting-row, .settings-panel > h2 + form > .setting-row:first-of-type, .settings-panel > h2 + form > .banner + .setting-row { border-top: 0; }
+.setting-label { display: flex; flex-direction: column; gap: 3px; font-weight: 500; color: var(--text-strong); }
+.setting-label .muted { font-weight: 400; line-height: 1.4; }
+.setting-control { min-width: 0; }
+.setting-control > input { width: 100%; max-width: 360px; }
+.inline-save { display: flex; gap: 8px; align-items: center; }
+.inline-save input { flex: 1; max-width: 360px; }
+.settings-actions { display: flex; justify-content: flex-end; padding-top: 6px; }
+.settings-example { margin: 0; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--bg-sunken); overflow-x: auto; font-size: 13px; }
+.photo-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.photo-row .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* choices as cards: language, theme, email notifications */
+.choice-cards { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 10px; }
+.choice-card { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: center; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1.5px solid var(--border); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+.choice-card:hover { border-color: var(--gray-400); }
+.choice-card.on { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.choice-card input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } /* the whole card is the radio */
+.choice-card:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.choice-card:has(.choice-about) .choice-icon { grid-row: span 2; }
+.choice-title { font-weight: 600; color: var(--text-strong); }
+.choice-about { grid-column: 2; line-height: 1.4; }
+.choice-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); flex-shrink: 0; }
+.choice-card:not(.on) .choice-icon { background: var(--bg-sunken); color: var(--text-subtle); }
+
+/* theme cards: a small picture of each theme */
+.theme-card { grid-template-columns: 1fr; justify-items: start; gap: 10px; }
+.theme-preview { width: 100%; height: 64px; border-radius: 10px; display: grid; grid-template-columns: 28% 1fr; grid-template-rows: 14px 1fr; gap: 5px; padding: 6px; border: 1px solid var(--border); }
+.theme-preview i { border-radius: 4px; }
+.theme-preview i:first-child { grid-column: 1 / -1; }
+.theme-preview-light { background: #ffffff; } .theme-preview-light i { background: #e6e6f0; } .theme-preview-light i:first-child { background: #4c3fd1; }
+.theme-preview-dark { background: #12121a; } .theme-preview-dark i { background: #2a2a38; } .theme-preview-dark i:first-child { background: #7b6ff0; }
+.theme-preview-system { background: linear-gradient(135deg, #ffffff 50%, #12121a 50%); } .theme-preview-system i { background: rgba(128, 128, 150, .35); } .theme-preview-system i:first-child { background: #6457e0; }
+
+/* lists of sign-in methods and tokens */
+.signin-list, .token-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.signin-list li, .token-list li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.signin-list li:first-child, .token-list li:first-child { border-top: 0; }
+.signin-list li > div, .token-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.signin-list .choice-icon, .token-list .choice-icon { background: var(--surface); color: var(--text-subtle); }
+
+@media (max-width: 900px) {
+  .settings-shell { grid-template-columns: 1fr; gap: 16px; }
+  .settings-nav { position: static; min-width: 0; }
+  .settings-main, .settings-panel { min-width: 0; }
+  .settings-who { display: none; }
+  .settings-nav nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .setting-row { grid-template-columns: 1fr; gap: 8px; }
+  .choice-cards { grid-template-columns: 1fr; }
+  .theme-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

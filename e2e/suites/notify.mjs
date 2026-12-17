@@ -41,8 +41,8 @@ await step('Bob comments: Cy gets an email', async () => {
 });
 await step('Cy picks a daily digest; the next comment waits for it', async () => {
   await signIn('cy@x.io', 'password3');
-  await p.goto(`${B}/profile`);
-  await p.getByLabel('One email a day: a digest of everything since the last one').click();
+  await p.goto(`${B}/profile/notifications`);
+  await p.getByRole('radio', { name: /One email a day/ }).check();
   await p.getByText('You\'ll get one email a day').waitFor();
   const me = await api('GET', '/rest/api/2/myself', null, auth('cy@x.io', 'password3'));
   if (!me.emailDigest) throw new Error('not saved');

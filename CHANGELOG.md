@@ -7,6 +7,7 @@ When a version changes something to do by hand on the server, its entry says so 
 ## [Unreleased]
 
 ### Added
+- **Profile settings, redone.** Avatar → Profile now has sections on the left: Profile (photo, name), Preferences (language and theme), Notifications, Security and API tokens. The theme is saved with you, so it follows you to every browser and app. Security shows how you sign in, changes your password (asking for the current one) and signs you out everywhere else in one click.
 - **Trackr in Spanish.** Avatar → Profile → **Language**: English or Español, for each person, English by default. The whole web app follows it: menus, pages, dialogs, dates and the server's messages. Stock and Insights follow it too and no longer have language switches of their own. Names people give things stay as written; Whiteboards, Tests and emails are still in English. `language` on `/rest/api/2/myself` (and `PUT /rest/api/2/user/{id}` for yourself); Jira's `/rest/api/3/myself` reports the matching `locale`.
 - **Starred in the sidebar.** Star a project (next to its name in the sidebar), a filter, a dashboard or a Docs page and it's in **Starred** at the top of every project's sidebar. Unstar there while customizing. `GET /rest/trackr/1.0/myself/starred`; dashboards carry `isFavourite`.
 - **Filters in the sidebar opens up**, as in Jira: your starred filters, the project's default filters (My open issues, Reported by me, All issues, Open, Done, Created, Resolved and Updated recently) and **View all filters**.

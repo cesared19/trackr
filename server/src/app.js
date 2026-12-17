@@ -41,6 +41,7 @@ import { bulkApi } from './bulk.js';
 import { flowApi } from './flowReports.js';
 import { notificationSchemeApi } from './notificationScheme.js';
 import { projectSidebarApi } from './projectSidebar.js';
+import { myAccount } from './myAccount.js';
 import { searchApi } from './search.js';
 import { publicUrl } from './issues.js';
 
@@ -122,6 +123,7 @@ export function createApp() {
   app.use('/rest/trackr/1.0/audit', auditApi); // System settings → Audit log, and a project's own
   app.use('/rest/trackr/1.0/search', searchApi); // one search box for everything
   app.use('/rest/trackr/1.0/bulk', bulkApi); // changing many issues at once
+  app.use('/rest/trackr/1.0', myAccount); // Profile → Security: password, sign-ins, signing out elsewhere
   app.use('/rest/trackr/1.0', projectSidebarApi); // the project sidebar: features, shortcuts, linked Whiteboards and Tests
   app.use('/rest/trackr/1.0', notificationSchemeApi); // who hears about what, per project
   app.use('/rest/trackr/1.0', flowApi); // cumulative flow and control chart

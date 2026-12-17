@@ -61,6 +61,8 @@ const RULES = [
         : res.statusCode === 403 ? { action: 'Password sign-in refused (single sign-on required)', target: String(req.body?.email ?? req.body?.username ?? ''), failure: true } : null)],
   ['POST', /^\/rest\/auth\/1\/sso\/exchange$/, 'Sign-in', (req, m, res) => (res.statusCode < 400 ? { action: 'Signed in with single sign-on', target: res.locals.auditBody?.user?.emailAddress, actorFrom: res.locals.auditBody?.user } : null)],
   ['DELETE', /^\/rest\/auth\/1\/session$/, 'Sign-in', () => ({ action: 'Signed out' })],
+  ['PUT', /^\/rest\/trackr\/1\.0\/myself\/password$/, 'Sign-in', (req, m, res) => (res.statusCode < 400 ? { action: 'Changed their password', target: req.user?.email } : null)],
+  ['POST', /^\/rest\/trackr\/1\.0\/myself\/sign-out-others$/, 'Sign-in', (req, m, res) => ({ action: 'Signed out their other sign-ins', target: req.user?.email, details: `${res.locals.auditBody?.signedOut ?? 0} ended` })],
   ['POST', /^\/rest\/auth\/1\/register$/, 'People', (req, m, res) => ({ action: 'Signed up', target: req.body?.email, actorFrom: res.locals.auditBody?.user })],
   ['POST', /^\/rest\/auth\/1\/invitations\/[^/]+\/accept$/, 'People', (req, m, res) => ({ action: 'Joined from an invitation', target: res.locals.auditBody?.user?.emailAddress, actorFrom: res.locals.auditBody?.user })],
   // people
