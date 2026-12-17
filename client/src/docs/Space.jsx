@@ -10,6 +10,7 @@ import { editPath, pagePath, spacePath } from './lib.js';
 import { SpaceAccessBadge } from './SpaceAccess.jsx';
 import { BarChart3, PenLine } from 'lucide-react';
 import { CreatePageDialog } from './dialogs.jsx';
+import { tr } from '../i18n.js';
 
 const SpaceCtx = createContext(null);
 export const useSpace = () => useContext(SpaceCtx);
@@ -70,21 +71,21 @@ function TreeItem({ node, depth, current, expanded, onMove, onCreate, dragging, 
         onDragOver={onDragOver}
         onDragLeave={() => setZone(null)}
         onDrop={(e) => { e.preventDefault(); const z = zone; setZone(null); if (dragging && z) onMove(dragging, node, z); }}>
-        <button type="button" className="tree-toggle" tabIndex={-1} aria-label={isOpen ? 'Collapse' : 'Expand'} style={{ visibility: hasKids ? 'visible' : 'hidden' }}
+        <button type="button" className="tree-toggle" tabIndex={-1} aria-label={isOpen ? tr("Collapse") : tr("Expand")} style={{ visibility: hasKids ? 'visible' : 'hidden' }}
           onClick={() => expanded.toggle(node.id)}>{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
-        <Link to={to} className="tree-link" title={node.title || 'Untitled'}>
+        <Link to={to} className="tree-link" title={node.title || tr("Untitled")}>
           <span className="tree-icon" aria-hidden="true">{node.emoji || <FileText size={14} />}</span>
-          <span className="ellipsis">{node.title || 'Untitled'}</span>
-          {node.status === 'draft' && <span className="tree-badge">Draft</span>}
-          {node.restricted && <Lock size={12} className="muted" aria-label="Restricted" />}
+          <span className="ellipsis">{node.title || tr("Untitled")}</span>
+          {node.status === 'draft' && <span className="tree-badge">{tr("Draft")}</span>}
+          {node.restricted && <Lock size={12} className="muted" aria-label={tr("Restricted")} />}
         </Link>
         {node.status !== 'draft' && space.canEdit !== false && (
           <span className="tree-actions">
-            <button type="button" className="icon-btn" aria-label={`Create a page under ${node.title}`} title="Create child page" onClick={() => onCreate(node.id)}><Plus size={14} /></button>
-            <Dropdown align="right" trigger={({ toggle }) => <button type="button" className="icon-btn" aria-label={`More for ${node.title}`} onClick={toggle}><MoreHorizontal size={14} /></button>}>
-              <button data-close className="menu-item" onClick={() => nav(editPath(space.key, node.id))}>Edit</button>
-              <button data-close className="menu-item" onClick={() => onCreate(node.id)}>Create child page</button>
-              <button data-close className="menu-item" onClick={() => nav(`/wiki/spaces/${space.key}/history/${node.id}`)}>Page history</button>
+            <button type="button" className="icon-btn" aria-label={tr("Create a page under {0}", [node.title])} title={tr("Create child page")} onClick={() => onCreate(node.id)}><Plus size={14} /></button>
+            <Dropdown align="right" trigger={({ toggle }) => <button type="button" className="icon-btn" aria-label={tr("More for {0}", [node.title])} onClick={toggle}><MoreHorizontal size={14} /></button>}>
+              <button data-close className="menu-item" onClick={() => nav(editPath(space.key, node.id))}>{tr("Edit")}</button>
+              <button data-close className="menu-item" onClick={() => onCreate(node.id)}>{tr("Create child page")}</button>
+              <button data-close className="menu-item" onClick={() => nav(`/wiki/spaces/${space.key}/history/${node.id}`)}>{tr("Page history")}</button>
             </Dropdown>
           </span>
         )}
@@ -129,14 +130,14 @@ function PageTree({ rows, current }) {
   return (
     <>
       {tree.length ? (
-        <ul className="page-tree" role="tree" aria-label="Pages">
+        <ul className="page-tree" role="tree" aria-label={tr("Pages")}>
           {tree.map((n) => <TreeItem key={n.id} node={n} depth={0} current={current} expanded={expanded} onMove={onMove} onCreate={setCreating} dragging={dragging} setDragging={setDragging} />)}
         </ul>
-      ) : <div className="muted small" style={{ padding: '4px 12px' }}>No pages yet.</div>}
+      ) : <div className="muted small" style={{ padding: '4px 12px' }}>{tr("No pages yet.")}</div>}
       {dragging && (
         <div className="tree-drop-root" onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); docsApi.movePage(dragging, { parentId: space.homePageId }).then(reloadTree, (er) => toast(er.message, 'error')); }}>
-          Drop here to move to the top level
+          {tr("Drop here to move to the top level")}
         </div>
       )}
       {creating && <CreatePageDialog space={space} parentId={creating} onClose={() => setCreating(null)} />}
@@ -162,42 +163,42 @@ export function SpaceShell({ children }) {
   // on a phone the tree closes when a page is picked
   useEffect(() => { if (window.innerWidth < 900) setCollapsed(true); }, [loc.pathname]);
   const ctx = useMemo(() => ({ space, tree, reloadTree, reloadSpace, setSpace }), [space, tree, reloadTree, reloadSpace]);
-  if (error) return <div className="page"><ErrorBanner error={error} /><Link to="/wiki">Back to Docs</Link></div>;
+  if (error) return <div className="page"><ErrorBanner error={error} /><Link to="/wiki">{tr("Back to Docs")}</Link></div>;
   if (!space) return <div className="page"><Spinner /></div>;
   const hidden = collapsed || editing;
   return (
     <SpaceCtx.Provider value={ctx}>
       <div className={`docs-space${hidden ? ' sidebar-hidden' : ''}`}>
         {!editing && (
-          <aside className="docs-sidebar" aria-label={`${space.name} space`} hidden={collapsed}>
+          <aside className="docs-sidebar" aria-label={tr("{0} space", [space.name])} hidden={collapsed}>
             <div className="docs-sidebar-head">
               <SpaceIcon space={space} size={32} />
               <div className="grow ellipsis">
                 <div className="sidebar-project-name ellipsis">{space.name}</div>
-                <div className="muted small">{space.project ? <>Space · <Link to={`/projects/${space.project.key}`}>{space.project.key}</Link></> : 'Space'} <SpaceAccessBadge access={space.access} /></div>
-                {space.canEdit === false && <div className="muted small" title="You can read and comment here. A space admin can make you an editor.">Read and comment</div>}
+                <div className="muted small">{space.project ? <>{tr("Space ·")} <Link to={`/projects/${space.project.key}`}>{space.project.key}</Link></> : tr("Space")} <SpaceAccessBadge access={space.access} /></div>
+                {space.canEdit === false && <div className="muted small" title={tr("You can read and comment here. A space admin can make you an editor.")}>{tr("Read and comment")}</div>}
               </div>
-              <button type="button" className="icon-btn" onClick={toggle} aria-label="Hide sidebar" title="Hide sidebar"><PanelLeftClose size={17} /></button>
+              <button type="button" className="icon-btn" onClick={toggle} aria-label={tr("Hide sidebar")} title={tr("Hide sidebar")}><PanelLeftClose size={17} /></button>
             </div>
-            <NavLink to={spacePath(space.key)} className="side-link"><span className="side-icon"><House size={16} /></span>Overview</NavLink>
-            <NavLink to={`/wiki/spaces/${space.key}/blog`} className="side-link"><span className="side-icon"><PenLine size={16} /></span>Blog{space.blogCount ? <span className="count">{space.blogCount}</span> : null}</NavLink>
-            <NavLink to={`/wiki/spaces/${space.key}/analytics`} className="side-link"><span className="side-icon"><BarChart3 size={16} /></span>Analytics</NavLink>
-            <NavLink to={`/wiki/search?space=${space.key}`} className="side-link"><span className="side-icon"><Search size={16} /></span>Search this space</NavLink>
-            {space.canEdit !== false && <NavLink to={`/wiki/spaces/${space.key}/trash`} className="side-link"><span className="side-icon"><Trash2 size={16} /></span>Trash</NavLink>}
-            {space.canAdmin && <NavLink to={`/wiki/spaces/${space.key}/settings`} className="side-link"><span className="side-icon"><Settings size={16} /></span>Space settings</NavLink>}
+            <NavLink to={spacePath(space.key)} className="side-link"><span className="side-icon"><House size={16} /></span>{tr("Overview")}</NavLink>
+            <NavLink to={`/wiki/spaces/${space.key}/blog`} className="side-link"><span className="side-icon"><PenLine size={16} /></span>{tr("Blog")}{space.blogCount ? <span className="count">{space.blogCount}</span> : null}</NavLink>
+            <NavLink to={`/wiki/spaces/${space.key}/analytics`} className="side-link"><span className="side-icon"><BarChart3 size={16} /></span>{tr("Analytics")}</NavLink>
+            <NavLink to={`/wiki/search?space=${space.key}`} className="side-link"><span className="side-icon"><Search size={16} /></span>{tr("Search this space")}</NavLink>
+            {space.canEdit !== false && <NavLink to={`/wiki/spaces/${space.key}/trash`} className="side-link"><span className="side-icon"><Trash2 size={16} /></span>{tr("Trash")}</NavLink>}
+            {space.canAdmin && <NavLink to={`/wiki/spaces/${space.key}/settings`} className="side-link"><span className="side-icon"><Settings size={16} /></span>{tr("Space settings")}</NavLink>}
             <button type="button" className="side-link" onClick={() => docsApi.watchSpace(space.key, !space.watching).then(() => reloadSpace())}>
-              <span className="side-icon">{space.watching ? <EyeOff size={16} /> : <Eye size={16} />}</span>{space.watching ? 'Stop watching space' : 'Watch space'}
+              <span className="side-icon">{space.watching ? <EyeOff size={16} /> : <Eye size={16} />}</span>{space.watching ? tr("Stop watching space") : tr("Watch space")}
             </button>
             <div className="sidebar-heading tree-heading">
-              <span>Pages</span>
-              {space.canEdit !== false && <button type="button" className="icon-btn" aria-label="Create a page" title="Create a page" onClick={() => setCreating(true)}><Plus size={15} /></button>}
+              <span>{tr("Pages")}</span>
+              {space.canEdit !== false && <button type="button" className="icon-btn" aria-label={tr("Create a page")} title={tr("Create a page")} onClick={() => setCreating(true)}><Plus size={15} /></button>}
             </div>
             <PageTree rows={tree} current={current} />
           </aside>
         )}
         <div className="docs-main">
           {hidden && !editing && (
-            <button type="button" className="icon-btn docs-sidebar-open" onClick={toggle} aria-label="Show sidebar" title="Show sidebar"><PanelLeftOpen size={18} /></button>
+            <button type="button" className="icon-btn docs-sidebar-open" onClick={toggle} aria-label={tr("Show sidebar")} title={tr("Show sidebar")}><PanelLeftOpen size={18} /></button>
           )}
           {children}
         </div>

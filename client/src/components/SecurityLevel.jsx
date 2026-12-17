@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Lock, Unlock } from 'lucide-react';
 import { api } from '../api.js';
 import { Dropdown } from './ui.jsx';
+import { tr } from '../i18n.js';
 
 /** The security levels someone may use in a project, and its default: { usable, default } (null until loaded). */
 export function useSecurityLevels(projectKey) {
@@ -26,13 +27,13 @@ export function SecurityLevelButton({ projectKey, value, onChange, disabled }) {
   return (
     <Dropdown align="right" trigger={({ toggle }) => (
       <button type="button" className={`btn btn-subtle security-btn${value ? ' on' : ''}`} onClick={toggle} disabled={disabled}
-        title={value ? `Only ${value.name} sees this issue${value.description ? `: ${value.description}` : ''}` : 'Everyone who sees the project sees this issue'}
-        aria-label={`Security level: ${label}`}>
+        title={value ? tr("Only {0} sees this issue{1}", [value.name, value.description ? `: ${value.description}` : '']) : tr("Everyone who sees the project sees this issue")}
+        aria-label={tr("Security level: {0}", [label])}>
         {value ? <Lock size={14} /> : <Unlock size={14} />} {value ? value.name : ''}
       </button>
     )}>
-      <div className="menu-note muted small">Who sees this issue</div>
-      <button data-close className={`menu-item${!value ? ' selected' : ''}`} onClick={() => onChange(null)}><Unlock size={15} /> Everyone in the project</button>
+      <div className="menu-note muted small">{tr("Who sees this issue")}</div>
+      <button data-close className={`menu-item${!value ? ' selected' : ''}`} onClick={() => onChange(null)}><Unlock size={15} /> {tr("Everyone in the project")}</button>
       {levels.usable.map((l) => (
         <button key={l.id} data-close className={`menu-item${value?.id === l.id ? ' selected' : ''}`} onClick={() => onChange({ id: l.id })} title={l.description}>
           <Lock size={15} /> {l.name}

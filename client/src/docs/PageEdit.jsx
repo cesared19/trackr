@@ -11,6 +11,7 @@ import { IssuePickerDialog } from './dialogs.jsx';
 import Popover from './Popover.jsx';
 import { useSpace } from './Space.jsx';
 import { EMOJIS, forgetBlobs, pagePath, spacePath, contentPath } from './lib.js';
+import { tr } from '../i18n.js';
 
 const IMAGE = /^image\/(png|jpe?g|gif|webp|svg\+xml)$/;
 
@@ -19,14 +20,14 @@ function EmojiButton({ value, onChange }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button ref={ref} type="button" className={`doc-emoji-btn${value ? ' set' : ''}`} onClick={() => setOpen(true)} aria-label={value ? `Page icon ${value}` : 'Add an icon'} title="Page icon">
-        {value || <><SmilePlus size={16} /> <span>Add icon</span></>}
+      <button ref={ref} type="button" className={`doc-emoji-btn${value ? ' set' : ''}`} onClick={() => setOpen(true)} aria-label={value ? tr("Page icon {0}", [value]) : tr("Add an icon")} title={tr("Page icon")}>
+        {value || <><SmilePlus size={16} /> <span>{tr("Add icon")}</span></>}
       </button>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={300} label="Page icon">
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={300} label={tr("Page icon")}>
         <div className="emoji-grid doc-pop-pad">
           {EMOJIS.map((e) => <button key={e} type="button" aria-label={e} onClick={() => { onChange(e); setOpen(false); }}>{e}</button>)}
         </div>
-        {value && <button type="button" className="menu-item" onClick={() => { onChange(''); setOpen(false); }}><X size={14} /> Remove icon</button>}
+        {value && <button type="button" className="menu-item" onClick={() => { onChange(''); setOpen(false); }}><X size={14} /> {tr("Remove icon")}</button>}
       </Popover>
     </>
   );
@@ -37,18 +38,18 @@ function PublishButton({ isNew, onPublish, busy }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [notify, setNotify] = useState(true);
-  if (isNew) return <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onPublish({})}>Publish</button>;
+  if (isNew) return <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onPublish({})}>{tr("Publish")}</button>;
   return (
     <>
       <span className="split-btn">
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onPublish({ message, minorEdit: !notify })}>Update</button>
-        <button ref={ref} type="button" className="btn btn-primary" aria-label="Update options" onClick={() => setOpen((o) => !o)}>▾</button>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onPublish({ message, minorEdit: !notify })}>{tr("Update")}</button>
+        <button ref={ref} type="button" className="btn btn-primary" aria-label={tr("Update options")} onClick={() => setOpen((o) => !o)}>▾</button>
       </span>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={300} label="Update options">
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={300} label={tr("Update options")}>
         <form className="doc-pop-pad form" onSubmit={(e) => { e.preventDefault(); setOpen(false); onPublish({ message, minorEdit: !notify }); }}>
-          <label>What did you change? <input autoFocus value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Optional" maxLength={500} /></label>
-          <label className="check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Tell watchers (unticked: a minor edit)</label>
-          <button className="btn btn-primary">Update</button>
+          <label>{tr("What did you change?")} <input autoFocus value={message} onChange={(e) => setMessage(e.target.value)} placeholder={tr("Optional")} maxLength={500} /></label>
+          <label className="check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> {tr("Tell watchers (unticked: a minor edit)")}</label>
+          <button className="btn btn-primary">{tr("Update")}</button>
         </form>
       </Popover>
     </>
@@ -123,7 +124,7 @@ function LiveEditor({ page, draft, doc, provider }) {
   useEffect(() => {
     const onStatus = ({ status }) => setConn((c) => ({ ...c, status }));
     const onUnsynced = ({ number }) => setConn((c) => ({ ...c, unsynced: number }));
-    const onAuthFailed = ({ reason }) => setDenied(reason || 'You can\'t edit this page.');
+    const onAuthFailed = ({ reason }) => setDenied(reason || tr("You can't edit this page."));
     const onAwareness = () => {
       const seen = new Map();
       provider.awareness?.getStates().forEach((st, clientId) => {
@@ -137,7 +138,7 @@ function LiveEditor({ page, draft, doc, provider }) {
       if (e?.keysChanged?.has('version')) {
         baseVersion.current = Number(meta.get('version')) || baseVersion.current;
         const by = meta.get('publishedBy');
-        if (!publishing.current && by && e.transaction && !e.transaction.local) toast(`${by} published these changes (version ${meta.get('version')}).`, 'success');
+        if (!publishing.current && by && e.transaction && !e.transaction.local) toast(tr("{0} published these changes (version {1}).", [by, meta.get('version')]), 'success');
       }
     };
     // an empty session is filled with the page by one of the people opening it (the server picks who)
@@ -214,7 +215,7 @@ function LiveEditor({ page, draft, doc, provider }) {
   }, [editor, uploadFiles]);
 
   const publish = async ({ message, minorEdit, force }) => {
-    if (!titleRef.current.trim()) { toast('Give the page a title first.', 'error'); document.querySelector('.doc-title-input')?.focus(); return; }
+    if (!titleRef.current.trim()) { toast(tr("Give the page a title first."), 'error'); document.querySelector('.doc-title-input')?.focus(); return; }
     setBusy(true);
     publishing.current = true;
     try {
@@ -223,7 +224,7 @@ function LiveEditor({ page, draft, doc, provider }) {
         ...(isNew ? { publish: true } : { baseVersion: baseVersion.current }), force,
       });
       reloadTree();
-      toast(isNew ? 'Published.' : 'Updated.', 'success');
+      toast(isNew ? tr("Published.") : tr("Updated."), 'success');
       nav(contentPath(p, space.key));
     } catch (e) {
       setBusy(false);
@@ -235,10 +236,10 @@ function LiveEditor({ page, draft, doc, provider }) {
   const close = () => nav(isNew ? (page.type === 'blogpost' ? `/wiki/spaces/${space.key}/blog` : page.parentId && page.parentId !== space.homePageId ? pagePath(space.key, page.parentId) : spacePath(space.key)) : contentPath(page, space.key));
   const discard = async () => {
     if (isNew) {
-      if (!window.confirm(others.length ? 'Delete this draft? The others editing it lose it too.' : 'Delete this draft?')) return;
+      if (!window.confirm(others.length ? tr("Delete this draft? The others editing it lose it too.") : tr("Delete this draft?"))) return;
       await docsApi.deletePage(page.id); reloadTree(); nav(spacePath(space.key)); return;
     }
-    if (!window.confirm(others.length ? 'Throw away the unpublished changes? Everyone editing this page loses them.' : 'Throw away the unpublished changes?')) return;
+    if (!window.confirm(others.length ? tr("Throw away the unpublished changes? Everyone editing this page loses them.") : tr("Throw away the unpublished changes?"))) return;
     try {
       const fresh = await docsApi.page(page.id, false);
       editor.commands.setContent(fresh.body ?? '', { emitUpdate: true });
@@ -259,43 +260,43 @@ function LiveEditor({ page, draft, doc, provider }) {
       <div className="doc-edit-bar">
         <div className="doc-edit-row">
           <span className="muted small ellipsis grow">
-            <Link to={spacePath(space.key)}>{space.name}</Link> · {isNew ? 'New page' : 'Editing'}
+            <Link to={spacePath(space.key)}>{space.name}</Link> · {isNew ? tr("New page") : tr("Editing")}
             <span className={`save-state ${saveState}`} role="status"> · {saveState === 'saved' ? <Check size={12} /> : <Cloud size={12} />} {saveLabel}</span>
           </span>
           {others.length > 0 && (
-            <span className="editors" title={`${others.map((u) => u.name).join(', ')} ${others.length === 1 ? 'is' : 'are'} editing with you`} aria-label="Editing with you">
+            <span className="editors" title={(others.length === 1 ? tr('{0} is editing with you', [others[0].name]) : tr('{0} are editing with you', [others.map((u) => u.name).join(', ')]))} aria-label={tr("Editing with you")}>
               {others.map((u) => <span key={u.id ?? u.name} className="avatar live-avatar" style={{ width: 24, height: 24, background: u.color }} title={u.name}>{initials(u.name)}</span>)}
-              <span className="small muted">editing with you</span>
+              <span className="small muted">{tr("editing with you")}</span>
             </span>
           )}
-          <button type="button" className="btn btn-subtle" onClick={discard}>{isNew ? 'Delete draft' : 'Discard changes'}</button>
-          <button type="button" className="btn btn-subtle" onClick={close}>Close</button>
+          <button type="button" className="btn btn-subtle" onClick={discard}>{isNew ? tr("Delete draft") : tr("Discard changes")}</button>
+          <button type="button" className="btn btn-subtle" onClick={close}>{tr("Close")}</button>
           <PublishButton isNew={isNew} busy={busy || !seeded} onPublish={publish} />
         </div>
         {editor && <Toolbar editor={editor} />}
       </div>
       <article className={`doc-article editing${page.fullWidth ? ' full-width' : ''}`}>
         <EmojiButton value={emoji} onChange={(e) => { setEmoji(e); docsApi.updatePage(page.id, { emoji: e }).catch(() => {}); }} />
-        <textarea className="doc-title-input" rows={1} value={title} placeholder="Give this page a title" aria-label="Title" maxLength={255} disabled={!seeded || !!denied}
+        <textarea className="doc-title-input" rows={1} value={title} placeholder={tr("Give this page a title")} aria-label={tr("Title")} maxLength={255} disabled={!seeded || !!denied}
           onChange={(e) => setTitle(e.target.value.replace(/\n/g, ''))}
           onKeyDown={(e) => { if (e.key === 'Enter' || (e.key === 'ArrowDown' && e.target.selectionStart === e.target.value.length)) { e.preventDefault(); editor?.commands.focus('start'); } }}
           ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }} />
-        {!seeded && !denied && <div className="muted small"><Spinner /> Opening the page…</div>}
+        {!seeded && !denied && <div className="muted small"><Spinner /> {tr("Opening the page…")}</div>}
         <DocContent editor={editor} className="editable" />
         {popups}
       </article>
       <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const f = [...e.target.files]; e.target.value = ''; uploadFiles(f); }} />
       {dialog === 'issue' && <IssuePickerDialog onClose={() => setDialog(null)} onPick={(key) => { setDialog(null); editor.chain().focus().insertIssue(key).run(); }} />}
       {conflict && (
-        <Modal title="The page changed while you were editing" onClose={() => setConflict(null)} width={520}
+        <Modal title={tr("The page changed while you were editing")} onClose={() => setConflict(null)} width={520}
           footer={(
             <>
-              <button className="btn btn-subtle" onClick={() => setConflict(null)}>Keep editing</button>
-              <a className="btn btn-subtle" href={pagePath(space.key, page.id, page.title)} target="_blank" rel="noreferrer">See their version</a>
-              <button className="btn btn-danger" onClick={() => { const c = conflict; setConflict(null); publish({ message: c.message, minorEdit: c.minorEdit, force: true }); }}>Publish this anyway</button>
+              <button className="btn btn-subtle" onClick={() => setConflict(null)}>{tr("Keep editing")}</button>
+              <a className="btn btn-subtle" href={pagePath(space.key, page.id, page.title)} target="_blank" rel="noreferrer">{tr("See their version")}</a>
+              <button className="btn btn-danger" onClick={() => { const c = conflict; setConflict(null); publish({ message: c.message, minorEdit: c.minorEdit, force: true }); }}>{tr("Publish this anyway")}</button>
             </>
           )}>
-          <p>{conflict.by || 'Someone'} published version {conflict.version} outside this editing session. Publishing replaces it (theirs stays in the page history, where you can compare and restore it).</p>
+          <p>{conflict.by || tr("Someone")} {tr("published version")} {conflict.version} {tr("outside this editing session. Publishing replaces it (theirs stays in the page history, where you can compare and restore it).")}</p>
         </Modal>
       )}
     </div>
@@ -312,7 +313,7 @@ export default function PageEdit() {
     setState(null);
     Promise.all([docsApi.page(pageId, false), docsApi.draft(pageId)])
       .then(([page, draft]) => {
-        if (!page.canEdit) throw new Error('You can view this page but not edit it.');
+        if (!page.canEdit) throw new Error(tr("You can view this page but not edit it."));
         setState({ page, draft: page.status === 'draft' ? null : draft });
       })
       .catch(setError);

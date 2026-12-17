@@ -8,22 +8,23 @@ import Select from '../components/Select.jsx';
 import FilterForm, { FilterStar, sharingText } from '../components/FilterForm.jsx';
 import BulkChange from '../components/BulkChange.jsx';
 import { defaultFilterFor } from '../defaultFilters.js';
+import { tr } from '../i18n.js';
 
 const PAGE = 50;
 const quote = (v) => (/^[\w.@-]+$/.test(v) ? v : `"${v.replace(/"/g, '\\"')}"`);
 
 const COLUMNS = [
   ['type', 'T', (i) => <IssueTypeIcon type={i.fields.issuetype.name} />],
-  ['key', 'Key', (i) => <Link to={`/browse/${i.key}`} onClick={(e) => e.stopPropagation()} className="issue-key">{i.key}</Link>],
-  ['summary', 'Summary', (i) => <span className="summary">{i.fields.summary}</span>],
-  ['assignee', 'Assignee', (i) => <span className="cell-user"><Avatar user={i.fields.assignee} size={20} /> {i.fields.assignee?.displayName ?? 'Unassigned'}</span>],
-  ['reporter', 'Reporter', (i) => i.fields.reporter?.displayName ?? ''],
+  ['key', tr("Key"), (i) => <Link to={`/browse/${i.key}`} onClick={(e) => e.stopPropagation()} className="issue-key">{i.key}</Link>],
+  ['summary', tr("Summary"), (i) => <span className="summary">{i.fields.summary}</span>],
+  ['assignee', tr("Assignee"), (i) => <span className="cell-user"><Avatar user={i.fields.assignee} size={20} /> {i.fields.assignee?.displayName ?? tr("Unassigned")}</span>],
+  ['reporter', tr("Reporter"), (i) => i.fields.reporter?.displayName ?? ''],
   ['priority', 'P', (i) => <PriorityIcon priority={i.fields.priority.name} />],
-  ['status', 'Status', (i) => <StatusLozenge status={i.fields.status} />],
-  ['resolved', 'Resolution', (i) => i.fields.resolution?.name ?? 'Unresolved'],
-  ['created', 'Created', (i) => formatDate(i.fields.created)],
-  ['updated', 'Updated', (i) => formatDate(i.fields.updated)],
-  ['due', 'Due', (i) => formatDate(i.fields.duedate)],
+  ['status', tr("Status"), (i) => <StatusLozenge status={i.fields.status} />],
+  ['resolved', tr("Resolution"), (i) => tr(i.fields.resolution?.name ?? 'Unresolved')],
+  ['created', tr("Created"), (i) => formatDate(i.fields.created)],
+  ['updated', tr("Updated"), (i) => formatDate(i.fields.updated)],
+  ['due', tr("Due"), (i) => formatDate(i.fields.duedate)],
 ];
 
 export default function IssueNavigator({ scoped }) {
@@ -66,7 +67,7 @@ export default function IssueNavigator({ scoped }) {
     try {
       const f = await api.updateFilter(filter.id, { jql });
       setFilter(f);
-      toast(`Filter "${f.name}" updated.`, 'success');
+      toast(tr("Filter \"{0}\" updated.", [f.name]), 'success');
     } catch (e) { toast(e.message, 'error'); }
   };
 
@@ -115,46 +116,46 @@ export default function IssueNavigator({ scoped }) {
 
   return (
     <div className="page page-wide">
-      {scoped && project && <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>}
+      {scoped && project && <div className="crumbs muted small"><Link to="/projects">{tr("Projects")}</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>}
       <div className="page-head">
         <div className="filter-title">
-          <h1>{filter?.name ?? defaultView?.name ?? (scoped ? 'Issues' : 'Search')}{changed && <span className="muted edited-mark"> (edited)</span>}</h1>
+          <h1>{filter?.name ?? defaultView?.name ?? (scoped ? tr("Issues") : tr("Search"))}{changed && <span className="muted edited-mark"> {tr("(edited)")}</span>}</h1>
           {filter && <FilterStar filter={filter} onChange={setFilter} />}
           {filter && <span className="muted small">{filter.owner?.displayName} · {sharingText(filter)}</span>}
         </div>
         <div className="head-actions">
-          {filter?.editable && changed && <button className="btn btn-primary" onClick={saveChanges}>Save changes</button>}
-          {filter?.editable && !changed && <button className="btn" onClick={() => setSaving('edit')}>Edit filter</button>}
-          {filter ? <button className="btn" onClick={() => setSaving('copy')}>Save as</button> : <button className="btn" onClick={() => setSaving('new')}>Save filter</button>}
-          <button className="btn" onClick={exportCsv} disabled={!data?.total}>Export CSV</button>
+          {filter?.editable && changed && <button className="btn btn-primary" onClick={saveChanges}>{tr("Save changes")}</button>}
+          {filter?.editable && !changed && <button className="btn" onClick={() => setSaving('edit')}>{tr("Edit filter")}</button>}
+          {filter ? <button className="btn" onClick={() => setSaving('copy')}>{tr("Save as")}</button> : <button className="btn" onClick={() => setSaving('new')}>{tr("Save filter")}</button>}
+          <button className="btn" onClick={exportCsv} disabled={!data?.total}>{tr("Export CSV")}</button>
         </div>
       </div>
 
       {mode === 'advanced' ? (
         <form className="jql-bar" onSubmit={(e) => { e.preventDefault(); run(draft); }}>
           <textarea className="jql-input" rows={1} value={draft} spellCheck={false} onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(draft); } }} aria-label="JQL query" />
-          <button className="btn btn-primary">Search</button>
-          <button type="button" className="link-btn" onClick={() => setMode('basic')}>Basic</button>
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(draft); } }} aria-label={tr("JQL query")} />
+          <button className="btn btn-primary">{tr("Search")}</button>
+          <button type="button" className="link-btn" onClick={() => setMode('basic')}>{tr("Basic")}</button>
         </form>
       ) : (
         <form className="basic-bar" onSubmit={(e) => { e.preventDefault(); runBasic(); }}>
           <Select value={basic.project} onChange={(e) => setBasic({ ...basic, project: e.target.value })}>
-            <option value="">Project: All</option>{projects.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+            <option value="">{tr("Project: All")}</option>{projects.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
           </Select>
           <Select value={basic.type} onChange={(e) => setBasic({ ...basic, type: e.target.value })}>
-            <option value="">Type: All</option>{ISSUE_TYPES.map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{t === 'Subtask' ? 'Sub-task' : t}</option>)}
+            <option value="">{tr("Type: All")}</option>{ISSUE_TYPES.map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{t === 'Subtask' ? tr('Sub-task') : tr(t)}</option>)}
           </Select>
           <Select value={basic.status} onChange={(e) => setBasic({ ...basic, status: e.target.value })}>
-            <option value="">Status: All</option>{statuses.map((s) => <option key={s.id}>{s.name}</option>)}
+            <option value="">{tr("Status: All")}</option>{statuses.map((s) => <option key={s.id} value={s.name}>{tr(s.name)}</option>)}
           </Select>
           <Select value={basic.assignee} onChange={(e) => setBasic({ ...basic, assignee: e.target.value })}>
-            <option value="">Assignee: All</option><option value="me">Current user</option><option value="EMPTY">Unassigned</option>
+            <option value="">{tr("Assignee: All")}</option><option value="me">{tr("Current user")}</option><option value="EMPTY">{tr("Unassigned")}</option>
             {users.map((u) => <option key={u.accountId} value={u.emailAddress} icon={<Avatar user={u} size={20} />}>{u.displayName}</option>)}
           </Select>
-          <input placeholder="Contains text" value={basic.text} onChange={(e) => setBasic({ ...basic, text: e.target.value })} />
-          <button className="btn btn-primary">Search</button>
-          <button type="button" className="link-btn" onClick={() => setMode('advanced')}>Switch to JQL</button>
+          <input placeholder={tr("Contains text")} value={basic.text} onChange={(e) => setBasic({ ...basic, text: e.target.value })} />
+          <button className="btn btn-primary">{tr("Search")}</button>
+          <button type="button" className="link-btn" onClick={() => setMode('advanced')}>{tr("Switch to JQL")}</button>
         </form>
       )}
       <JqlHelp />
@@ -162,21 +163,21 @@ export default function IssueNavigator({ scoped }) {
 
       {!data ? <Spinner /> : (
         <>
-          <div className="muted small result-count">{data.total ? `${page * PAGE + 1}–${Math.min((page + 1) * PAGE, data.total)} of ${data.total}` : 'No issues were found to match your search'}</div>
+          <div className="muted small result-count">{data.total ? tr("{0}–{1} of {2}", [page * PAGE + 1, Math.min((page + 1) * PAGE, data.total), data.total]) : tr("No issues were found to match your search")}</div>
           {picked.size > 0 && (
-            <div className="bulk-bar" role="region" aria-label="Selected issues">
-              <strong>{picked.size} selected</strong>
-              {data.total > picked.size && data.total <= 1000 && <button type="button" className="link-btn" onClick={selectAll}>Select all {data.total} matching</button>}
-              <button type="button" className="link-btn" onClick={() => setPicked(new Set())}>Clear</button>
+            <div className="bulk-bar" role="region" aria-label={tr("Selected issues")}>
+              <strong>{picked.size} {tr("selected")}</strong>
+              {data.total > picked.size && data.total <= 1000 && <button type="button" className="link-btn" onClick={selectAll}>{tr("Select all")} {data.total} {tr("matching")}</button>}
+              <button type="button" className="link-btn" onClick={() => setPicked(new Set())}>{tr("Clear")}</button>
               <span className="grow" />
-              <button type="button" className="btn btn-primary" onClick={() => setBulk(true)}>Change {picked.size} issue{picked.size === 1 ? '' : 's'}</button>
+              <button type="button" className="btn btn-primary" onClick={() => setBulk(true)}>{tr("Change")} {picked.size} {tr("issue")}{picked.size === 1 ? '' : 's'}</button>
             </div>
           )}
           {data.total > 0 && (
             <div className="table-wrap">
               <table className="table issue-table">
                 <thead>
-                  <tr><th className="pick"><input type="checkbox" aria-label="Select all issues on this page" checked={pageAll} ref={(el) => el && (el.indeterminate = !pageAll && pageSome)}
+                  <tr><th className="pick"><input type="checkbox" aria-label={tr("Select all issues on this page")} checked={pageAll} ref={(el) => el && (el.indeterminate = !pageAll && pageSome)}
                     onChange={(e) => setPicked((s) => { const n = new Set(s); for (const i of data.issues) (e.target.checked ? n.add(i.key) : n.delete(i.key)); return n; })} /></th>{COLUMNS.map(([k, label]) => (
                     <th key={k} onClick={() => sortBy(k)} className="sortable">{label}{sortField === k && (sortDir === 'ASC' ? ' ↑' : ' ↓')}</th>
                   ))}</tr>
@@ -184,7 +185,7 @@ export default function IssueNavigator({ scoped }) {
                 <tbody>
                   {data.issues.map((i) => (
                     <tr key={i.key} onClick={() => select(i.key)} className={`clickable${picked.has(i.key) ? ' picked' : ''}`}>
-                      <td className="pick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${i.key}`} checked={picked.has(i.key)}
+                      <td className="pick" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={tr("Select {0}", [i.key])} checked={picked.has(i.key)}
                         onChange={(e) => setPicked((s) => { const n = new Set(s); e.target.checked ? n.add(i.key) : n.delete(i.key); return n; })} /></td>
                       {COLUMNS.map(([k, , render]) => <td key={k}>{render(i)}</td>)}
                     </tr>
@@ -195,15 +196,15 @@ export default function IssueNavigator({ scoped }) {
           )}
           {pages > 1 && (
             <div className="pager">
-              <button className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>‹ Prev</button>
-              <span className="small">Page {page + 1} of {pages}</span>
-              <button className="btn" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next ›</button>
+              <button className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>{tr("‹ Prev")}</button>
+              <span className="small">{tr("Page")} {page + 1} {tr("of")} {pages}</span>
+              <button className="btn" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>{tr("Next ›")}</button>
             </div>
           )}
         </>
       )}
       {saving && <FilterForm jql={jql} project={scoped ? projectKey : undefined} filter={saving === 'edit' ? filter : null} copyOf={saving === 'copy' ? filter : null} onClose={() => setSaving(false)}
-        onSaved={(f) => { setSaving(false); setFilter(f); toast(`Filter "${f.name}" saved.`, 'success'); if (saving !== 'edit') setParams({ jql, filter: f.id }); }} />}
+        onSaved={(f) => { setSaving(false); setFilter(f); toast(tr("Filter \"{0}\" saved.", [f.name]), 'success'); if (saving !== 'edit') setParams({ jql, filter: f.id }); }} />}
       {bulk && <BulkChange keys={[...picked]} onClose={() => setBulk(false)} onDone={() => { setBulk(false); setPicked(new Set()); setReload((n) => n + 1); }} />}
       <IssueModal />
     </div>
@@ -223,13 +224,13 @@ function JqlHelp() {
   ], []);
   return (
     <div className="jql-help">
-      <button className="link-btn small" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'} JQL syntax help</button>
+      <button className="link-btn small" onClick={() => setOpen(!open)}>{open ? tr("Hide") : tr("Show")} {tr("JQL syntax help")}</button>
       {open && (
         <div className="jql-help-body small">
-          <p><strong>Fields:</strong> filter (a saved filter's name or id), project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), "story points", resolution, created, updated, resolved, due, severity, component, fixVersion, affectedVersion, environment, startDate, flagged, originalEstimate, remainingEstimate, timeSpent, issueLinkType, and a project's own fields by name (<code>"Steps to reproduce" ~ login</code>)</p>
-          <p><strong>Operators:</strong> = != ~ !~ &gt; &gt;= &lt; &lt;= IN, NOT IN, IS EMPTY, IS NOT EMPTY · combine with AND, OR, NOT and ( ) · sort with ORDER BY field ASC|DESC</p>
-          <p><strong>Functions:</strong> currentUser(), membersOf("team"), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(), linkedIssues(KEY, "blocks"), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h</p>
-          <p><strong>Examples:</strong></p>
+          <p><strong>{tr("Fields:")}</strong> {tr("filter (a saved filter's name or id), project, key, summary, description, text, type, status, statusCategory, priority, assignee, reporter, watcher, labels, sprint, parent (epic), \"story points\", resolution, created, updated, resolved, due, severity, component, fixVersion, affectedVersion, environment, startDate, flagged, originalEstimate, remainingEstimate, timeSpent, issueLinkType, and a project's own fields by name (")}<code>"Steps to reproduce" ~ login</code>)</p>
+          <p><strong>{tr("Operators:")}</strong> {tr("= != ~ !~ > >= < <= IN, NOT IN, IS EMPTY, IS NOT EMPTY · combine with AND, OR, NOT and ( ) · sort with ORDER BY field ASC|DESC")}</p>
+          <p><strong>{tr("Functions:")}</strong> {tr("currentUser(), membersOf(\"team\"), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(), linkedIssues(KEY, \"blocks\"), now(), startOfDay(), endOfDay(), startOfWeek(), endOfWeek(), startOfMonth(), endOfMonth() · relative dates like -7d, -2w, -4h")}</p>
+          <p><strong>{tr("Examples:")}</strong></p>
           <ul>{examples.map((e) => <li key={e}><Link to={`/issues?jql=${encodeURIComponent(e)}`}><code>{e}</code></Link></li>)}</ul>
         </div>
       )}

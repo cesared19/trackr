@@ -4,11 +4,12 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ProjectAvatar } from '../components/Layout.jsx';
 import { IssueTypeIcon, PriorityIcon, Spinner, StatusLozenge, timeAgo } from '../components/ui.jsx';
+import { tr } from '../i18n.js';
 
 const TABS = {
-  assigned: { label: 'Assigned to me', jql: 'assignee = currentUser() AND resolution = Unresolved ORDER BY priority DESC, updated DESC' },
-  worked: { label: 'Worked on', jql: '(assignee = currentUser() OR reporter = currentUser()) AND updated >= -14d ORDER BY updated DESC' },
-  watching: { label: 'Watching', jql: 'watcher = currentUser() ORDER BY updated DESC' },
+  assigned: { get label() { return tr('Assigned to me'); }, jql: 'assignee = currentUser() AND resolution = Unresolved ORDER BY priority DESC, updated DESC' },
+  worked: { get label() { return tr('Worked on'); }, jql: '(assignee = currentUser() OR reporter = currentUser()) AND updated >= -14d ORDER BY updated DESC' },
+  watching: { get label() { return tr('Watching'); }, jql: 'watcher = currentUser() ORDER BY updated DESC' },
 };
 
 export default function YourWork() {
@@ -19,13 +20,13 @@ export default function YourWork() {
 
   return (
     <div className="page">
-      <h1>Your work</h1>
-      <div className="section-head"><h3>Recent projects</h3><Link to="/projects">View all projects</Link></div>
+      <h1>{tr("Your work")}</h1>
+      <div className="section-head"><h3>{tr("Recent projects")}</h3><Link to="/projects">{tr("View all projects")}</Link></div>
       <div className="project-cards">
         {projects.slice(0, 6).map((p) => (
           <Link key={p.key} to={`/projects/${p.key}`} className="project-card">
-            <div className="project-card-head"><ProjectAvatar project={p} size={28} /><div><strong>{p.name}</strong><div className="muted small">{p.projectTypeKey === 'scrum' ? 'Scrum' : 'Kanban'} project</div></div></div>
-            <div className="small">{p.openIssueCount} open issues</div>
+            <div className="project-card-head"><ProjectAvatar project={p} size={28} /><div><strong>{p.name}</strong><div className="muted small">{p.projectTypeKey === 'scrum' ? tr("Scrum") : tr("Kanban")} {tr("project")}</div></div></div>
+            <div className="small">{p.openIssueCount} {tr("open issues")}</div>
           </Link>
         ))}
       </div>
@@ -36,7 +37,7 @@ export default function YourWork() {
           </button>
         ))}
       </div>
-      {!data ? <Spinner /> : data.issues.length === 0 ? <p className="muted empty">Nothing here yet.</p> : (
+      {!data ? <Spinner /> : data.issues.length === 0 ? <p className="muted empty">{tr("Nothing here yet.")}</p> : (
         <div className="work-list">
           {data.issues.map((i) => (
             <Link key={i.key} to={`/browse/${i.key}`} className="work-row">
@@ -47,12 +48,12 @@ export default function YourWork() {
               </div>
               <PriorityIcon priority={i.fields.priority.name} />
               <StatusLozenge status={i.fields.status} />
-              <span className="muted small nowrap">Updated {timeAgo(i.fields.updated)}</span>
+              <span className="muted small nowrap">{tr("Updated")} {timeAgo(i.fields.updated)}</span>
             </Link>
           ))}
         </div>
       )}
-      <p className="muted small"><Link to={`/issues?jql=${encodeURIComponent(TABS[tab].jql)}`}>Open in issue search →</Link></p>
+      <p className="muted small"><Link to={`/issues?jql=${encodeURIComponent(TABS[tab].jql)}`}>{tr("Open in issue search →")}</Link></p>
     </div>
   );
 }

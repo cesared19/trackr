@@ -5,19 +5,21 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, IssueTypeIcon, Spinner } from '../components/ui.jsx';
 import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
+import { tr, locale } from '../i18n.js';
 
 const DAY = 864e5;
 const ROW = 40;
 const LIST = 340; // the left column
-const ZOOMS = { weeks: { px: 30, label: 'Weeks' }, months: { px: 9, label: 'Months' }, quarters: { px: 3.2, label: 'Quarters' } };
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ZOOMS = { weeks: { px: 30, get label() { return tr('Weeks'); } }, months: { px: 9, get label() { return tr('Months'); } }, quarters: { px: 3.2, get label() { return tr('Quarters'); } } };
+// month names in Trackr's language
+const monthShort = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleDateString(locale(), { month: 'short' });
 
 // dates are days ('2027-01-31'), counted in UTC so time zones never shift a bar
 const toUtc = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 const toDay = (t) => new Date(t).toISOString().slice(0, 10);
 const addDays = (d, n) => toDay(toUtc(d) + n * DAY);
 const today = () => { const n = new Date(); return toDay(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); };
-const nice = (d) => (d ? `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}` : '');
+const nice = (d) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const spanOf = (it) => (it.start || it.due ? { start: it.start ?? it.due, due: it.due ?? it.start } : null);
 
 /**
@@ -59,7 +61,7 @@ export default function Timeline() {
     }
     const other = data.other.filter(match);
     if (other.length) {
-      out.push({ heading: 'Scheduled outside any epic', key: '__other' });
+      out.push({ heading: tr("Scheduled outside any epic"), key: '__other' });
       for (const o of other) out.push({ ...o, level: 0 });
     }
     return out;
@@ -134,7 +136,7 @@ export default function Timeline() {
     save(it, start, addDays(start, it.epic ? 27 : 4));
   };
 
-  if (!project) return <div className="page"><p className="muted">Project not found.</p></div>;
+  if (!project) return <div className="page"><p className="muted">{tr("Project not found.")}</p></div>;
   if (!data) return <div className="page"><ErrorBanner error={error} />{!error && <Spinner />}</div>;
 
   // where each bar is drawn, for the dependency lines
@@ -147,23 +149,23 @@ export default function Timeline() {
   const header = headerCells(range, zoom, px, x);
   return (
     <div className="page page-wide timeline-page">
-      <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
-      <h1>Timeline</h1>
+      <div className="crumbs muted small"><Link to="/projects">{tr("Projects")}</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
+      <h1>{tr("Timeline")}</h1>
       <div className="toolbar">
-        <input type="search" placeholder="Search the timeline" aria-label="Search the timeline" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />
-        <label className="check"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Show done</label>
-        {late > 0 && <span className="lozenge lozenge-failed" title="A blocking issue ends after the work it blocks starts">{late} dependency {late === 1 ? 'problem' : 'problems'}</span>}
+        <input type="search" placeholder={tr("Search the timeline")} aria-label={tr("Search the timeline")} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />
+        <label className="check"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> {tr("Show done")}</label>
+        {late > 0 && <span className="lozenge lozenge-failed" title={tr("A blocking issue ends after the work it blocks starts")}>{late} {tr("dependency")} {late === 1 ? 'problem' : 'problems'}</span>}
         <span className="grow" />
-        <button type="button" className="btn" onClick={goToday}>Today</button>
-        <div className="segmented" role="group" aria-label="Zoom">
+        <button type="button" className="btn" onClick={goToday}>{tr("Today")}</button>
+        <div className="segmented" role="group" aria-label={tr("Zoom")}>
           {Object.entries(ZOOMS).map(([k, z]) => <button key={k} type="button" className={zoom === k ? 'active' : ''} aria-pressed={zoom === k} onClick={() => setZoom(k)}>{z.label}</button>)}
         </div>
       </div>
       <ErrorBanner error={error} />
       <div className={`tl${drag ? ' dragging' : ''}`} ref={scroller} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}
-        style={{ '--tl-list': `${LIST}px`, '--tl-row': `${ROW}px` }} role="grid" aria-label={`Timeline of ${project.name}`}>
+        style={{ '--tl-list': `${LIST}px`, '--tl-row': `${ROW}px` }} role="grid" aria-label={tr("Timeline of {0}", [project.name])}>
         <div className="tl-head" style={{ width: LIST + width }}>
-          <div className="tl-corner">Work</div>
+          <div className="tl-corner">{tr("Work")}</div>
           <div className="tl-scale" style={{ width }}>
             <div className="tl-scale-row">{header.top.map((c) => <div key={c.key} className="tl-cell" style={{ left: c.x, width: c.w }}>{c.label}</div>)}</div>
             <div className="tl-scale-row">{header.bottom.map((c) => <div key={c.key} className="tl-cell sub" style={{ left: c.x, width: c.w }}>{c.label}</div>)}</div>
@@ -176,7 +178,7 @@ export default function Timeline() {
         </div>
         <div className="tl-body" style={{ width: LIST + width }}>
           <div className="tl-grid" style={{ left: LIST, width, backgroundSize: `${zoom === 'weeks' ? 7 * px : zoom === 'months' ? 30.44 * px : 91.3 * px}px 100%`, backgroundPositionX: `${zoom === 'weeks' ? x(monday(range.from)) : 0}px` }} aria-hidden="true">
-            <div className="tl-today" style={{ left: x(today()) + px / 2 }} title={`Today, ${nice(today())}`} />
+            <div className="tl-today" style={{ left: x(today()) + px / 2 }} title={tr("Today, {0}", [nice(today())])} />
           </div>
           {rows.map((r) => (r.heading ? (
             <div key={r.key} className="tl-row tl-heading" role="row"><div className="tl-name" role="rowheader">{r.heading}</div><div className="tl-track" style={{ width }} aria-hidden="true" /></div>
@@ -194,17 +196,17 @@ export default function Timeline() {
                 <span className={`ellipsis grow${r.statusCategory === 'done' ? ' done' : ''}`} title={r.summary}>{r.summary}</span>
                 {r.epic && <Progress p={r.progress} />}
                 {r.assignee && <Avatar user={r.assignee} size={20} />}
-                {r.epic && data.canCreate && <button type="button" className="icon-btn tl-add" aria-label={`Add an issue to ${r.key}`} title="Add an issue to this epic" onClick={() => setAdding(r.key)}><Plus size={14} /></button>}
+                {r.epic && data.canCreate && <button type="button" className="icon-btn tl-add" aria-label={tr("Add an issue to {0}", [r.key])} title={tr("Add an issue to this epic")} onClick={() => setAdding(r.key)}><Plus size={14} /></button>}
               </div>
               <div className={`tl-track${!spanOf(r) && canSchedule ? ' empty' : ''}`} style={{ width }} onClick={(e) => schedule(e, r)}
-                title={!spanOf(r) && canSchedule ? 'Click to schedule' : undefined}>
+                title={!spanOf(r) && canSchedule ? tr("Click to schedule") : undefined}>
                 <Bar it={r} span={drag?.key === r.key ? drag : spanOf(r)} x={x} px={px} canSchedule={canSchedule}
                   onDown={onBarDown} onKey={onBarKey} onOpen={select} />
               </div>
             </div>
           )))}
           {adding && <AddRow parent={adding === 'epic' ? null : adding} projectKey={projectKey} onDone={() => { setAdding(null); load(); }} onError={setError} />}
-          {!rows.length && <p className="muted tl-empty">{q ? 'Nothing matches.' : 'No epics yet. Create one to plan your work on the timeline.'}</p>}
+          {!rows.length && <p className="muted tl-empty">{q ? tr("Nothing matches.") : tr("No epics yet. Create one to plan your work on the timeline.")}</p>}
           <svg className="tl-links" style={{ left: LIST, width, height: rows.length * ROW }} aria-hidden="true">
             <defs>
               <marker id="tl-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" className="tl-arrow" /></marker>
@@ -215,13 +217,13 @@ export default function Timeline() {
               if (!a || !b) return null;
               const x1 = a.x2, x2 = b.x1, mid = Math.max(x1 + 10, Math.min(x2 - 10, (x1 + x2) / 2));
               const path = x2 - x1 >= 20 ? `M${x1},${a.y} H${mid} V${b.y} H${x2}` : `M${x1},${a.y} h10 V${(a.y + b.y) / 2} H${x2 - 10} V${b.y} H${x2}`;
-              return <path key={`${d.from}-${d.to}`} d={path} className={`tl-link${d.late ? ' late' : ''}`} markerEnd={`url(#tl-arrow${d.late ? '-late' : ''})`}><title>{`${d.from} blocks ${d.to}${d.late ? ': it ends after that starts' : ''}`}</title></path>;
+              return <path key={`${d.from}-${d.to}`} d={path} className={`tl-link${d.late ? ' late' : ''}`} markerEnd={`url(#tl-arrow${d.late ? '-late' : ''})`}><title>{tr("{0} blocks {1}{2}", [d.from, d.to, d.late ? ': it ends after that starts' : ''])}</title></path>;
             })}
           </svg>
         </div>
       </div>
-      {data.canCreate && !adding && <button type="button" className="btn btn-subtle tl-create" onClick={() => setAdding('epic')}><Plus size={15} /> Create epic</button>}
-      <p className="muted small">{canSchedule ? 'Drag a bar to move it, or its ends to change its dates; click an empty row to schedule it. With a bar focused, arrow keys move it a day and Shift+arrow changes its end.' : 'You can see the timeline; changing dates needs permission to edit issues.'}</p>
+      {data.canCreate && !adding && <button type="button" className="btn btn-subtle tl-create" onClick={() => setAdding('epic')}><Plus size={15} /> {tr("Create epic")}</button>}
+      <p className="muted small">{canSchedule ? tr("Drag a bar to move it, or its ends to change its dates; click an empty row to schedule it. With a bar focused, arrow keys move it a day and Shift+arrow changes its end.") : tr("You can see the timeline; changing dates needs permission to edit issues.")}</p>
       <IssueModal onChanged={load} />
     </div>
   );
@@ -234,7 +236,7 @@ function Bar({ it, span, x, px, canSchedule, onDown, onKey, onOpen }) {
   const total = it.progress ? it.progress.todo + it.progress.inprogress + it.progress.done : 0;
   return (
     <div className={`tl-bar ${it.epic ? 'epic' : `cat-${it.statusCategory}`}${it.derived ? ' derived' : ''}`} style={{ left, width: w }}
-      role="button" tabIndex={0} aria-label={`${it.key} ${it.summary}: ${nice(span.start)} to ${nice(span.due)}${it.derived ? ' (from its issues)' : ''}`}
+      role="button" tabIndex={0} aria-label={tr("{0} {1}: {2} to {3}{4}", [it.key, it.summary, nice(span.start), nice(span.due), it.derived ? ' (from its issues)' : ''])}
       title={`${it.key} ${it.summary}\n${nice(span.start)} – ${nice(span.due)}${it.derived ? '\nDates come from its issues; move it to give it its own.' : ''}`}
       onPointerDown={(e) => onDown(e, it, 'move')} onKeyDown={(e) => onKey(e, it)} onClick={(e) => { e.stopPropagation(); if (!canSchedule) onOpen(it.key); }}>
       {total > 0 && <span className="tl-bar-progress" style={{ width: `${(it.progress.done / total) * 100}%` }} />}
@@ -251,7 +253,7 @@ function Progress({ p }) {
   const total = p.todo + p.inprogress + p.done;
   if (!total) return null;
   return (
-    <span className="tl-progress" title={`${p.done} of ${total} done, ${p.inprogress} in progress`} aria-label={`${p.done} of ${total} done`}>
+    <span className="tl-progress" title={tr("{0} of {1} done, {2} in progress", [p.done, total, p.inprogress])} aria-label={tr("{0} of {1} done", [p.done, total])}>
       <span className="done" style={{ width: `${(p.done / total) * 100}%` }} />
       <span className="prog" style={{ width: `${(p.inprogress / total) * 100}%` }} />
     </span>
@@ -271,8 +273,8 @@ function AddRow({ parent, projectKey, onDone, onError }) {
   return (
     <div className="tl-row tl-adding">
       <div className="tl-name" style={{ paddingLeft: parent ? 54 : 32 }}>
-        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label={parent ? `New issue in ${parent}` : 'New epic'}
-          placeholder={parent ? 'What needs to be done?' : 'Name the epic'} onBlur={submit}
+        <input autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label={parent ? tr("New issue in {0}", [parent]) : tr("New epic")}
+          placeholder={parent ? tr("What needs to be done?") : tr("Name the epic")} onBlur={submit}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } if (e.key === 'Escape') onDone(); }} />
       </div>
     </div>
@@ -290,14 +292,14 @@ function headerCells(range, zoom, px, x) {
     d = next;
   }
   if (zoom === 'weeks') {
-    for (const [a, b] of monthsBetween) top.push({ key: a, x: x(a), w: x(b) - x(a), label: `${MONTHS[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}` });
+    for (const [a, b] of monthsBetween) top.push({ key: a, x: x(a), w: x(b) - x(a), label: `${monthShort(a)} ${a.slice(0, 4)}` });
     for (let d = monday(range.from); d < end; d = addDays(d, 7)) bottom.push({ key: d, x: x(d), w: 7 * px, label: String(+d.slice(8, 10)) });
   } else if (zoom === 'months') {
     const years = new Map();
     for (const [a, b] of monthsBetween) {
       const y = a.slice(0, 4);
       years.set(y, { key: y, x: years.get(y)?.x ?? x(a), w: x(b) - (years.get(y)?.x ?? x(a)), label: y });
-      bottom.push({ key: a, x: x(a), w: x(b) - x(a), label: MONTHS[+a.slice(5, 7) - 1] });
+      bottom.push({ key: a, x: x(a), w: x(b) - x(a), label: monthShort(a) });
     }
     top.push(...years.values());
   } else {

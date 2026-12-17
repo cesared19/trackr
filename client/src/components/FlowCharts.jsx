@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORICAL, ChartFrame, Legend, YAxis, fmtDay } from './charts.jsx';
+import { tr } from '../i18n.js';
 
 /** A y-scale for counts: whole-number steps (1, 2, 5, 10, 20…), at most five of them. */
 function countScale(max) {
@@ -13,9 +14,9 @@ function countScale(max) {
 // To Do, In Progress, Done: the first three categorical slots, in that fixed order (checked for colour-blind
 // separation in light and dark); each band is also named at its right end, so colour never carries identity alone.
 export const FLOW_SERIES = [
-  { key: 'done', label: 'Done', color: CATEGORICAL[2] },
-  { key: 'inprogress', label: 'In Progress', color: CATEGORICAL[1] },
-  { key: 'todo', label: 'To Do', color: CATEGORICAL[0] },
+  { key: 'done', get label() { return tr('Done'); }, color: CATEGORICAL[2] },
+  { key: 'inprogress', get label() { return tr('In Progress'); }, color: CATEGORICAL[1] },
+  { key: 'todo', get label() { return tr('To Do'); }, color: CATEGORICAL[0] },
 ];
 
 /** Cumulative flow: issues per category at the end of each day, stacked with Done at the bottom. */
@@ -47,13 +48,13 @@ export function CumulativeFlowChart({ data, height = 260 }) {
   const labels = FLOW_SERIES.map((s) => ({ ...s, y: y((last[s.key][0] + last[s.key][1]) / 2), value: data.series[s.key][n - 1] }));
   for (let i = 1; i < labels.length; i++) if (labels[i - 1].y - labels[i].y < 14) labels[i].y = labels[i - 1].y - 14;
   const table = (
-    <table className="table"><thead><tr><th>Day</th>{FLOW_SERIES.slice().reverse().map((s) => <th key={s.key} className="num">{s.label}</th>)}</tr></thead>
+    <table className="table"><thead><tr><th>{tr("Day")}</th>{FLOW_SERIES.slice().reverse().map((s) => <th key={s.key} className="num">{s.label}</th>)}</tr></thead>
       <tbody>{data.days.map((d, i) => <tr key={d}><td>{fmtDay(d)}</td>{FLOW_SERIES.slice().reverse().map((s) => <td key={s.key} className="num">{data.series[s.key][i]}</td>)}</tr>)}</tbody></table>
   );
   return (
     <ChartFrame table={table} legend={<Legend series={FLOW_SERIES.slice().reverse()} />}>
       <div className="chart-area chart-wide">
-        <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cumulative flow diagram" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+        <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Cumulative flow diagram")} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
           <YAxis ticks={ticks} y={y} x0={pad.l} x1={W - pad.r} />
           {data.days.map((d, i) => i % every === 0 && <text key={d} x={x(i)} y={H - 6} className="axis-label" textAnchor="middle">{fmtDay(d)}</text>)}
           {FLOW_SERIES.map((s) => <path key={s.key} d={band(s.key)} fill={s.color} fillOpacity="0.85" className="flow-band" />)}
@@ -93,18 +94,18 @@ export function ControlChart({ data, measure = 'cycle', height = 260 }) {
   const months = [];
   for (let d = new Date(t0); d.getTime() < t1; d = new Date(d.getTime() + 7 * 864e5)) months.push(d.toISOString().slice(0, 10));
   const every = Math.ceil(months.length / 7);
-  const refs = [['Median', st.median], ['85%', st.p85]].filter(([, v]) => v != null);
+  const refs = [[tr('Median'), st.median], ['85%', st.p85]].filter(([, v]) => v != null);
   if (refs.length === 2 && Math.abs(y(refs[0][1]) - y(refs[1][1])) < 14) refs[1].push(y(refs[0][1]) - 14);
   const table = (
-    <table className="table"><thead><tr><th>Issue</th><th>Resolved</th><th className="num">Cycle (days)</th><th className="num">Lead (days)</th></tr></thead>
+    <table className="table"><thead><tr><th>{tr("Issue")}</th><th>{tr("Resolved")}</th><th className="num">{tr("Cycle (days)")}</th><th className="num">{tr("Lead (days)")}</th></tr></thead>
       <tbody>{data.points.map((p) => <tr key={p.key}><td><Link to={`/browse/${p.key}`}>{p.key}</Link> {p.summary}</td><td>{fmtDay(p.resolved)}</td><td className="num">{p.cycleDays}</td><td className="num">{p.leadDays}</td></tr>)}</tbody></table>
   );
   const dot = CATEGORICAL[0];
-  const series = [{ key: 'issue', label: 'Issue', color: dot }, { key: 'avg', label: 'Rolling average', color: 'var(--text)' }];
+  const series = [{ key: 'issue', label: tr("Issue"), color: dot }, { key: 'avg', label: tr("Rolling average"), color: 'var(--text)' }];
   return (
     <ChartFrame table={table} legend={<Legend series={series} />}>
       <div className="chart-area chart-wide">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Control chart, ${measure} time`}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Control chart, {0} time", [measure])}>
           <YAxis ticks={ticks} y={y} x0={pad.l} x1={W - pad.r} />
           {months.map((d, i) => i % every === 0 && <text key={d} x={x(d)} y={H - 6} className="axis-label" textAnchor="middle">{fmtDay(d)}</text>)}
           <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} className="baseline" />
@@ -126,8 +127,8 @@ export function ControlChart({ data, measure = 'cycle', height = 260 }) {
         {hover != null && (
           <div className="tooltip" style={{ left: `${(x(data.points[hover].resolved) / W) * 100}%` }}>
             <strong>{data.points[hover].key}</strong> {data.points[hover].summary.length > 40 ? `${data.points[hover].summary.slice(0, 40)}…` : data.points[hover].summary}
-            <div>Resolved {fmtDay(data.points[hover].resolved)}</div>
-            <div>Cycle time: {data.points[hover].cycleDays} days · Lead time: {data.points[hover].leadDays} days</div>
+            <div>{tr("Resolved")} {fmtDay(data.points[hover].resolved)}</div>
+            <div>{tr("Cycle time:")} {data.points[hover].cycleDays} {tr("days · Lead time:")} {data.points[hover].leadDays} {tr("days")}</div>
           </div>
         )}
       </div>

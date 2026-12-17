@@ -19,6 +19,7 @@ import {
   StatusLozenge, UserSelect, formatDate, timeAgo, catKey } from './ui.jsx';
 import Select from './Select.jsx';
 import DatePicker from './DatePicker.jsx';
+import { tr } from '../i18n.js';
 
 /** Full issue view; used both on /browse/KEY and inside the board/backlog modal. */
 export default function IssueDetail({ issueKey, onClose, onChanged }) {
@@ -89,10 +90,10 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
 
   const del = async () => {
     const hasSubs = f.subtasks.length > 0;
-    if (!confirm(`Delete ${issue.key}?${hasSubs ? ` Its ${f.subtasks.length} sub-task(s) will also be deleted.` : ''} This can't be undone.`)) return;
+    if (!confirm(tr("Delete {0}?{1} This can't be undone.", [issue.key, hasSubs ? ` Its ${f.subtasks.length} sub-task(s) will also be deleted.` : '']))) return;
     try {
       await api.deleteIssue(issue.key, hasSubs);
-      toast(`${issue.key} deleted.`, 'success');
+      toast(tr("{0} deleted.", [issue.key]), 'success');
       onChanged?.();
       if (onClose) onClose(); else nav(`/projects/${f.project.key}`);
     } catch (e) { toast(e.message, 'error'); }
@@ -107,52 +108,52 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           {' / '}<IssueTypeIcon type={f.issuetype.name} size={14} /> <Link to={`/browse/${issue.key}`}>{issue.key}</Link>
         </div>
         <div className="issue-actions">
-          {f.flagged && <span className="flag-pill" title="Flagged"><Flag size={14} /> Flagged</span>}
+          {f.flagged && <span className="flag-pill" title={tr("Flagged")}><Flag size={14} /> {tr("Flagged")}</span>}
           <SecurityLevelButton projectKey={f.project.key} value={f.security} disabled={readOnly} onChange={(security) => save({ security })} />
           <button className="btn btn-subtle" onClick={async () => { await (watching ? api.unwatch(issue.key) : api.watch(issue.key)); load(); }}
-            title={watching ? 'Stop watching' : 'Start watching'}><Eye size={15} /> {f.watchers.length}</button>
-          <button className="btn btn-subtle" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/browse/${issue.key}`); toast('Link copied'); }} aria-label="Copy link" title="Copy link"><Link2 size={15} /></button>
-          <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="More actions"><MoreHorizontal size={16} /></button>}>
+            title={watching ? tr("Stop watching") : tr("Start watching")}><Eye size={15} /> {f.watchers.length}</button>
+          <button className="btn btn-subtle" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/browse/${issue.key}`); toast(tr("Link copied")); }} aria-label={tr("Copy link")} title={tr("Copy link")}><Link2 size={15} /></button>
+          <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label={tr("More actions")}><MoreHorizontal size={16} /></button>}>
             {openCreate && f.issuetype.name !== 'Subtask' && f.issuetype.name !== 'Epic' && (
-              <button data-close className="menu-item" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}>Create sub-task</button>
+              <button data-close className="menu-item" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}>{tr("Create sub-task")}</button>
             )}
             {!readOnly && on('flagged') && (
-              <button data-close className="menu-item" onClick={() => save({ flagged: !f.flagged })}><Flag size={16} /> {f.flagged ? 'Remove flag' : 'Add flag'}</button>
+              <button data-close className="menu-item" onClick={() => save({ flagged: !f.flagged })}><Flag size={16} /> {f.flagged ? tr("Remove flag") : tr("Add flag")}</button>
             )}
-            {(may('deleteIssues') || (may('deleteOwnIssues') && f.reporter?.accountId === user.accountId)) && <button data-close className="menu-item danger" onClick={del}>Delete</button>}
-            {readOnly && <div className="menu-item muted small">You can view and comment only</div>}
+            {(may('deleteIssues') || (may('deleteOwnIssues') && f.reporter?.accountId === user.accountId)) && <button data-close className="menu-item danger" onClick={del}>{tr("Delete")}</button>}
+            {readOnly && <div className="menu-item muted small">{tr("You can view and comment only")}</div>}
           </Dropdown>
-          {onClose && <button className="btn btn-subtle" onClick={onClose} aria-label="Close"><X size={16} /></button>}
+          {onClose && <button className="btn btn-subtle" onClick={onClose} aria-label={tr("Close")}><X size={16} /></button>}
         </div>
       </div>
 
       {readOnly && (
-        <div className="readonly-banner" role="note"><Lock size={14} /> You can view and comment on {f.project.name}'s issues. To change them, ask a project admin to make you a member.</div>
+        <div className="readonly-banner" role="note"><Lock size={14} /> {tr("You can view and comment on")} {f.project.name}{tr("'s issues. To change them, ask a project admin to make you a member.")}</div>
       )}
       <div className={`issue-columns ${readOnly ? 'readonly' : ''}`}>
         <div className="issue-main">
           <fieldset className="ro-fieldset" disabled={readOnly}>
           <InlineText className="issue-summary" value={f.summary} onSave={(v) => save({ summary: v })} />
           {!readOnly && <div className="quick-actions">
-            {may('createAttachments') && <button className="btn btn-subtle" onClick={() => attachRef.current?.()}><Paperclip size={16} /> Attach</button>}
-            {openCreate && type === 'Epic' && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key })}><Plus size={16} /> Add child issue</button>}
-            {openCreate && !['Epic', 'Subtask'].includes(type) && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}><Plus size={16} /> Add sub-task</button>}
-            {on('issuelinks') && <button className="btn btn-subtle" onClick={() => setLinking(true)}><Link2 size={16} /> Link issue</button>}
+            {may('createAttachments') && <button className="btn btn-subtle" onClick={() => attachRef.current?.()}><Paperclip size={16} /> {tr("Attach")}</button>}
+            {openCreate && type === 'Epic' && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key })}><Plus size={16} /> {tr("Add child issue")}</button>}
+            {openCreate && !['Epic', 'Subtask'].includes(type) && <button className="btn btn-subtle" onClick={() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key })}><Plus size={16} /> {tr("Add sub-task")}</button>}
+            {on('issuelinks') && <button className="btn btn-subtle" onClick={() => setLinking(true)}><Link2 size={16} /> {tr("Link issue")}</button>}
           </div>}
           {em('description') !== 'hidden' && <section>
-            <h3>Description</h3>
-            <InlineTextarea value={f.description} placeholder="Add a description…" readOnly={em('description') === 'readonly'} onSave={(v) => save({ description: v })} />
+            <h3>{tr("Description")}</h3>
+            <InlineTextarea value={f.description} placeholder={tr("Add a description…")} readOnly={em('description') === 'readonly'} onSave={(v) => save({ description: v })} />
           </section>}
           {on('environment') && (
             <section>
-              <h3>Environment</h3>
-              <InlineTextarea value={f.environment ?? ''} placeholder="Device, browser, OS or setup where it happens…" readOnly={em('environment') === 'readonly'} onSave={(v) => save({ environment: v })} />
+              <h3>{tr("Environment")}</h3>
+              <InlineTextarea value={f.environment ?? ''} placeholder={tr("Device, browser, OS or setup where it happens…")} readOnly={em('environment') === 'readonly'} onSave={(v) => save({ environment: v })} />
             </section>
           )}
           {customs.filter((c) => c.type === 'paragraph').map((c) => (
             <section key={c.id}>
               <h3>{c.name}</h3>
-              <InlineTextarea value={f.custom?.[c.key] ?? ''} placeholder={`Add ${c.name.toLowerCase()}…`} readOnly={em(c.key) === 'readonly'} onSave={(v) => saveCustom(c, v)} />
+              <InlineTextarea value={f.custom?.[c.key] ?? ''} placeholder={tr("Add {0}…", [c.name.toLowerCase()])} readOnly={em(c.key) === 'readonly'} onSave={(v) => saveCustom(c, v)} />
             </section>
           ))}
 
@@ -162,21 +163,21 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
           {can('docs') && <DocPages issueKey={issue.key} />}
 
           {f.issuetype.name === 'Epic' && (
-            <ChildList title="Child issues" items={f.children ?? []}
+            <ChildList title={tr("Child issues")} items={f.children ?? []}
               onAdd={openCreate && (() => openCreate({ project: f.project.key, issuetype: 'Story', parent: issue.key }))} />
           )}
           {!['Epic', 'Subtask'].includes(f.issuetype.name) && (
-            <ChildList title="Sub-tasks" items={f.subtasks}
+            <ChildList title={tr("Sub-tasks")} items={f.subtasks}
               onAdd={openCreate && (() => openCreate({ project: f.project.key, issuetype: 'Subtask', parent: issue.key }))} />
           )}
 
           </fieldset>
           <section className="activity">
-            <h3>Activity</h3>
+            <h3>{tr("Activity")}</h3>
             <div className="tabs">
-              <button className={tab === 'comments' ? 'active' : ''} onClick={() => setTab('comments')}>Comments</button>
-              <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>History</button>
-              {on('timetracking') && <button className={tab === 'worklog' ? 'active' : ''} onClick={() => setTab('worklog')}>Work log</button>}
+              <button className={tab === 'comments' ? 'active' : ''} onClick={() => setTab('comments')}>{tr("Comments")}</button>
+              <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>{tr("History")}</button>
+              {on('timetracking') && <button className={tab === 'worklog' ? 'active' : ''} onClick={() => setTab('worklog')}>{tr("Work log")}</button>}
             </div>
             {tab === 'comments' && <Comments key={commentsRev} issueKey={issue.key} onChange={load} canAdd={may('addComments')} />}
             {tab === 'history' && <History issueKey={issue.key} updated={f.updated} />}
@@ -187,112 +188,112 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
         <div className="issue-side">
           <Dropdown trigger={({ toggle }) => (
             <button className={`status-btn status-${catKey(f.status)}`} onClick={toggle} disabled={!may('transitionIssues')}
-              title={may('transitionIssues') ? undefined : "You don't have permission to move issues in this project"}>{f.status.name} <ChevronDown size={14} aria-hidden="true" /></button>
+              title={may('transitionIssues') ? undefined : tr("You don't have permission to move issues in this project")}>{tr(f.status.name)} <ChevronDown size={14} aria-hidden="true" /></button>
           )}>
             {(transitions ?? []).map((t) => (
               <button key={t.id} data-close className="menu-item" onClick={() => (t.hasScreen ? setMoving(t) : transition(t.id))}>
-                {t.name !== t.to.name && <span className="transition-name">{t.name}</span>}
+                {t.name !== t.to.name && <span className="transition-name">{tr(t.name)}</span>}
                 <span className="muted">→</span> <StatusLozenge status={t.to} />
               </button>
             ))}
-            {transitions && !transitions.length && <div className="menu-note muted small">The workflow has no moves from {f.status.name}.</div>}
+            {transitions && !transitions.length && <div className="menu-note muted small">{tr("The workflow has no moves from")} {tr(f.status.name)}.</div>}
           </Dropdown>
           <fieldset className="ro-fieldset" disabled={readOnly}>
-          {f.resolution && !(on('resolution') && isDone) && <span className="resolved">✓ {f.resolution.name}</span>}
+          {f.resolution && !(on('resolution') && isDone) && <span className="resolved">✓ {tr(f.resolution.name)}</span>}
           {on('resolution') && isDone && meta && (
-            <label className="resolution-pick">Resolution
+            <label className="resolution-pick">{tr("Resolution")}
               <Select value={f.resolution?.name ?? 'Done'} onChange={(e) => save({ resolution: e.target.value })}>
-                {meta.resolutions.map((r) => <option key={r}>{r}</option>)}
+                {meta.resolutions.map((r) => <option key={r} value={r}>{tr(r)}</option>)}
               </Select>
             </label>
           )}
 
           <div className="details">
-            <h4>Details</h4>
-            <Field label="Assignee" mode={em('assignee') === 'editable' && !may('assignIssues') ? 'readonly' : em('assignee')}>
-              <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} aria-label="Assignee" only={assignable} />
-              {f.assignee?.accountId !== user.accountId && (!assignable || assignable.has(user.accountId)) && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>Assign to me</button>}
+            <h4>{tr("Details")}</h4>
+            <Field label={tr("Assignee")} mode={em('assignee') === 'editable' && !may('assignIssues') ? 'readonly' : em('assignee')}>
+              <UserSelect value={f.assignee?.accountId} current={f.assignee} onChange={(v) => save({ assignee: v })} aria-label={tr("Assignee")} only={assignable} />
+              {f.assignee?.accountId !== user.accountId && (!assignable || assignable.has(user.accountId)) && <button className="link-btn" onClick={() => save({ assignee: user.accountId })}>{tr("Assign to me")}</button>}
             </Field>
-            <Field label="Reporter">
-              <UserSelect value={f.reporter?.accountId} current={f.reporter} onChange={(v) => save({ reporter: v })} allowEmpty={false} aria-label="Reporter" />
+            <Field label={tr("Reporter")}>
+              <UserSelect value={f.reporter?.accountId} current={f.reporter} onChange={(v) => save({ reporter: v })} allowEmpty={false} aria-label={tr("Reporter")} />
             </Field>
-            <Field label="Type">
-              <Select value={f.issuetype.name} onChange={(e) => save({ issuetype: e.target.value })} aria-label="Type">
-                {ISSUE_TYPES.filter((t) => (t === 'Subtask') === (f.issuetype.name === 'Subtask')).map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{t === 'Subtask' ? 'Sub-task' : t}</option>)}
+            <Field label={tr("Type")}>
+              <Select value={f.issuetype.name} onChange={(e) => save({ issuetype: e.target.value })} aria-label={tr("Type")}>
+                {ISSUE_TYPES.filter((t) => (t === 'Subtask') === (f.issuetype.name === 'Subtask')).map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{t === 'Subtask' ? tr('Sub-task') : tr(t)}</option>)}
               </Select>
             </Field>
             {on('priority') && (
-              <Field label="Priority" mode={em('priority')}>
-                <Select value={f.priority.name} onChange={(e) => save({ priority: e.target.value })} aria-label="Priority">
-                  {PRIORITIES.map((p) => <option key={p} icon={<PriorityIcon priority={p} />}>{p}</option>)}
+              <Field label={tr("Priority")} mode={em('priority')}>
+                <Select value={f.priority.name} onChange={(e) => save({ priority: e.target.value })} aria-label={tr("Priority")}>
+                  {PRIORITIES.map((p) => <option key={p} value={p} icon={<PriorityIcon priority={p} />}>{tr(p)}</option>)}
                 </Select>
               </Field>
             )}
             {on('severity') && (
-              <Field label="Severity" mode={em('severity')}>
-                <SeveritySelect value={f.severity} options={sevOptions} onChange={(v) => save({ severity: v })} aria-label="Severity" />
+              <Field label={tr("Severity")} mode={em('severity')}>
+                <SeveritySelect value={f.severity} options={sevOptions} onChange={(v) => save({ severity: v })} aria-label={tr("Severity")} />
               </Field>
             )}
             {on('components') && (
-              <Field label="Components" mode={em('components')}>
-                <NamedListField items={f.components ?? []} options={componentOptions(meta)} placeholder={meta?.components.length ? 'Choose components' : 'Add components in Project settings'}
+              <Field label={tr("Components")} mode={em('components')}>
+                <NamedListField items={f.components ?? []} options={componentOptions(meta)} placeholder={meta?.components.length ? tr("Choose components") : tr("Add components in Project settings")}
                   link={(c) => `/issues?jql=${encodeURIComponent(`project = ${f.project.key} AND component = "${c.name}"`)}`}
                   onSave={(v) => save({ components: v })} />
               </Field>
             )}
             {on('fixVersions') && (
-              <Field label="Fix versions" mode={em('fixVersions')}>
-                <NamedListField items={f.fixVersions ?? []} options={versionOptions(meta, (f.fixVersions ?? []).map((v) => v.id))} placeholder={meta?.versions.length ? 'Choose versions' : 'Add versions in Project settings'}
+              <Field label={tr("Fix versions")} mode={em('fixVersions')}>
+                <NamedListField items={f.fixVersions ?? []} options={versionOptions(meta, (f.fixVersions ?? []).map((v) => v.id))} placeholder={meta?.versions.length ? tr("Choose versions") : tr("Add versions in Project settings")}
                   link={(v) => `/issues?jql=${encodeURIComponent(`project = ${f.project.key} AND fixVersion = "${v.name}"`)}`}
                   onSave={(v) => save({ fixVersions: v })} />
               </Field>
             )}
             {on('versions') && (
-              <Field label="Affects versions" mode={em('versions')}>
-                <NamedListField items={f.versions ?? []} options={versionOptions(meta, (f.versions ?? []).map((v) => v.id))} placeholder={meta?.versions.length ? 'Choose versions' : 'Add versions in Project settings'}
+              <Field label={tr("Affects versions")} mode={em('versions')}>
+                <NamedListField items={f.versions ?? []} options={versionOptions(meta, (f.versions ?? []).map((v) => v.id))} placeholder={meta?.versions.length ? tr("Choose versions") : tr("Add versions in Project settings")}
                   link={(v) => `/issues?jql=${encodeURIComponent(`project = ${f.project.key} AND affectedVersion = "${v.name}"`)}`}
                   onSave={(v) => save({ versions: v })} />
               </Field>
             )}
             {f.issuetype.name !== 'Epic' && f.issuetype.name !== 'Subtask' && (
-              <Field label="Parent">
-                <Select value={f.parent?.key ?? ''} onChange={(e) => save({ parent: e.target.value || null })} aria-label="Parent" menuWidth={340}>
-                  <option value="">None</option>
+              <Field label={tr("Parent")}>
+                <Select value={f.parent?.key ?? ''} onChange={(e) => save({ parent: e.target.value || null })} aria-label={tr("Parent")} menuWidth={340}>
+                  <option value="">{tr("None")}</option>
                   {epics.map((e) => <option key={e.key} value={e.key} icon={<IssueTypeIcon type="Epic" />} hint={e.key}>{e.fields.summary}</option>)}
                 </Select>
               </Field>
             )}
             {f.issuetype.name !== 'Epic' && (
-              <Field label="Sprint">
-                {f.issuetype.name === 'Subtask' ? <span>{f.sprint?.name ?? 'None'}</span> : (
-                  <Select value={f.sprint?.id ?? ''} onChange={(e) => save({ sprint: e.target.value || null })} aria-label="Sprint">
-                    <option value="">None (backlog)</option>
+              <Field label={tr("Sprint")}>
+                {f.issuetype.name === 'Subtask' ? <span>{f.sprint?.name ?? tr("None")}</span> : (
+                  <Select value={f.sprint?.id ?? ''} onChange={(e) => save({ sprint: e.target.value || null })} aria-label={tr("Sprint")}>
+                    <option value="">{tr("None (backlog)")}</option>
                     {f.sprint?.state === 'closed' && <option value={f.sprint.id} disabled hint="closed">{f.sprint.name}</option>}
-                    {sprints.map((s) => <option key={s.id} value={s.id} hint={s.state === 'active' ? 'active' : undefined}>{s.name}</option>)}
+                    {sprints.map((s) => <option key={s.id} value={s.id} hint={s.state === 'active' ? 'active' : undefined}>{tr(s.name)}</option>)}
                   </Select>
                 )}
               </Field>
             )}
             {on('storyPoints') && (
-              <Field label="Story points" mode={em('storyPoints')}>
-                <InlineText value={f.storyPoints == null ? '' : String(f.storyPoints)} placeholder="None" type="number"
+              <Field label={tr("Story points")} mode={em('storyPoints')}>
+                <InlineText value={f.storyPoints == null ? '' : String(f.storyPoints)} placeholder={tr("None")} type="number"
                   onSave={(v) => save({ storyPoints: v === '' ? null : Number(v) })} />
               </Field>
             )}
             {on('labels') && (
-              <Field label="Labels" mode={em('labels')}>
+              <Field label={tr("Labels")} mode={em('labels')}>
                 <LabelsField labels={f.labels} project={f.project.key}
                   onSave={async (labels) => { await save({ labels }); forgetLabels(); }} />
               </Field>
             )}
             {on('startDate') && (
-              <Field label="Start date" mode={em('startDate')}>
-                <DatePicker aria-label="Start date" value={f.startDate ?? ''} onChange={(e) => save({ startDate: e.target.value || null })} />
+              <Field label={tr("Start date")} mode={em('startDate')}>
+                <DatePicker aria-label={tr("Start date")} value={f.startDate ?? ''} onChange={(e) => save({ startDate: e.target.value || null })} />
               </Field>
             )}
             {on('duedate') && (
-              <Field label="Due date" mode={em('duedate')}>
-                <DatePicker aria-label="Due date" value={f.duedate ?? ''} onChange={(e) => save({ duedate: e.target.value || null })} />
+              <Field label={tr("Due date")} mode={em('duedate')}>
+                <DatePicker aria-label={tr("Due date")} value={f.duedate ?? ''} onChange={(e) => save({ duedate: e.target.value || null })} />
               </Field>
             )}
             {customs.filter((c) => c.type !== 'paragraph').map((c) => (
@@ -301,15 +302,15 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
               </Field>
             ))}
             {on('timetracking') && (
-              <Field label="Time tracking" mode={em('timetracking')}>
+              <Field label={tr("Time tracking")} mode={em('timetracking')}>
                 <TimeTracking issue={issue} onChanged={() => { load(); onChanged?.(); }} />
               </Field>
             )}
           </div>
           <div className="dates muted small">
-            <div>Created {timeAgo(f.created)}</div>
-            <div>Updated {timeAgo(f.updated)}</div>
-            {f.resolutiondate && <div>Resolved {formatDate(f.resolutiondate)}</div>}
+            <div>{tr("Created")} {timeAgo(f.created)}</div>
+            <div>{tr("Updated")} {timeAgo(f.updated)}</div>
+            {f.resolutiondate && <div>{tr("Resolved")} {formatDate(f.resolutiondate)}</div>}
           </div>
           </fieldset>
         </div>
@@ -322,8 +323,8 @@ export default function IssueDetail({ issueKey, onClose, onChanged }) {
 function Field({ label, children, mode = 'editable' }) {
   if (mode === 'hidden') return null;
   return (
-    <div className="field"><div className="field-label">{label}{mode === 'readonly' && <Lock size={11} className="muted" aria-label="Read-only" />}</div>
-      <div className="field-value">{mode === 'readonly' ? <fieldset disabled className="ro-field" title="Read-only: set by the workflow">{children}</fieldset> : children}</div></div>
+    <div className="field"><div className="field-label">{label}{mode === 'readonly' && <Lock size={11} className="muted" aria-label={tr("Read-only")} />}</div>
+      <div className="field-value">{mode === 'readonly' ? <fieldset disabled className="ro-field" title={tr("Read-only: set by the workflow")}>{children}</fieldset> : children}</div></div>
   );
 }
 
@@ -333,11 +334,11 @@ function ChildList({ title, items, onAdd }) {
     <section>
       <div className="section-head">
         <h3>{title}</h3>
-        {onAdd && <button className="btn btn-subtle" onClick={onAdd} title="Add">＋</button>}
+        {onAdd && <button className="btn btn-subtle" onClick={onAdd} title={tr("Add")}>＋</button>}
       </div>
       {items.length > 0 && (
         <>
-          <div className="progress"><div className="progress-track"><div className="progress-fill" style={{ width: `${(done / items.length) * 100}%` }} /></div><span className="small muted">{Math.round((done / items.length) * 100)}% done</span></div>
+          <div className="progress"><div className="progress-track"><div className="progress-fill" style={{ width: `${(done / items.length) * 100}%` }} /></div><span className="small muted">{Math.round((done / items.length) * 100)}{tr("% done")}</span></div>
           <div className="child-list">
             {items.map((c) => (
               <Link key={c.key} to={`/browse/${c.key}`} className="child-row">
@@ -383,7 +384,7 @@ function LabelsField({ labels, project, onSave }) {
         onKeyDown={(e) => { if (e.key === 'Enter') { setDraft(labels); setEditing(true); } }}>
         {labels.length ? labels.map((l) => (
           <Link key={l} className="label-chip" to={`/issues?jql=${encodeURIComponent(`labels = "${l}"`)}`} onClick={(e) => e.stopPropagation()}>{l}</Link>
-        )) : <span className="muted">None</span>}
+        )) : <span className="muted">{tr("None")}</span>}
       </div>
     );
   }
@@ -400,7 +401,7 @@ function InlineTextarea({ value, onSave, placeholder, readOnly }) {
   useEffect(() => setV(value), [value]);
   if (!editing || readOnly) {
     return (
-      <div className={`inline-view description${readOnly ? ' read-only' : ''}`} tabIndex={0} onClick={() => !readOnly && setEditing(true)} title={readOnly ? 'Read-only: set by the workflow' : undefined}>
+      <div className={`inline-view description${readOnly ? ' read-only' : ''}`} tabIndex={0} onClick={() => !readOnly && setEditing(true)} title={readOnly ? tr("Read-only: set by the workflow") : undefined}>
         {value ? <RichText text={value} /> : <span className="muted">{placeholder}</span>}
       </div>
     );
@@ -409,8 +410,8 @@ function InlineTextarea({ value, onSave, placeholder, readOnly }) {
     <div>
       <textarea autoFocus rows={8} value={v} onChange={(e) => setV(e.target.value)} />
       <div className="btn-row">
-        <button className="btn btn-primary" onClick={() => { onSave(v); setEditing(false); }}>Save</button>
-        <button className="btn btn-subtle" onClick={() => { setV(value); setEditing(false); }}>Cancel</button>
+        <button className="btn btn-primary" onClick={() => { onSave(v); setEditing(false); }}>{tr("Save")}</button>
+        <button className="btn btn-subtle" onClick={() => { setV(value); setEditing(false); }}>{tr("Cancel")}</button>
       </div>
     </div>
   );
@@ -471,7 +472,7 @@ function Comments({ issueKey, onChange, canAdd = true }) {
   const open = draft || files.length;
   return (
     <div className="comments">
-      {!canAdd && <p className="muted small">You don't have permission to comment in this project.</p>}
+      {!canAdd && <p className="muted small">{tr("You don't have permission to comment in this project.")}</p>}
       {canAdd && <div className={`comment-new${over ? ' drag-over' : ''}`}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); setOver(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
@@ -479,43 +480,43 @@ function Comments({ issueKey, onChange, canAdd = true }) {
         <Avatar user={user} size={32} />
         <div className="grow">
           <div className="composer">
-            <textarea rows={open ? 4 : 1} placeholder="Add a comment… (paste or drop files to attach)" value={draft} aria-label="Add a comment"
+            <textarea rows={open ? 4 : 1} placeholder={tr("Add a comment… (paste or drop files to attach)")} value={draft} aria-label={tr("Add a comment")}
               onChange={(e) => setDraft(e.target.value)}
               onPaste={(e) => { const list = filesFromEvent(e); if (list.length) { e.preventDefault(); addFiles(list); } }}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) add(); }} />
-            <button type="button" className="icon-btn composer-attach" title="Attach files" aria-label="Attach files to this comment" onClick={() => picker.current.click()}><Paperclip size={17} /></button>
+            <button type="button" className="icon-btn composer-attach" title={tr("Attach files")} aria-label={tr("Attach files to this comment")} onClick={() => picker.current.click()}><Paperclip size={17} /></button>
             <input ref={picker} type="file" multiple hidden onChange={(e) => { addFiles([...e.target.files]); e.target.value = ''; }} />
           </div>
           <PendingFiles files={files} onRemove={(i) => setFiles(files.filter((_, k) => k !== i))} />
           {open ? (
             <div className="btn-row">
-              <button className="btn btn-primary" onClick={add} disabled={busy}>{busy ? (files.length ? 'Uploading…' : 'Saving…') : 'Save'}</button>
-              <button className="btn btn-subtle" onClick={() => { setDraft(''); setFiles([]); }} disabled={busy}>Cancel</button>
-              <span className="muted small">Ctrl+Enter to save</span>
+              <button className="btn btn-primary" onClick={add} disabled={busy}>{busy ? (files.length ? tr("Uploading…") : tr("Saving…")) : tr("Save")}</button>
+              <button className="btn btn-subtle" onClick={() => { setDraft(''); setFiles([]); }} disabled={busy}>{tr("Cancel")}</button>
+              <span className="muted small">{tr("Ctrl+Enter to save")}</span>
             </div>
           ) : null}
-          {over && <div className="drop-hint-inline">Drop to attach to your comment</div>}
+          {over && <div className="drop-hint-inline">{tr("Drop to attach to your comment")}</div>}
         </div>
       </div>}
       {[...comments].reverse().map((c) => (
         <div key={c.id} className="comment">
           <Avatar user={c.author} size={32} />
           <div className="grow">
-            <div><strong>{c.author?.displayName ?? 'Former user'}</strong> <span className="muted small" title={c.created}>{timeAgo(c.created)}{c.updated !== c.created && ' (edited)'}</span></div>
+            <div><strong>{c.author?.displayName ?? tr("Former user")}</strong> <span className="muted small" title={c.created}>{timeAgo(c.created)}{c.updated !== c.created && tr(" (edited)")}</span></div>
             {editing?.id === c.id ? (
               <>
                 <textarea rows={3} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
                 <div className="btn-row">
-                  <button className="btn btn-primary" onClick={async () => { try { await api.editComment(issueKey, c.id, editing.body); setEditing(null); load(); } catch (e) { toast(e.message, 'error'); } }}>Save</button>
-                  <button className="btn btn-subtle" onClick={() => setEditing(null)}>Cancel</button>
+                  <button className="btn btn-primary" onClick={async () => { try { await api.editComment(issueKey, c.id, editing.body); setEditing(null); load(); } catch (e) { toast(e.message, 'error'); } }}>{tr("Save")}</button>
+                  <button className="btn btn-subtle" onClick={() => setEditing(null)}>{tr("Cancel")}</button>
                 </div>
               </>
             ) : c.body ? <RichText text={c.body} /> : null}
             <CommentAttachments items={c.attachments} />
             {(c.author?.accountId === user.accountId || user.role === 'admin') && editing?.id !== c.id && (
               <div className="comment-actions">
-                <button className="link-btn" onClick={() => setEditing({ id: c.id, body: c.body })}>Edit</button>
-                <button className="link-btn" onClick={async () => { if (confirm(c.attachments?.length ? 'Delete this comment? Its files stay in the issue\'s attachments.' : 'Delete this comment?')) { await api.deleteComment(issueKey, c.id); load(); } }}>Delete</button>
+                <button className="link-btn" onClick={() => setEditing({ id: c.id, body: c.body })}>{tr("Edit")}</button>
+                <button className="link-btn" onClick={async () => { if (confirm(c.attachments?.length ? tr("Delete this comment? Its files stay in the issue's attachments.") : tr("Delete this comment?"))) { await api.deleteComment(issueKey, c.id); load(); } }}>{tr("Delete")}</button>
               </div>
             )}
           </div>
@@ -529,7 +530,7 @@ function History({ issueKey, updated }) {
   const [items, setItems] = useState(null);
   useEffect(() => { api.changelog(issueKey).then((r) => setItems(r.values)); }, [issueKey, updated]);
   if (!items) return <Spinner />;
-  if (!items.length) return <p className="muted">No changes yet.</p>;
+  if (!items.length) return <p className="muted">{tr("No changes yet.")}</p>;
   return (
     <div className="history">
       {items.map((h) => h.items.map((it, i) => (
@@ -537,11 +538,11 @@ function History({ issueKey, updated }) {
           <Avatar user={h.author} size={24} />
           <div>
             {it.field === 'import' ? (
-              <><strong>{h.author?.displayName ?? 'Someone'}</strong> {it.toString.replace(/^Imported/, 'imported this issue')} <span className="muted small">{timeAgo(h.created)}</span></>
+              <><strong>{h.author?.displayName ?? tr("Someone")}</strong> {it.toString.replace(/^Imported/, 'imported this issue')} <span className="muted small">{timeAgo(h.created)}</span></>
             ) : (<>
-            <strong>{h.author?.displayName ?? 'Someone'}</strong> changed the <strong>{it.field}</strong> <span className="muted small">{timeAgo(h.created)}</span>
+            <strong>{h.author?.displayName ?? tr("Someone")}</strong> {tr("changed the")} <strong>{it.field}</strong> <span className="muted small">{timeAgo(h.created)}</span>
             <div className="history-change">
-              <span className="from">{it.fromString || 'None'}</span> → <span className="to">{it.toString || 'None'}</span>
+              <span className="from">{it.fromString || tr("None")}</span> → <span className="to">{it.toString || tr("None")}</span>
             </div></>)}
           </div>
         </div>
@@ -562,7 +563,7 @@ function WebLinks({ issueKey }) {
   };
   return (
     <section className="web-links">
-      <h4>Web links</h4>
+      <h4>{tr("Web links")}</h4>
       <ul>
         {links.map((l) => {
           let host = '';
@@ -572,7 +573,7 @@ function WebLinks({ issueKey }) {
               <span className="web-link-icon" aria-hidden>↗</span>
               <a href={l.object.url} target="_blank" rel="noreferrer noopener">{l.object.title}</a>
               <span className="muted">{host}</span>
-              <button className="btn-icon subtle" title="Remove link" aria-label={`Remove link ${l.object.title}`} onClick={() => remove(l)}>×</button>
+              <button className="btn-icon subtle" title={tr("Remove link")} aria-label={tr("Remove link {0}", [l.object.title])} onClick={() => remove(l)}>×</button>
             </li>
           );
         })}
@@ -581,7 +582,7 @@ function WebLinks({ issueKey }) {
   );
 }
 
-const RELATION = { mention: 'mentions it', created: 'it was created from', link: 'linked' };
+const RELATION = { mention: tr("mentions it"), created: tr("it was created from"), link: 'linked' };
 /** Docs pages about this issue: they mention it, it was created from them, or someone linked them. */
 function DocPages({ issueKey }) {
   const { toast } = useApp();
@@ -601,10 +602,10 @@ function DocPages({ issueKey }) {
   };
   return (
     <section className="web-links doc-pages-on-issue">
-      <h4>Docs pages <button type="button" className="link-btn" onClick={() => setAdding((a) => !a)}>{adding ? 'Cancel' : 'Link a page'}</button></h4>
+      <h4>{tr("Docs pages")} <button type="button" className="link-btn" onClick={() => setAdding((a) => !a)}>{adding ? tr("Cancel") : tr("Link a page")}</button></h4>
       {adding && (
         <div className="page-link-search">
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Docs pages" aria-label="Search Docs pages" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search Docs pages")} aria-label={tr("Search Docs pages")} />
           <ul>
             {found.filter((p) => !pages.some((x) => x.id === p.id)).map((p) => (
               <li key={p.id}><button type="button" className="menu-item" onClick={() => link(p)}><span aria-hidden="true">{p.emoji || <FileText size={14} />}</span> {p.title} <span className="muted small">{p.spaceName}</span></button></li>
@@ -620,12 +621,12 @@ function DocPages({ issueKey }) {
               <Link to={p.url}>{p.title}</Link>
               <span className="muted">{p.spaceName} · {p.relation.map((r) => RELATION[r]).join(', ')}</span>
               {p.relation.some((r) => r !== 'mention') && (
-                <button className="btn-icon subtle" title="Unlink page" aria-label={`Unlink ${p.title}`} onClick={() => docsApi.unlinkIssue(p.id, issueKey).then(load)}>×</button>
+                <button className="btn-icon subtle" title={tr("Unlink page")} aria-label={tr("Unlink {0}", [p.title])} onClick={() => docsApi.unlinkIssue(p.id, issueKey).then(load)}>×</button>
               )}
             </li>
           ))}
         </ul>
-      ) : !adding && <p className="muted small" style={{ margin: 0 }}>No pages yet. Mention {issueKey} on a page, or link one.</p>}
+      ) : !adding && <p className="muted small" style={{ margin: 0 }}>{tr("No pages yet. Mention")} {issueKey} {tr("on a page, or link one.")}</p>}
     </section>
   );
 }

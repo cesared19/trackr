@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
 import { api } from '../api.js';
 import { useApp } from '../App.jsx';
+import { tr } from '../i18n.js';
 
 /** Sent on window whenever something is starred or unstarred, so the sidebar's Starred list follows. */
 export const STARRED_EVENT = 'trackr:starred';
@@ -15,7 +16,7 @@ export function StarButton({ kind, id, name, starred, onChange, size = 16 }) {
   useEffect(() => setOn(!!starred), [starred]);
   return (
     <button type="button" className={`star-btn ${on ? 'on' : ''}`} disabled={busy} aria-pressed={on}
-      aria-label={on ? `Unstar ${name}` : `Star ${name}`} title={on ? 'Starred: in your sidebar' : 'Star to keep it in your sidebar'}
+      aria-label={on ? tr("Unstar {0}", [name]) : tr("Star {0}", [name])} title={on ? tr("Starred: in your sidebar") : tr("Star to keep it in your sidebar")}
       onClick={async (e) => {
         e.stopPropagation(); e.preventDefault();
         setBusy(true);

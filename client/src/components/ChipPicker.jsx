@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { tr } from '../i18n.js';
 
 /**
  * Pick several values from a list, shown as chips (components, versions, multi-select fields).
@@ -67,7 +68,7 @@ export default function ChipPicker({ options, value, onChange, placeholder = 'Ch
       {value.map((v) => (
         <span key={v} className="label-chip">
           {label(v)}
-          <button type="button" aria-label={`Remove ${label(v)}`} onMouseDown={(e) => e.preventDefault()}
+          <button type="button" aria-label={tr("Remove {0}", [label(v)])} onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }}><X size={12} /></button>
         </span>
       ))}
@@ -76,7 +77,7 @@ export default function ChipPicker({ options, value, onChange, placeholder = 'Ch
         onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown} />
       {open && pos && (
         <div className="labels-menu" id={listId} role="listbox" style={{ position: 'fixed', ...pos }}>
-          {shown.length === 0 && <div className="menu-heading">{options.length ? 'Nothing else to add' : 'Nothing to choose yet'}</div>}
+          {shown.length === 0 && <div className="menu-heading">{options.length ? tr("Nothing else to add") : tr("Nothing to choose yet")}</div>}
           {shown.map((o, i) => (
             <button key={o.create ? '+new' : o.value} type="button" role="option" aria-selected={i === active} tabIndex={-1}
               className={`menu-item${i === active ? ' active' : ''}`}

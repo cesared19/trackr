@@ -7,6 +7,7 @@ import ChipPicker from './ChipPicker.jsx';
 import LabelsInput from './LabelsInput.jsx';
 import { CustomFieldInput, SeveritySelect, componentOptions, versionOptions } from './IssueFields.jsx';
 import { useFieldMeta, severityOptions } from '../fieldsMeta.js';
+import { tr } from '../i18n.js';
 
 /**
  * The small form a transition asks for (its screen and required fields, and a comment), shown from the issue's status
@@ -27,10 +28,10 @@ export default function TransitionDialog({ issue, transition, onClose, onDone })
   const input = (k, f) => {
     const id = `tr-${k}`;
     switch (k) {
-      case 'resolution': return <Select id={id} value={v.resolution ?? ''} onChange={set('resolution')} aria-label="Resolution"><option value="">Choose…</option>{(meta?.resolutions ?? []).map((r) => <option key={r}>{r}</option>)}</Select>;
+      case 'resolution': return <Select id={id} value={v.resolution ?? ''} onChange={set('resolution')} aria-label={tr("Resolution")}><option value="">{tr("Choose…")}</option>{(meta?.resolutions ?? []).map((r) => <option key={r} value={r}>{tr(r)}</option>)}</Select>;
       case 'assignee': return <UserSelect value={v.assignee ?? null} onChange={set('assignee')} />;
-      case 'fixVersions': case 'versions': return <ChipPicker id={id} options={versionOptions(meta)} value={v[k] ?? []} onChange={set(k)} placeholder="Choose versions…" />;
-      case 'components': return <ChipPicker id={id} options={componentOptions(meta)} value={v.components ?? []} onChange={set('components')} placeholder="Choose components…" />;
+      case 'fixVersions': case 'versions': return <ChipPicker id={id} options={versionOptions(meta)} value={v[k] ?? []} onChange={set(k)} placeholder={tr("Choose versions…")} />;
+      case 'components': return <ChipPicker id={id} options={componentOptions(meta)} value={v.components ?? []} onChange={set('components')} placeholder={tr("Choose components…")} />;
       case 'labels': return <LabelsInput id={id} project={projectKey} value={v.labels ?? []} onChange={set('labels')} />;
       case 'duedate': case 'startDate': return <DatePicker value={v[k] ?? ''} onChange={set(k)} />;
       case 'storyPoints': return <input id={id} type="number" min="0" step="0.5" value={v.storyPoints ?? ''} onChange={set('storyPoints')} />;
@@ -64,12 +65,12 @@ export default function TransitionDialog({ issue, transition, onClose, onDone })
   };
   return (
     <Modal title={`${transition.name}: ${issue.key}`} onClose={onClose} width={520}
-      footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="transition-form" disabled={busy}>{transition.name}</button></>}>
+      footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" form="transition-form" disabled={busy}>{transition.name}</button></>}>
       <form id="transition-form" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
-        <p className="muted small">{issue.fields.summary} moves to <strong>{transition.to?.name}</strong>.</p>
+        <p className="muted small">{issue.fields.summary} {tr("moves to")} <strong>{transition.to?.name}</strong>.</p>
         {entries.map(([k, f]) => <label key={k} htmlFor={`tr-${k}`}><span>{label(k, f)}</span>{input(k, f)}</label>)}
-        {wantsComment && <label><span>{label('comment', transition.fields.comment)}</span><textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Comment" /></label>}
+        {wantsComment && <label><span>{label('comment', transition.fields.comment)}</span><textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} aria-label={tr("Comment")} /></label>}
       </form>
     </Modal>
   );

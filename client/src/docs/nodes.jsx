@@ -19,6 +19,7 @@ import DatePicker from '../components/DatePicker.jsx';
 import Select from '../components/Select.jsx';
 import Popover from './Popover.jsx';
 import { findQuote, pagePath, useAuthSrc, useIssue } from './lib.js';
+import { tr } from '../i18n.js';
 
 /** What the nodes need to know about the page they're on, and actions the editor offers them. */
 export const DocContext = Extension.create({
@@ -30,11 +31,11 @@ const ctxOf = (editor) => editor.storage.docContext ?? {};
 
 // ---------------- panel ----------------
 export const PANELS = [
-  { id: 'info', label: 'Info', Icon: Info },
-  { id: 'note', label: 'Note', Icon: StickyNote },
-  { id: 'success', label: 'Success', Icon: CircleCheck },
-  { id: 'warning', label: 'Warning', Icon: TriangleAlert },
-  { id: 'error', label: 'Error', Icon: CircleX },
+  { id: 'info', get label() { return tr('Info'); }, Icon: Info },
+  { id: 'note', get label() { return tr('Note'); }, Icon: StickyNote },
+  { id: 'success', get label() { return tr('Success'); }, Icon: CircleCheck },
+  { id: 'warning', get label() { return tr('Warning'); }, Icon: TriangleAlert },
+  { id: 'error', get label() { return tr('Error'); }, Icon: CircleX },
 ];
 function PanelView({ node, updateAttributes, editor, getPos }) {
   const kind = PANELS.find((p) => p.id === node.attrs.panel) ?? PANELS[0];
@@ -46,10 +47,10 @@ function PanelView({ node, updateAttributes, editor, getPos }) {
       {editor.isEditable && (
         <span className="node-tools" contentEditable={false}>
           {PANELS.map((p) => (
-            <button key={p.id} type="button" title={p.label} aria-label={`${p.label} panel`} aria-pressed={p.id === kind.id}
+            <button key={p.id} type="button" title={p.label} aria-label={tr("{0} panel", [p.label])} aria-pressed={p.id === kind.id}
               onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ panel: p.id })}><p.Icon size={15} /></button>
           ))}
-          <button type="button" title="Remove panel" aria-label="Remove panel" onMouseDown={(e) => e.preventDefault()}
+          <button type="button" title={tr("Remove panel")} aria-label={tr("Remove panel")} onMouseDown={(e) => e.preventDefault()}
             onClick={() => { const pos = getPos(); editor.chain().focus().setNodeSelection(pos).deleteSelection().run(); }}><Trash2 size={15} /></button>
         </span>
       )}
@@ -89,13 +90,13 @@ function StatusView({ node, updateAttributes, editor }) {
     <NodeViewWrapper as="span" className="doc-status-wrap">
       <span ref={ref} className={`doc-status status-${color}`} data-type="status" data-color={color}
         role={editor.isEditable ? 'button' : undefined} tabIndex={editor.isEditable ? 0 : undefined}
-        onClick={() => editor.isEditable && setOpen(true)}>{text || 'SET STATUS'}</span>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={240} label="Status">
+        onClick={() => editor.isEditable && setOpen(true)}>{text || tr("SET STATUS")}</span>
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={240} label={tr("Status")}>
         <div className="doc-pop-pad">
-          <input autoFocus className="input" value={text} maxLength={40} placeholder="Status text" aria-label="Status text"
+          <input autoFocus className="input" value={text} maxLength={40} placeholder={tr("Status text")} aria-label={tr("Status text")}
             onChange={(e) => updateAttributes({ text: e.target.value.toUpperCase() })}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setOpen(false); editor.commands.focus(); } }} />
-          <div className="swatches" role="radiogroup" aria-label="Colour">
+          <div className="swatches" role="radiogroup" aria-label={tr("Colour")}>
             {STATUS_COLORS.map((c) => (
               <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={c} className={`doc-status status-${c}`}
                 onClick={() => updateAttributes({ color: c })}>{c === color ? <Check size={12} /> : c.slice(0, 1).toUpperCase()}</button>
@@ -138,7 +139,7 @@ function IssueView({ node, editor }) {
       <span className="doc-issue-key">{key}</span>
       {f && <span className="doc-issue-summary">{f.summary}</span>}
       {f && <StatusLozenge status={f.status} />}
-      {error && <span className="muted small">not found</span>}
+      {error && <span className="muted small">{tr("not found")}</span>}
     </>
   );
   return (
@@ -187,46 +188,46 @@ function JqlView({ node, updateAttributes, editor, selected, deleteNode }) {
   return (
     <NodeViewWrapper className={`doc-jql${selected ? ' selected' : ''}`} data-type="jql" contentEditable={false}>
       <div className="doc-jql-head">
-        <span className="doc-jql-title"><ListTree size={15} /> Trackr issues</span>
+        <span className="doc-jql-title"><ListTree size={15} /> {tr("Trackr issues")}</span>
         {editing && editor.isEditable ? (
           <form className="doc-jql-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <input className="input" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder='project = KEY AND status != Done' aria-label="JQL query" />
-            <Select value={String(max || 20)} onChange={(e) => updateAttributes({ max: Number(e.target.value) })} aria-label="Rows" style={{ width: 90 }}>
-              {[5, 10, 20, 50, 100].map((n) => <option key={n} value={String(n)}>{n} rows</option>)}
+            <input className="input" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={tr("project = KEY AND status != Done")} aria-label={tr("JQL query")} />
+            <Select value={String(max || 20)} onChange={(e) => updateAttributes({ max: Number(e.target.value) })} aria-label={tr("Rows")} style={{ width: 90 }}>
+              {[5, 10, 20, 50, 100].map((n) => <option key={n} value={String(n)}>{n} {tr("rows")}</option>)}
             </Select>
-            <button className="btn btn-primary" type="submit">Show</button>
+            <button className="btn btn-primary" type="submit">{tr("Show")}</button>
           </form>
         ) : (
           <>
-            <Link className="doc-jql-query" to={`/issues?jql=${encodeURIComponent(jql)}`} title="Open in issue search">{jql}</Link>
+            <Link className="doc-jql-query" to={`/issues?jql=${encodeURIComponent(jql)}`} title={tr("Open in issue search")}>{jql}</Link>
             {editor.isEditable && (
               <span className="row-actions">
-                <button type="button" className="icon-btn" aria-label="Edit query" onClick={() => setEditing(true)}><Pencil size={14} /></button>
-                <button type="button" className="icon-btn" aria-label="Remove issue table" onClick={deleteNode}><Trash2 size={14} /></button>
+                <button type="button" className="icon-btn" aria-label={tr("Edit query")} onClick={() => setEditing(true)}><Pencil size={14} /></button>
+                <button type="button" className="icon-btn" aria-label={tr("Remove issue table")} onClick={deleteNode}><Trash2 size={14} /></button>
               </span>
             )}
           </>
         )}
       </div>
       {state.error ? <div className="banner banner-error">{state.error.message}</div>
-        : state.loading ? <div className="muted small doc-jql-empty">Loading issues…</div>
-          : !state.issues?.length ? <div className="muted small doc-jql-empty">{jql ? 'No issues match.' : 'Write a JQL query to list issues here.'}</div> : (
+        : state.loading ? <div className="muted small doc-jql-empty">{tr("Loading issues…")}</div>
+          : !state.issues?.length ? <div className="muted small doc-jql-empty">{jql ? tr("No issues match.") : tr("Write a JQL query to list issues here.")}</div> : (
             <div className="table-wrap">
               <table className="doc-jql-table">
-                <thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Assignee</th><th>Updated</th></tr></thead>
+                <thead><tr><th>{tr("Key")}</th><th>{tr("Summary")}</th><th>{tr("Status")}</th><th>{tr("Assignee")}</th><th>{tr("Updated")}</th></tr></thead>
                 <tbody>
                   {state.issues.map((i) => (
                     <tr key={i.key}>
                       <td className="nowrap"><IssueTypeIcon type={i.fields.issuetype?.name} size={14} /> <Link to={`/browse/${i.key}`}>{i.key}</Link></td>
                       <td>{i.fields.summary}</td>
                       <td><StatusLozenge status={i.fields.status} /></td>
-                      <td className="nowrap">{i.fields.assignee ? <><Avatar user={i.fields.assignee} size={18} /> {i.fields.assignee.displayName}</> : <span className="muted">Unassigned</span>}</td>
+                      <td className="nowrap">{i.fields.assignee ? <><Avatar user={i.fields.assignee} size={18} /> {i.fields.assignee.displayName}</> : <span className="muted">{tr("Unassigned")}</span>}</td>
                       <td className="nowrap muted">{formatDate(i.fields.updated)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {state.total > state.issues.length && <Link className="small" to={`/issues?jql=${encodeURIComponent(jql)}`}>See all {state.total} issues</Link>}
+              {state.total > state.issues.length && <Link className="small" to={`/issues?jql=${encodeURIComponent(jql)}`}>{tr("See all")} {state.total} {tr("issues")}</Link>}
             </div>
           )}
     </NodeViewWrapper>
@@ -269,7 +270,7 @@ function TocView({ editor, selected, deleteNode }) {
   };
   return (
     <NodeViewWrapper className={`doc-toc${selected ? ' selected' : ''}`} data-type="toc" contentEditable={false}>
-      <div className="doc-toc-title">Contents {editor.isEditable && <button type="button" className="icon-btn" aria-label="Remove table of contents" onClick={deleteNode}><Trash2 size={13} /></button>}</div>
+      <div className="doc-toc-title">{tr("Contents")} {editor.isEditable && <button type="button" className="icon-btn" aria-label={tr("Remove table of contents")} onClick={deleteNode}><Trash2 size={13} /></button>}</div>
       {heads.length ? (
         <ul>
           {heads.map((h) => (
@@ -278,7 +279,7 @@ function TocView({ editor, selected, deleteNode }) {
             </li>
           ))}
         </ul>
-      ) : <div className="muted small">Headings on this page will be listed here.</div>}
+      ) : <div className="muted small">{tr("Headings on this page will be listed here.")}</div>}
     </NodeViewWrapper>
   );
 }
@@ -305,9 +306,9 @@ function ChildrenView({ editor, selected, deleteNode }) {
   }, [pageId]);
   return (
     <NodeViewWrapper className={`doc-children${selected ? ' selected' : ''}`} data-type="children" contentEditable={false}>
-      {editor.isEditable && <span className="node-tools static"><button type="button" aria-label="Remove child pages list" onClick={deleteNode}><Trash2 size={13} /></button></span>}
-      {kids === null ? <span className="muted small">Loading…</span>
-        : !kids.length ? <span className="muted small">Pages under this one will be listed here.</span>
+      {editor.isEditable && <span className="node-tools static"><button type="button" aria-label={tr("Remove child pages list")} onClick={deleteNode}><Trash2 size={13} /></button></span>}
+      {kids === null ? <span className="muted small">{tr("Loading…")}</span>
+        : !kids.length ? <span className="muted small">{tr("Pages under this one will be listed here.")}</span>
           : (
             <ul>
               {kids.map((k) => (
@@ -339,7 +340,7 @@ function DateView({ node, updateAttributes, editor }) {
   if (!editor.isEditable) return <NodeViewWrapper as="span" className="doc-date"><time dateTime={datetime}>{formatDate(datetime) || datetime}</time></NodeViewWrapper>;
   return (
     <NodeViewWrapper as="span" className="doc-date editable">
-      <DatePicker value={datetime} clearable={false} aria-label="Date" onChange={(e) => e.target.value && updateAttributes({ datetime: e.target.value })} />
+      <DatePicker value={datetime} clearable={false} aria-label={tr("Date")} onChange={(e) => e.target.value && updateAttributes({ datetime: e.target.value })} />
     </NodeViewWrapper>
   );
 }
@@ -360,23 +361,23 @@ export const DateNode = Node.create({
 });
 
 // ---------------- images (files stored on the page) ----------------
-const SIZES = [['small', 'S'], ['medium', 'M'], ['large', 'L'], ['full', 'Full']];
+const SIZES = [['small', 'S'], ['medium', 'M'], ['large', 'L'], ['full', tr("Full")]];
 function ImageView({ node, updateAttributes, editor, selected, deleteNode }) {
   const url = useAuthSrc(node.attrs.src);
   const size = node.attrs.width || 'large';
   return (
     <NodeViewWrapper className={`doc-image size-${size}${selected ? ' selected' : ''}`} data-drag-handle="">
-      {url ? <img src={url} alt={node.attrs.alt ?? ''} draggable={false} /> : <div className="doc-image-loading">Loading image…</div>}
+      {url ? <img src={url} alt={node.attrs.alt ?? ''} draggable={false} /> : <div className="doc-image-loading">{tr("Loading image…")}</div>}
       {editor.isEditable && selected && (
         <span className="node-tools" contentEditable={false}>
           {SIZES.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={size === id} onClick={() => updateAttributes({ width: id })} title={`${label} width`}>{label}</button>
+            <button key={id} type="button" aria-pressed={size === id} onClick={() => updateAttributes({ width: id })} title={tr("{0} width", [label])}>{label}</button>
           ))}
-          <button type="button" title="Alternative text" onClick={() => {
-            const alt = window.prompt('Describe the image for people who can\'t see it', node.attrs.alt ?? '');
+          <button type="button" title={tr("Alternative text")} onClick={() => {
+            const alt = window.prompt(tr("Describe the image for people who can't see it"), node.attrs.alt ?? '');
             if (alt != null) updateAttributes({ alt });
-          }}>Alt</button>
-          <button type="button" aria-label="Remove image" onClick={deleteNode}><Trash2 size={14} /></button>
+          }}>{tr("Alt")}</button>
+          <button type="button" aria-label={tr("Remove image")} onClick={deleteNode}><Trash2 size={14} /></button>
         </span>
       )}
     </NodeViewWrapper>
@@ -403,11 +404,11 @@ function CodeView({ node, updateAttributes, editor }) {
     <NodeViewWrapper className="doc-code">
       <div className="doc-code-head" contentEditable={false}>
         {editor.isEditable ? (
-          <Select value={lang} onChange={(e) => updateAttributes({ language: e.target.value === 'plaintext' ? null : e.target.value })} aria-label="Code language" searchable>
-            {LANGS.map((l) => <option key={l} value={l}>{l === 'plaintext' ? 'Plain text' : l}</option>)}
+          <Select value={lang} onChange={(e) => updateAttributes({ language: e.target.value === 'plaintext' ? null : e.target.value })} aria-label={tr("Code language")} searchable>
+            {LANGS.map((l) => <option key={l} value={l}>{l === 'plaintext' ? tr("Plain text") : l}</option>)}
           </Select>
         ) : <span className="muted small">{lang === 'plaintext' ? '' : lang}</span>}
-        <button type="button" className="icon-btn" aria-label="Copy code" title="Copy" onClick={() => {
+        <button type="button" className="icon-btn" aria-label={tr("Copy code")} title={tr("Copy")} onClick={() => {
           navigator.clipboard?.writeText(node.textContent).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
         }}>{copied ? <Check size={14} /> : <Copy size={14} />}</button>
       </div>
@@ -438,9 +439,9 @@ export const InlineComments = Extension.create({
       key: commentsKey,
       state: {
         init: () => ({ comments: [], active: null, deco: DecorationSet.empty }),
-        apply(tr, prev, _old, state) {
-          const meta = tr.getMeta(commentsKey);
-          if (!meta && !tr.docChanged) return prev;
+        apply(txn, prev, _old, state) {
+          const meta = txn.getMeta(commentsKey);
+          if (!meta && !txn.docChanged) return prev;
           const next = meta ? { ...prev, ...meta } : prev;
           return { ...next, deco: commentDecorations(state.doc, next.comments, next.active) };
         },

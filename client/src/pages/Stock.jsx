@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { ErrorBanner, Spinner } from '../components/ui.jsx';
+import { tr } from '../i18n.js';
 
 /**
  * Stock: SparkStock (device stock), built in. Its own web client (served at /sparkstock/) in a frame inside Trackr's
@@ -39,10 +40,10 @@ export default function Stock() {
   if (state.off) {
     return (
       <div className="page">
-        <h1>Stock</h1>
+        <h1>{tr("Stock")}</h1>
         <div className="empty-state">
-          <p>Device stock (SparkStock) isn't running on this server. It runs together with Tests (SparkyTC).</p>
-          <p className="muted">{state.off.error ? `It could not start: ${state.off.error}` : state.off.reason}</p>
+          <p>{tr("Device stock (SparkStock) isn't running on this server. It runs together with Tests (SparkyTC).")}</p>
+          <p className="muted">{state.off.error ? tr("It could not start: {0}", [state.off.error]) : state.off.reason}</p>
         </div>
       </div>
     );
@@ -53,11 +54,11 @@ export default function Stock() {
       {state.starting && (
         <div className="page empty-state" role="status">
           <Spinner />
-          <p>Stock is starting (it starts after Tests, about a minute after Trackr)…</p>
+          <p>{tr("Stock is starting (it starts after Tests, about a minute after Trackr)…")}</p>
         </div>
       )}
       {!state.url && !state.starting && <Spinner />}
-      {state.url && <iframe title="Stock (SparkStock)" src={state.url} allow="clipboard-read; clipboard-write; fullscreen" />}
+      {state.url && <iframe title={tr("Stock (SparkStock)")} src={state.url} allow="clipboard-read; clipboard-write; fullscreen" />}
     </div>
   );
 }

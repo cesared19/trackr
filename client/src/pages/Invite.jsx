@@ -5,6 +5,7 @@ import { api, setToken } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, Spinner } from '../components/ui.jsx';
 import { GoogleMark } from './Login.jsx';
+import { tr } from '../i18n.js';
 
 /** /invite/<token>: someone was invited; they make their account with a password, or with Google (same address). */
 export default function Invite() {
@@ -37,35 +38,34 @@ export default function Invite() {
       <form className="login-card" onSubmit={accept}>
         <div className="login-logo">
           <svg width="40" height="40" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="var(--primary)" /><path d="M9 10h14M16 10v13" stroke="white" strokeWidth="3.5" strokeLinecap="round" /></svg>
-          <span>{info?.siteName || 'Trackr'}</span>
+          <span>{info?.siteName || tr("Trackr")}</span>
         </div>
         {!info && !error && <Spinner />}
-        {!info && error && <><h1>Invitation</h1><ErrorBanner error={error} /><a className="link-btn" href="/login">Go to sign in</a></>}
+        {!info && error && <><h1>{tr("Invitation")}</h1><ErrorBanner error={error} /><a className="link-btn" href="/login">{tr("Go to sign in")}</a></>}
         {info && user && (
           <>
-            <h1>You're signed in as {user.displayName}</h1>
-            <p className="muted small center">This invitation is for {info.email}. Sign out to accept it with that address.</p>
-            <button type="button" className="btn btn-block" onClick={logout}>Sign out</button>
+            <h1>{tr("You're signed in as")} {user.displayName}</h1>
+            <p className="muted small center">{tr("This invitation is for")} {info.email}{tr(". Sign out to accept it with that address.")}</p>
+            <button type="button" className="btn btn-block" onClick={logout}>{tr("Sign out")}</button>
           </>
         )}
         {info && !user && (
           <>
-            <h1>{info.invitedBy ? `${info.invitedBy} invited you` : "You're invited"}</h1>
+            <h1>{info.invitedBy ? tr("{0} invited you", [info.invitedBy]) : tr("You're invited")}</h1>
             <p className="muted small center">
-              Join {info.siteName}{info.projects.length ? ` to work on ${info.projects.join(', ')}` : ''}{info.kind === 'guest' ? ', as a guest' : ''}.
-              Your account will be <strong>{info.email}</strong>.
+              {tr("Join")} {info.siteName}{info.projects.length ? tr(" to work on {0}", [info.projects.join(', ')]) : ''}{info.kind === 'guest' ? tr(", as a guest") : ''}{tr(". Your account will be")} <strong>{info.email}</strong>.
             </p>
             {info.message && <blockquote className="invite-message">{info.message}</blockquote>}
             <ErrorBanner error={error} />
             {info.sso.map((p) => (
               <button key={p.id} type="button" className="btn btn-block sso-btn" disabled={busy} onClick={() => sso(p.id)}>
-                {p.id === 'google' ? <GoogleMark /> : <KeyRound size={18} />} Continue with {p.label}
+                {p.id === 'google' ? <GoogleMark /> : <KeyRound size={18} />} {tr("Continue with")} {p.label}
               </button>
             ))}
-            {info.sso.length > 0 && <div className="login-or"><span>or choose a password</span></div>}
-            <input aria-label="Your name" placeholder="Your name" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required autoFocus={!info.sso.length} autoComplete="name" />
-            <input type="password" aria-label="Password" placeholder="Password (at least 8 characters)" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required minLength={8} autoComplete="new-password" />
-            <button className="btn btn-primary btn-block" disabled={busy}>Join</button>
+            {info.sso.length > 0 && <div className="login-or"><span>{tr("or choose a password")}</span></div>}
+            <input aria-label={tr("Your name")} placeholder={tr("Your name")} value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required autoFocus={!info.sso.length} autoComplete="name" />
+            <input type="password" aria-label={tr("Password")} placeholder={tr("Password (at least 8 characters)")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required minLength={8} autoComplete="new-password" />
+            <button className="btn btn-primary btn-block" disabled={busy}>{tr("Join")}</button>
           </>
         )}
       </form>

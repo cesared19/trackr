@@ -44,6 +44,7 @@ A pull request is ready to merge when:
 - **The changelog has a line** under **Unreleased** in [CHANGELOG.md](./CHANGELOG.md), in the right group (Added, Changed, Fixed, Removed, Security), written for users. Changes users don't notice don't need one.
 - **Database changes** are added in `server/src/db.js` (new tables, or `addColumn` for new columns) so existing databases migrate on start, never by editing data by hand, and say so under **Upgrading** when something must be done on the server.
 - **Docs are updated**: the README when users or deployers need to know.
+- **New text is translated**: text people see goes through `tr()` (`client/src/i18n.js`), written in English, and `node scripts/i18n-check.mjs es` lists what the Spanish dictionary (`client/src/locales/es.js`) is still missing. Values sent to the server (statuses, priorities, JQL) stay in English: show `tr(value)`, send `value`.
 - **Someone reviewed it**: the owner approves every pull request, including the ones written with an AI assistant.
 - **The version wasn't changed**: only release pull requests change it.
 

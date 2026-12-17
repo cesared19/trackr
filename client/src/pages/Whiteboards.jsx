@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { ErrorBanner, Spinner } from '../components/ui.jsx';
+import { tr } from '../i18n.js';
 
 /**
  * co-bord, built in: its own client (served at /cobord/) in a frame inside Trackr's shell, signed in with the
@@ -34,10 +35,10 @@ export default function Whiteboards({ target }) {
   if (state.disabled) {
     return (
       <div className="page">
-        <h1>Whiteboards</h1>
+        <h1>{tr("Whiteboards")}</h1>
         <div className="empty-state">
-          <p>co-bord isn't set up on this server yet.</p>
-          <p className="muted">An administrator sets <code>COBORD_URL</code> and <code>COBORD_SSO_SECRET</code> for Trackr (see the README), and runs co-bord's server next to it.</p>
+          <p>{tr("co-bord isn't set up on this server yet.")}</p>
+          <p className="muted">{tr("An administrator sets")} <code>COBORD_URL</code> {tr("and")} <code>COBORD_SSO_SECRET</code> {tr("for Trackr (see the README), and runs co-bord's server next to it.")}</p>
         </div>
       </div>
     );
@@ -46,7 +47,7 @@ export default function Whiteboards({ target }) {
   return (
     <div className="whiteboards">
       {!state.url && <Spinner />}
-      {state.url && <iframe ref={frame} title="Whiteboards (co-bord)" src={state.url} allow="fullscreen; clipboard-read; clipboard-write; autoplay" />}
+      {state.url && <iframe ref={frame} title={tr("Whiteboards (co-bord)")} src={state.url} allow="fullscreen; clipboard-read; clipboard-write; autoplay" />}
     </div>
   );
 }

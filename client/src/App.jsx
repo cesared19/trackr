@@ -1,8 +1,10 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom';
 import { api, getToken, setToken } from './api.js';
+import { getLang, setLanguage, trm } from './i18n.js';
 import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
+import { tr } from './i18n.js';
 const Invite = lazy(() => import('./pages/Invite.jsx'));
 
 // Every page is its own download, fetched the first time someone opens it; the routes of parts a person's user type
@@ -112,7 +114,10 @@ export default function App() {
   // Stock (served by Trackr on the same address) from this cookie
   const language = user?.language ?? 'en';
   useEffect(() => {
-    if (user) document.cookie = `trackr_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    if (!user) return;
+    document.cookie = `trackr_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    // another language: remember it and start again in it (text in Trackr's code is worked out as it loads)
+    if (language !== getLang()) setLanguage(language).then(() => window.location.reload(), () => {});
   }, [user, language]);
 
   // the parts of Trackr this person has (their user type); a server without user types gives everything
@@ -148,15 +153,15 @@ export default function App() {
     },
   };
 
-  if (booting) return <div className="boot">Loading…</div>;
+  if (booting) return <div className="boot">{tr("Loading…")}</div>;
 
   return (
     <AppCtx.Provider value={ctx}>
       {!user ? (
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/invite/:token" element={<Suspense fallback={<div className="boot">Loading…</div>}><Invite /></Suspense>} />
-          <Route path="/setup" element={<Suspense fallback={<div className="boot">Loading…</div>}><Setup /></Suspense>} />
+          <Route path="/invite/:token" element={<Suspense fallback={<div className="boot">{tr("Loading…")}</div>}><Invite /></Suspense>} />
+          <Route path="/setup" element={<Suspense fallback={<div className="boot">{tr("Loading…")}</div>}><Setup /></Suspense>} />
           <Route path="*" element={<RedirectToLogin />} />
         </Routes>
       ) : (
@@ -177,10 +182,10 @@ export default function App() {
       )}
       {createDefaults && ctx.openCreate && (
         <Suspense fallback={null}><CreateIssueModal defaults={createDefaults} onClose={() => setCreateDefaults(null)}
-          onCreated={(key) => { setCreateDefaults(null); toast(`Issue ${key} has been created.`, 'success'); ctx.refresh(); loadMeta(); }} /></Suspense>
+          onCreated={(key) => { setCreateDefaults(null); toast(tr("Issue {0} has been created.", [key]), 'success'); ctx.refresh(); loadMeta(); }} /></Suspense>
       )}
       <div className="toasts">
-        {toasts.map((t) => <div key={t.id} className={`toast toast-${t.kind}`}>{t.msg}</div>)}
+        {toasts.map((t) => <div key={t.id} className={`toast toast-${t.kind}`}>{trm(t.msg)}</div>)}
       </div>
     </AppCtx.Provider>
   );
@@ -208,9 +213,9 @@ function NotHere() {
   const elsewhere = ROUTES.some(([path]) => matchPath(path, pathname)) || pathname.startsWith('/admin');
   return (
     <div className="page">
-      <h1>{elsewhere ? "This isn't part of your Trackr" : 'Page not found'}</h1>
-      {elsewhere && <p className="muted">Your user type doesn't include it. An administrator can change that in People.</p>}
-      <p><Link to={home}>Go to your start page</Link></p>
+      <h1>{elsewhere ? tr("This isn't part of your Trackr") : tr("Page not found")}</h1>
+      {elsewhere && <p className="muted">{tr("Your user type doesn't include it. An administrator can change that in People.")}</p>}
+      <p><Link to={home}>{tr("Go to your start page")}</Link></p>
     </div>
   );
 }

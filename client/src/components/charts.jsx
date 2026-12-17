@@ -4,6 +4,7 @@
 // a hover tooltip on every chart and a table view toggle.
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { tr, locale } from '../i18n.js';
 
 export const CATEGORICAL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 export const OTHER = '#8590a2';
@@ -14,13 +15,13 @@ const niceMax = (v) => {
   const m = v / step;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * step;
 };
-const fmtDay = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const fmtDay = (iso) => new Date(iso).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
 
 export function Legend({ series }) {
   if (series.length < 2) return null;
   return (
     <div className="legend">
-      {series.map((s) => <span key={s.key} className="legend-item"><span className="legend-swatch" style={{ background: s.color }} />{s.label}</span>)}
+      {series.map((s) => <span key={s.key} className="legend-item"><span className="legend-swatch" style={{ background: s.color }} />{tr(s.label)}</span>)}
     </div>
   );
 }
@@ -32,7 +33,7 @@ export function ChartFrame({ table, children, legend }) {
     <div className="chart">
       <div className="chart-bar">
         {legend ?? <span />}
-        <button className="link-btn small" onClick={() => setAsTable(!asTable)}>{asTable ? 'Chart' : 'Table'}</button>
+        <button className="link-btn small" onClick={() => setAsTable(!asTable)}>{asTable ? tr("Chart") : tr("Table")}</button>
       </div>
       {asTable ? <div className="chart-table">{table}</div> : children}
     </div>
@@ -70,7 +71,7 @@ export function BarChart({ data, series, stacked = false, height = 200, unit = '
   const bw = Math.max(2, Math.min(24, (gw - 4) / per - 2));
   const every = Math.ceil(data.length / 8);
   const table = (
-    <table className="table"><thead><tr><th>Period</th>{series.map((s) => <th key={s.key} className="num">{s.label}</th>)}</tr></thead>
+    <table className="table"><thead><tr><th>{tr("Period")}</th>{series.map((s) => <th key={s.key} className="num">{tr(s.label)}</th>)}</tr></thead>
       <tbody>{data.map((d, i) => <tr key={i}><td>{d.label}</td>{series.map((s) => <td key={s.key} className="num">{d[s.key]}</td>)}</tr>)}</tbody></table>
   );
   return (
@@ -107,7 +108,7 @@ export function BarChart({ data, series, stacked = false, height = 200, unit = '
         {hover != null && (
           <div className="tooltip" style={{ left: `${((pad.l + gw * (hover + 0.5)) / W) * 100}%` }}>
             <strong>{data[hover].label}</strong>
-            {series.map((s) => <div key={s.key}><span className="legend-swatch" style={{ background: s.color }} />{s.label}: {data[hover][s.key]}{unit}</div>)}
+            {series.map((s) => <div key={s.key}><span className="legend-swatch" style={{ background: s.color }} />{tr(s.label)}: {data[hover][s.key]}{unit}</div>)}
           </div>
         )}
       </div>
@@ -130,7 +131,7 @@ export function LineChart({ data, series, height = 200 }) {
     setHover(Math.max(0, Math.min(data.length - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (data.length - 1)))));
   };
   const table = (
-    <table className="table"><thead><tr><th>Period</th>{series.map((s) => <th key={s.key} className="num">{s.label}</th>)}</tr></thead>
+    <table className="table"><thead><tr><th>{tr("Period")}</th>{series.map((s) => <th key={s.key} className="num">{tr(s.label)}</th>)}</tr></thead>
       <tbody>{data.map((d, i) => <tr key={i}><td>{d.label}</td>{series.map((s) => <td key={s.key} className="num">{d[s.key]}</td>)}</tr>)}</tbody></table>
   );
   return (
@@ -150,7 +151,7 @@ export function LineChart({ data, series, height = 200 }) {
         {hover != null && (
           <div className="tooltip" style={{ left: `${(x(hover) / W) * 100}%` }}>
             <strong>{data[hover].label}</strong>
-            {series.map((s) => <div key={s.key}><span className="legend-swatch" style={{ background: s.color }} />{s.label}: {data[hover][s.key]}</div>)}
+            {series.map((s) => <div key={s.key}><span className="legend-swatch" style={{ background: s.color }} />{tr(s.label)}: {data[hover][s.key]}</div>)}
           </div>
         )}
       </div>
@@ -165,7 +166,7 @@ export function DonutChart({ rows, total }) {
     const sorted = [...rows].sort((a, b) => b.count - a.count);
     const top = sorted.slice(0, sorted.length > 8 ? 7 : 8).map((r, i) => ({ ...r, color: CATEGORICAL[i] }));
     const rest = sorted.slice(top.length);
-    if (rest.length) top.push({ key: '__other', label: `Other (${rest.length})`, count: rest.reduce((a, r) => a + r.count, 0), color: OTHER });
+    if (rest.length) top.push({ key: '__other', label: tr("Other ({0})", [rest.length]), count: rest.reduce((a, r) => a + r.count, 0), color: OTHER });
     return top;
   }, [rows]);
   const R = 70, r = 44, C = 80;
@@ -181,10 +182,10 @@ export function DonutChart({ rows, total }) {
     return { ...s, d };
   });
   const table = (
-    <table className="table"><thead><tr><th>Value</th><th className="num">Count</th><th className="num">%</th></tr></thead>
-      <tbody>{rows.map((s) => <tr key={s.key}><td>{s.jql ? <Link to={`/issues?jql=${encodeURIComponent(s.jql)}`}>{s.label}</Link> : s.label}</td><td className="num">{s.count}</td><td className="num">{Math.round((s.count / Math.max(1, total)) * 100)}%</td></tr>)}</tbody></table>
+    <table className="table"><thead><tr><th>{tr("Value")}</th><th className="num">{tr("Count")}</th><th className="num">%</th></tr></thead>
+      <tbody>{rows.map((s) => <tr key={s.key}><td>{s.jql ? <Link to={`/issues?jql=${encodeURIComponent(s.jql)}`}>{tr(s.label)}</Link> : s.label}</td><td className="num">{s.count}</td><td className="num">{Math.round((s.count / Math.max(1, total)) * 100)}%</td></tr>)}</tbody></table>
   );
-  if (!total) return <p className="muted small">No issues match this filter.</p>;
+  if (!total) return <p className="muted small">{tr("No issues match this filter.")}</p>;
   return (
     <ChartFrame table={table}>
       <div className="donut-wrap">
@@ -194,13 +195,13 @@ export function DonutChart({ rows, total }) {
               opacity={hover == null || hover === i ? 1 : 0.45} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
           ))}
           <text x={C} y={C - 4} textAnchor="middle" className="donut-total">{hover == null ? total : arcs[hover].count}</text>
-          <text x={C} y={C + 14} textAnchor="middle" className="axis-label">{hover == null ? 'issues' : `${Math.round((arcs[hover].count / total) * 100)}%`}</text>
+          <text x={C} y={C + 14} textAnchor="middle" className="axis-label">{hover == null ? tr('issues') : `${Math.round((arcs[hover].count / total) * 100)}%`}</text>
         </svg>
         <ul className="donut-legend">
           {slices.map((s, i) => (
             <li key={s.key} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className={hover === i ? 'on' : ''}>
               <span className="legend-swatch" style={{ background: s.color }} />
-              {s.jql ? <Link to={`/issues?jql=${encodeURIComponent(s.jql)}`} className="grow">{s.label}</Link> : <span className="grow">{s.label}</span>}
+              {s.jql ? <Link to={`/issues?jql=${encodeURIComponent(s.jql)}`} className="grow">{tr(s.label)}</Link> : <span className="grow">{tr(s.label)}</span>}
               <span className="num">{s.count}</span>
             </li>
           ))}
@@ -241,10 +242,10 @@ export function BurndownChart({ burndown, metric = 'points', height = 240 }) {
   return (
     <div className="chart-area burndown">
       <div className="legend">
-        <span className="legend-item"><span className="legend-swatch" style={{ background: CATEGORICAL[7] }} />Remaining {metric === 'points' ? 'story points' : 'issues'}</span>
-        <span className="legend-item"><span className="legend-swatch legend-dash" />Guideline</span>
+        <span className="legend-item"><span className="legend-swatch" style={{ background: CATEGORICAL[7] }} />{tr("Remaining")} {metric === 'points' ? tr("story points") : tr('issues')}</span>
+        <span className="legend-item"><span className="legend-swatch legend-dash" />{tr("Guideline")}</span>
       </div>
-      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Burndown chart" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Burndown chart")} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         <YAxis ticks={[0, top / 4, top / 2, (3 * top) / 4, top]} y={y} x0={pad.l} x1={W - pad.r} />
         {days.map((t, i) => i % every === 0 && <text key={t} x={x(t)} y={H - 7} className="axis-label" textAnchor="middle">{fmtDay(new Date(t).toISOString())}</text>)}
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} className="baseline" />
@@ -256,9 +257,9 @@ export function BurndownChart({ burndown, metric = 'points', height = 240 }) {
       </svg>
       {hover && (
         <div className="tooltip" style={{ left: `${(x(hover.t) / W) * 100}%` }}>
-          <strong>{new Date(hover.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
-          <div>Remaining: {pts[hover.idx].v}</div>
-          {pts[hover.idx].ev && <div className="muted">Last: {pts[hover.idx].ev.key} · {pts[hover.idx].ev.detail}</div>}
+          <strong>{new Date(hover.t).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
+          <div>{tr("Remaining:")} {pts[hover.idx].v}</div>
+          {pts[hover.idx].ev && <div className="muted">{tr("Last:")} {pts[hover.idx].ev.key} · {pts[hover.idx].ev.detail}</div>}
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search } from 'lucide-react';
+import { tr } from '../i18n.js';
 
 /** The text inside an <option>, for its label and for searching. */
 const textOf = (node) => {
@@ -175,13 +176,13 @@ export default function Select({
           {canSearch && (
             <div className="select-search">
               <Search size={15} aria-hidden="true" />
-              <input autoFocus value={query} placeholder="Search…" aria-label="Search the list" aria-controls={listId} onKeyDown={onKeyDown}
+              <input autoFocus value={query} placeholder={tr("Search…")} aria-label={tr("Search the list")} aria-controls={listId} onKeyDown={onKeyDown}
                 aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
                 onChange={(e) => search(e.target.value)} />
             </div>
           )}
           <div id={listId} role="listbox" aria-label={ariaLabel} className="select-list">
-            {shown.length === 0 && <div className="menu-heading">No matches</div>}
+            {shown.length === 0 && <div className="menu-heading">{tr("No matches")}</div>}
             {shown.map((o, i) => (o.heading
               ? <div key={`h${i}`} className="menu-heading" role="presentation">{o.heading}</div>
               : (

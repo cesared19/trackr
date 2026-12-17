@@ -10,15 +10,16 @@ import { Avatar, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, StatusLozenge,
 import { validDuration } from '../fieldsMeta.js';
 import Select from './Select.jsx';
 import DatePicker from './DatePicker.jsx';
+import { tr } from '../i18n.js';
 
 export const LINK_CHOICES = [
-  { label: 'blocks', type: 'Blocks', out: true },
-  { label: 'is blocked by', type: 'Blocks', out: false },
-  { label: 'relates to', type: 'Relates', out: true },
-  { label: 'duplicates', type: 'Duplicate', out: true },
-  { label: 'is duplicated by', type: 'Duplicate', out: false },
-  { label: 'clones', type: 'Cloners', out: true },
-  { label: 'is cloned by', type: 'Cloners', out: false },
+  { get label() { return tr('blocks'); }, type: 'Blocks', out: true },
+  { get label() { return tr('is blocked by'); }, type: 'Blocks', out: false },
+  { get label() { return tr('relates to'); }, type: 'Relates', out: true },
+  { get label() { return tr('duplicates'); }, type: 'Duplicate', out: true },
+  { get label() { return tr('is duplicated by'); }, type: 'Duplicate', out: false },
+  { get label() { return tr('clones'); }, type: 'Cloners', out: true },
+  { get label() { return tr('is cloned by'); }, type: 'Cloners', out: false },
 ];
 
 const SEVERITY_TONE = ['sev-1', 'sev-2', 'sev-3', 'sev-4', 'sev-5'];
@@ -39,7 +40,7 @@ export function SevDot({ value, options }) {
 export function SeveritySelect({ value, options, onChange, id, ...rest }) {
   return (
     <Select id={id} {...rest} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
-      <option value="">None</option>
+      <option value="">{tr("None")}</option>
       {value && !options.includes(value) && <option value={value} icon={<SevDot value={value} options={options} />}>{value}</option>}
       {options.map((o) => <option key={o} icon={<SevDot value={o} options={options} />}>{o}</option>)}
     </Select>
@@ -55,8 +56,8 @@ export function NamedListField({ items, options, onSave, emptyText = 'None', pla
     return (
       <div className="inline-view" tabIndex={0} onClick={start} onKeyDown={(e) => e.key === 'Enter' && start()}>
         {items.length ? items.map((x) => (
-          link ? <Link key={x.id} className="label-chip" to={link(x)} onClick={(e) => e.stopPropagation()}>{x.name}</Link>
-            : <span key={x.id} className="label-chip">{x.name}</span>
+          link ? <Link key={x.id} className="label-chip" to={link(x)} onClick={(e) => e.stopPropagation()}>{tr(x.name)}</Link>
+            : <span key={x.id} className="label-chip">{tr(x.name)}</span>
         )) : <span className="muted">{emptyText}</span>}
       </div>
     );
@@ -71,7 +72,7 @@ export function NamedListField({ items, options, onSave, emptyText = 'None', pla
 export const componentOptions = (meta) => (meta?.components ?? []).map((c) => ({ value: c.id, label: c.name }));
 export const versionOptions = (meta, current = []) => (meta?.versions ?? [])
   .filter((v) => !v.archived || current.includes(v.id))
-  .map((v) => ({ value: v.id, label: v.name, hint: v.released ? 'released' : v.releaseDate ? `due ${formatDate(v.releaseDate)}` : '' }));
+  .map((v) => ({ value: v.id, label: v.name, hint: v.released ? 'released' : v.releaseDate ? tr("due {0}", [formatDate(v.releaseDate)]) : '' }));
 
 // ---------- time tracking ----------
 export function TimeTracking({ issue, onChanged }) {
@@ -84,22 +85,22 @@ export function TimeTracking({ issue, onChanged }) {
   const none = !spent && t.originalEstimateSeconds == null && t.remainingEstimateSeconds == null;
   return (
     <div className="timetracking">
-      {none ? <span className="muted">No time logged</span> : (
+      {none ? <span className="muted">{tr("No time logged")}</span> : (
         <>
-          <div className="tt-bar" role="img" aria-label={`${t.timeSpent ?? '0m'} logged, ${t.remainingEstimate ?? 'nothing'} remaining`}>
+          <div className="tt-bar" role="img" aria-label={tr("{0} logged, {1} remaining", [t.timeSpent ?? '0m', t.remainingEstimate ?? tr('nothing')])}>
             <span className="tt-spent" style={{ width: `${(spent / total) * 100}%` }} />
             {spent > (t.originalEstimateSeconds ?? Infinity) && <span className="tt-over" />}
           </div>
           <div className="tt-legend small">
-            <span><b>{t.timeSpent ?? '0m'}</b> logged</span>
-            <span><b>{t.remainingEstimate ?? '—'}</b> remaining</span>
+            <span><b>{t.timeSpent ?? '0m'}</b> {tr("logged")}</span>
+            <span><b>{t.remainingEstimate ?? '—'}</b> {tr("remaining")}</span>
           </div>
-          {t.originalEstimate && <div className="muted small">Original estimate {t.originalEstimate}</div>}
+          {t.originalEstimate && <div className="muted small">{tr("Original estimate")} {t.originalEstimate}</div>}
         </>
       )}
       <div className="btn-row">
-        <button className="btn btn-subtle btn-sm" onClick={() => setLogging(true)}><Clock size={14} /> Log work</button>
-        <button className="btn btn-subtle btn-sm" onClick={() => setEstimating(true)}>Estimate</button>
+        <button className="btn btn-subtle btn-sm" onClick={() => setLogging(true)}><Clock size={14} /> {tr("Log work")}</button>
+        <button className="btn btn-subtle btn-sm" onClick={() => setEstimating(true)}>{tr("Estimate")}</button>
       </div>
       {logging && <LogWork issue={issue} onClose={() => setLogging(false)} onSaved={() => { setLogging(false); onChanged(); }} />}
       {estimating && <Estimates issue={issue} onClose={() => setEstimating(false)} onSaved={() => { setEstimating(false); onChanged(); }} />}
@@ -119,19 +120,19 @@ function LogWork({ issue, onClose, onSaved }) {
     try { await api.addWorklog(issue.key, { timeSpent: f.timeSpent, started: new Date(f.started).toISOString(), comment: f.comment }); onSaved(); } catch (err) { setError(err); }
   };
   return (
-    <Modal title={`Log work on ${issue.key}`} onClose={onClose} width={480} footer={<>
+    <Modal title={tr("Log work on {0}", [issue.key])} onClose={onClose} width={480} footer={<>
       <span className="spacer" />
-      <button className="btn btn-subtle" onClick={onClose}>Cancel</button>
-      <button className="btn btn-primary" form="log-work" disabled={!ok}>Log</button>
+      <button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button>
+      <button className="btn btn-primary" form="log-work" disabled={!ok}>{tr("Log")}</button>
     </>}>
       <form id="log-work" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <div className="form-row-2">
-          <label>Time spent <input autoFocus value={f.timeSpent} placeholder="2h 30m" onChange={(e) => setF({ ...f, timeSpent: e.target.value })} aria-invalid={!validDuration(f.timeSpent)} /></label>
-          <label>Date started <DatePicker time value={f.started} onChange={(e) => setF({ ...f, started: e.target.value })} /></label>
+          <label>{tr("Time spent")} <input autoFocus value={f.timeSpent} placeholder="2h 30m" onChange={(e) => setF({ ...f, timeSpent: e.target.value })} aria-invalid={!validDuration(f.timeSpent)} /></label>
+          <label>{tr("Date started")} <DatePicker time value={f.started} onChange={(e) => setF({ ...f, started: e.target.value })} /></label>
         </div>
-        <span className="muted small">Use w, d, h and m: 1w = 5d, 1d = 8h. The remaining estimate goes down by the time you log.</span>
-        <label>What you worked on <textarea rows={3} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></label>
+        <span className="muted small">{tr("Use w, d, h and m: 1w = 5d, 1d = 8h. The remaining estimate goes down by the time you log.")}</span>
+        <label>{tr("What you worked on")} <textarea rows={3} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></label>
       </form>
     </Modal>
   );
@@ -150,18 +151,18 @@ function Estimates({ issue, onClose, onSaved }) {
     try { if (Object.keys(tt).length) await api.updateIssue(issue.key, { timetracking: tt }); onSaved(); } catch (err) { setError(err); }
   };
   return (
-    <Modal title="Estimate" onClose={onClose} width={440} footer={<>
+    <Modal title={tr("Estimate")} onClose={onClose} width={440} footer={<>
       <span className="spacer" />
-      <button className="btn btn-subtle" onClick={onClose}>Cancel</button>
-      <button className="btn btn-primary" form="estimates" disabled={!ok}>Save</button>
+      <button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button>
+      <button className="btn btn-primary" form="estimates" disabled={!ok}>{tr("Save")}</button>
     </>}>
       <form id="estimates" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <div className="form-row-2">
-          <label>Original estimate <input autoFocus value={f.originalEstimate} placeholder="3d" onChange={(e) => setF({ ...f, originalEstimate: e.target.value })} aria-invalid={!validDuration(f.originalEstimate)} /></label>
-          <label>Remaining <input value={f.remainingEstimate} placeholder="2d 4h" onChange={(e) => setF({ ...f, remainingEstimate: e.target.value })} aria-invalid={!validDuration(f.remainingEstimate)} /></label>
+          <label>{tr("Original estimate")} <input autoFocus value={f.originalEstimate} placeholder="3d" onChange={(e) => setF({ ...f, originalEstimate: e.target.value })} aria-invalid={!validDuration(f.originalEstimate)} /></label>
+          <label>{tr("Remaining")} <input value={f.remainingEstimate} placeholder="2d 4h" onChange={(e) => setF({ ...f, remainingEstimate: e.target.value })} aria-invalid={!validDuration(f.remainingEstimate)} /></label>
         </div>
-        <span className="muted small">Use w, d, h and m: 1w = 5d, 1d = 8h. Leave empty to clear.</span>
+        <span className="muted small">{tr("Use w, d, h and m: 1w = 5d, 1d = 8h. Leave empty to clear.")}</span>
       </form>
     </Modal>
   );
@@ -173,9 +174,9 @@ export function WorkLog({ issueKey, updated }) {
   const load = useCallback(() => api.worklogs(issueKey).then((r) => setItems(r.worklogs)).catch(() => setItems([])), [issueKey]);
   useEffect(() => { load(); }, [load, updated]);
   if (!items) return null;
-  if (!items.length) return <p className="muted">No work logged yet. Use <b>Log work</b> under Time tracking.</p>;
+  if (!items.length) return <p className="muted">{tr("No work logged yet. Use")} <b>{tr("Log work")}</b> {tr("under Time tracking.")}</p>;
   const remove = async (w) => {
-    if (!confirm(`Delete ${w.timeSpent} logged by ${w.author?.displayName ?? 'someone'}?`)) return;
+    if (!confirm(tr("Delete {0} logged by {1}?", [w.timeSpent, w.author?.displayName ?? tr('someone')]))) return;
     try { await api.deleteWorklog(issueKey, w.id); load(); window.dispatchEvent(new Event('trackr:issue-changed')); } catch (e) { toast(e.message, 'error'); }
   };
   return (
@@ -184,11 +185,11 @@ export function WorkLog({ issueKey, updated }) {
         <div key={w.id} className="history-row">
           <Avatar user={w.author} size={24} />
           <div className="grow">
-            <strong>{w.author?.displayName ?? 'Someone'}</strong> logged <strong>{w.timeSpent}</strong> <span className="muted small" title={w.started}>{formatDate(w.started)}</span>
+            <strong>{w.author?.displayName ?? tr("Someone")}</strong> {tr("logged")} <strong>{w.timeSpent}</strong> <span className="muted small" title={w.started}>{formatDate(w.started)}</span>
             {w.comment && <div className="small">{w.comment}</div>}
           </div>
           {(w.author?.accountId === user.accountId || user.role === 'admin') && (
-            <button className="icon-btn" aria-label="Delete this work" title="Delete" onClick={() => remove(w)}><Trash2 size={15} /></button>
+            <button className="icon-btn" aria-label={tr("Delete this work")} title={tr("Delete")} onClick={() => remove(w)}><Trash2 size={15} /></button>
           )}
         </div>
       ))}
@@ -213,13 +214,13 @@ export function LinkedIssues({ issue, onChanged, adding, setAdding }) {
   return (
     <section className="linked-issues">
       <div className="section-head">
-        <h3>Linked issues</h3>
-        {!adding && <button className="btn btn-subtle" onClick={() => setAdding(true)} title="Link an issue">＋</button>}
+        <h3>{tr("Linked issues")}</h3>
+        {!adding && <button className="btn btn-subtle" onClick={() => setAdding(true)} title={tr("Link an issue")}>＋</button>}
       </div>
       {adding && <AddLink issue={issue} onDone={(changed) => { setAdding(false); if (changed) onChanged(); }} />}
       {[...groups].map(([label, list]) => (
         <div key={label} className="link-group">
-          <div className="muted small link-label">{label}</div>
+          <div className="muted small link-label">{tr(label)}</div>
           <div className="child-list">
             {list.map((l) => {
               const o = l.outwardIssue ?? l.inwardIssue;
@@ -230,7 +231,7 @@ export function LinkedIssues({ issue, onChanged, adding, setAdding }) {
                   <Link to={`/browse/${o.key}`} className="grow summary-link">{o.fields.summary}</Link>
                   <PriorityIcon priority={o.fields.priority?.name} />
                   <StatusLozenge status={o.fields.status} />
-                  <button className="icon-btn" aria-label={`Remove link to ${o.key}`} title="Remove link" onClick={() => remove(l)}><X size={15} /></button>
+                  <button className="icon-btn" aria-label={tr("Remove link to {0}", [o.key])} title={tr("Remove link")} onClick={() => remove(l)}><X size={15} /></button>
                 </div>
               );
             })}
@@ -261,14 +262,14 @@ function AddLink({ issue, onDone }) {
     <form className="add-link" onSubmit={submit}>
       <ErrorBanner error={error} />
       <div className="add-link-row">
-        <Select aria-label="Link type" value={choice} onChange={(e) => setChoice(Number(e.target.value))}>
+        <Select aria-label={tr("Link type")} value={choice} onChange={(e) => setChoice(Number(e.target.value))}>
           {LINK_CHOICES.map((c, i) => <option key={c.label} value={i}>{c.label}</option>)}
         </Select>
         <IssueSearch exclude={issue.key} value={target} onChange={setTarget} />
       </div>
       <div className="btn-row">
-        <button className="btn btn-primary" disabled={!target || busy}>Link</button>
-        <button type="button" className="btn btn-subtle" onClick={() => onDone(false)}>Cancel</button>
+        <button className="btn btn-primary" disabled={!target || busy}>{tr("Link")}</button>
+        <button type="button" className="btn btn-subtle" onClick={() => onDone(false)}>{tr("Cancel")}</button>
       </div>
     </form>
   );
@@ -316,13 +317,13 @@ export function IssueSearch({ value, onChange, exclude, autoFocus = true, placeh
     return (
       <div className="picked-issue">
         <strong>{value.key}</strong> <span className="grow">{value.summary}</span>
-        <button type="button" className="icon-btn" aria-label="Choose another issue" onClick={() => { onChange(null); setText(''); }}><X size={15} /></button>
+        <button type="button" className="icon-btn" aria-label={tr("Choose another issue")} onClick={() => { onChange(null); setText(''); }}><X size={15} /></button>
       </div>
     );
   }
   return (
     <div className="issue-search">
-      <input ref={input} autoFocus={autoFocus} value={text} placeholder={placeholder} aria-label="Issue to link" role="combobox" aria-expanded={shown} autoComplete="off"
+      <input ref={input} autoFocus={autoFocus} value={text} placeholder={placeholder} aria-label={tr("Issue to link")} role="combobox" aria-expanded={shown} autoComplete="off"
         onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
@@ -366,7 +367,7 @@ export function CustomFieldEditor({ field, value, onSave }) {
   if (field.type === 'select') {
     return (
       <Select value={value ?? ''} aria-label={field.name} onChange={(e) => onSave(e.target.value || null)}>
-        <option value="">None</option>
+        <option value="">{tr("None")}</option>
         {value && !field.options.includes(value) && <option>{value}</option>}
         {field.options.map((o) => <option key={o}>{o}</option>)}
       </Select>
@@ -376,7 +377,7 @@ export function CustomFieldEditor({ field, value, onSave }) {
   if (!editing) {
     return (
       <div className="inline-view" tabIndex={0} onClick={start} onKeyDown={(e) => e.key === 'Enter' && start()}>
-        {customDisplay(field, value) ?? <span className="muted">None</span>}
+        {customDisplay(field, value) ?? <span className="muted">{tr("None")}</span>}
       </div>
     );
   }
@@ -402,7 +403,7 @@ export function CustomFieldInput({ field, value, onChange, id }) {
     case 'url': return <input id={id} type="url" placeholder="https://" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'select': return (
       <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">None</option>
+        <option value="">{tr("None")}</option>
         {field.options.map((o) => <option key={o}>{o}</option>)}
       </Select>
     );

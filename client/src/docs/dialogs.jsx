@@ -10,6 +10,7 @@ import { IssueSearch } from '../components/IssueFields.jsx';
 import Select from '../components/Select.jsx';
 import { SPACE_ACCESS } from './SpaceAccess.jsx';
 import { editPath, pagePath } from './lib.js';
+import { tr } from '../i18n.js';
 
 const TEMPLATE_ICONS = { book: BookOpen, map: MapIcon, file: File, users: Users, clipboard: ClipboardList, scale: Scale, refresh: RefreshCw, wrench: Wrench, lifebuoy: LifeBuoy, flag: Flag, rocket: Rocket, megaphone: Megaphone, list: ListChecks };
 export const TemplateIcon = ({ name, size = 18 }) => { const I = TEMPLATE_ICONS[name] ?? FileText; return <I size={size} aria-hidden="true" />; };
@@ -32,24 +33,24 @@ export function CreatePageDialog({ space, parentId, onClose }) {
     } catch (e) { setError(e); setBusy(false); }
   };
   return (
-    <Modal title="Create a page" onClose={onClose} width={860}
-      footer={<><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={create} disabled={busy || !list}>Create</button></>}>
+    <Modal title={tr("Create a page")} onClose={onClose} width={860}
+      footer={<><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" onClick={create} disabled={busy || !list}>{tr("Create")}</button></>}>
       <ErrorBanner error={error} />
       {!list ? <Spinner /> : (
         <div className="template-picker">
-          <div className="template-list" role="listbox" aria-label="Templates">
+          <div className="template-list" role="listbox" aria-label={tr("Templates")}>
             {list.map((t) => (
               <button key={t.id} type="button" role="option" aria-selected={t.id === pick} className={`template-item${t.id === pick ? ' active' : ''}`}
                 onClick={() => setPick(t.id)} onDoubleClick={create}>
                 <span className="template-icon"><TemplateIcon name={t.icon} /></span>
-                <span><strong>{t.name}</strong><span className="muted small block">{t.description || (t.builtin ? '' : 'Saved in this space')}</span></span>
+                <span><strong>{t.name}</strong><span className="muted small block">{t.description || (t.builtin ? '' : tr("Saved in this space"))}</span></span>
               </button>
             ))}
           </div>
-          <div className="template-preview" aria-label="Preview">
+          <div className="template-preview" aria-label={tr("Preview")}>
             {chosen && (
               <>
-                <h1 className="doc-title">{chosen.title || 'Untitled'}</h1>
+                <h1 className="doc-title">{chosen.title || tr("Untitled")}</h1>
                 {/* templates are cleaned on the server */}
                 <div className="doc-content preview ProseMirror" dangerouslySetInnerHTML={{ __html: chosen.body }} />
               </>
@@ -80,30 +81,30 @@ export function CreateSpaceDialog({ onClose, project }) {
     } catch (err) { setError(err); setBusy(false); }
   };
   return (
-    <Modal title="Create a space" onClose={onClose} width={520}>
+    <Modal title={tr("Create a space")} onClose={onClose} width={520}>
       <form onSubmit={submit} className="form">
         <ErrorBanner error={error} />
-        <label>Name<input className="input" autoFocus required value={f.name} onChange={(e) => setF((s) => ({ ...s, name: e.target.value, key: s.keyTouched ? s.key : keyFrom(e.target.value) }))} placeholder="e.g. Engineering" /></label>
-        <label>Space key<input className="input" required value={f.key} maxLength={20} onChange={(e) => setF((s) => ({ ...s, key: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), keyTouched: true }))} aria-describedby="space-key-help" />
-          <span id="space-key-help" className="muted small">Used in links, e.g. /wiki/spaces/{f.key || 'KEY'}. Letters and numbers.</span></label>
-        <label>Description<textarea className="input" rows={2} value={f.description} onChange={set('description')} /></label>
-        <label>Icon (an emoji, optional)<input className="input" value={f.icon} maxLength={4} onChange={set('icon')} placeholder="📘" style={{ width: 90 }} /></label>
-        <label>Linked project
-          <Select value={f.projectKey} onChange={set('projectKey')} aria-label="Linked project">
-            <option value="">None</option>
+        <label>{tr("Name")}<input className="input" autoFocus required value={f.name} onChange={(e) => setF((s) => ({ ...s, name: e.target.value, key: s.keyTouched ? s.key : keyFrom(e.target.value) }))} placeholder={tr("e.g. Engineering")} /></label>
+        <label>{tr("Space key")}<input className="input" required value={f.key} maxLength={20} onChange={(e) => setF((s) => ({ ...s, key: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), keyTouched: true }))} aria-describedby="space-key-help" />
+          <span id="space-key-help" className="muted small">{tr("Used in links, e.g. /wiki/spaces/")}{f.key || 'KEY'}{tr(". Letters and numbers.")}</span></label>
+        <label>{tr("Description")}<textarea className="input" rows={2} value={f.description} onChange={set('description')} /></label>
+        <label>{tr("Icon (an emoji, optional)")}<input className="input" value={f.icon} maxLength={4} onChange={set('icon')} placeholder="📘" style={{ width: 90 }} /></label>
+        <label>{tr("Linked project")}
+          <Select value={f.projectKey} onChange={set('projectKey')} aria-label={tr("Linked project")}>
+            <option value="">{tr("None")}</option>
             {projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
           </Select>
-          <span className="muted small">The project shows a link to this space, and the home page lists its open issues. The project's members get a role in the space too.</span>
+          <span className="muted small">{tr("The project shows a link to this space, and the home page lists its open issues. The project's members get a role in the space too.")}</span>
         </label>
-        <label>Who can see it
-          <Select value={f.access} onChange={set('access')} aria-label="Who can see it">
+        <label>{tr("Who can see it")}
+          <Select value={f.access} onChange={set('access')} aria-label={tr("Who can see it")}>
             {SPACE_ACCESS.map(([k, l, about]) => <option key={k} value={k} hint={about}>{l}</option>)}
           </Select>
-          <span className="muted small">{SPACE_ACCESS.find(([k]) => k === f.access)?.[2]} You can add members in the space's settings.</span>
+          <span className="muted small">{SPACE_ACCESS.find(([k]) => k === f.access)?.[2]} {tr("You can add members in the space's settings.")}</span>
         </label>
         <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-subtle" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={busy}>Create space</button>
+          <button type="button" className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button>
+          <button className="btn btn-primary" disabled={busy}>{tr("Create space")}</button>
         </div>
       </form>
     </Modal>
@@ -125,7 +126,7 @@ function PagePicker({ spaceKey, value, onChange, exclude }) {
   }, [rows, exclude]);
   if (!rows) return <Spinner />;
   return (
-    <Select value={value ?? ''} onChange={(e) => onChange(e.target.value)} searchable aria-label="Parent page">
+    <Select value={value ?? ''} onChange={(e) => onChange(e.target.value)} searchable aria-label={tr("Parent page")}>
       {ordered.map((r) => <option key={r.id} value={r.id}>{`${'  '.repeat(r.depth)}${r.emoji ? `${r.emoji} ` : ''}${r.title}`}</option>)}
     </Select>
   );
@@ -152,22 +153,22 @@ export function MoveCopyDialog({ page, mode, onClose, onDone }) {
     } catch (e) { setError(e); }
   };
   return (
-    <Modal title={mode === 'copy' ? 'Copy page' : 'Move page'} onClose={onClose} width={520}
-      footer={<><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={go}>{mode === 'copy' ? 'Copy' : 'Move'}</button></>}>
+    <Modal title={mode === 'copy' ? tr("Copy page") : tr("Move page")} onClose={onClose} width={520}
+      footer={<><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" onClick={go}>{mode === 'copy' ? tr("Copy") : tr("Move")}</button></>}>
       <div className="form">
         <ErrorBanner error={error} />
-        {mode === 'copy' && <label>Title<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
-        <label>Space
-          <Select value={spaceKey} onChange={(e) => { setSpaceKey(e.target.value); setParentId(''); }} aria-label="Space">
+        {mode === 'copy' && <label>{tr("Title")}<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
+        <label>{tr("Space")}
+          <Select value={spaceKey} onChange={(e) => { setSpaceKey(e.target.value); setParentId(''); }} aria-label={tr("Space")}>
             {spaces.map((s) => <option key={s.key} value={s.key}>{s.name} ({s.key})</option>)}
           </Select>
         </label>
-        <label>Under page<PagePicker spaceKey={spaceKey} value={parentId} onChange={setParentId} exclude={mode === 'move' ? page.id : null} /></label>
+        <label>{tr("Under page")}<PagePicker spaceKey={spaceKey} value={parentId} onChange={setParentId} exclude={mode === 'move' ? page.id : null} /></label>
         {mode === 'copy' && (
           <div className="checks">
-            <label className="check"><input type="checkbox" checked={opts.includeChildren} onChange={(e) => setOpts((o) => ({ ...o, includeChildren: e.target.checked }))} /> Include child pages</label>
-            <label className="check"><input type="checkbox" checked={opts.includeAttachments} onChange={(e) => setOpts((o) => ({ ...o, includeAttachments: e.target.checked }))} /> Include files</label>
-            <label className="check"><input type="checkbox" checked={opts.includeLabels} onChange={(e) => setOpts((o) => ({ ...o, includeLabels: e.target.checked }))} /> Include labels</label>
+            <label className="check"><input type="checkbox" checked={opts.includeChildren} onChange={(e) => setOpts((o) => ({ ...o, includeChildren: e.target.checked }))} /> {tr("Include child pages")}</label>
+            <label className="check"><input type="checkbox" checked={opts.includeAttachments} onChange={(e) => setOpts((o) => ({ ...o, includeAttachments: e.target.checked }))} /> {tr("Include files")}</label>
+            <label className="check"><input type="checkbox" checked={opts.includeLabels} onChange={(e) => setOpts((o) => ({ ...o, includeLabels: e.target.checked }))} /> {tr("Include labels")}</label>
           </div>
         )}
       </div>
@@ -191,16 +192,16 @@ export function RestrictionsDialog({ page, onClose, onSaved }) {
   };
   const add = (id) => id && !people.includes(id) && setPeople((p) => [...p, id]);
   return (
-    <Modal title="Restrictions" onClose={onClose} width={560}
-      footer={<><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={save}>Apply</button></>}>
+    <Modal title={tr("Restrictions")} onClose={onClose} width={560}
+      footer={<><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" onClick={save}>{tr("Apply")}</button></>}>
       <div className="form">
         <ErrorBanner error={error} />
-        {page.restrictions.inherited && <div className="banner">A page above this one is restricted, so only the people who can see that page can see this one.</div>}
-        <div className="radio-cards" role="radiogroup" aria-label="Who can see and edit">
+        {page.restrictions.inherited && <div className="banner">{tr("A page above this one is restricted, so only the people who can see that page can see this one.")}</div>}
+        <div className="radio-cards" role="radiogroup" aria-label={tr("Who can see and edit")}>
           {[
-            ['none', Unlock, 'Anyone can view and edit', 'Everyone signed in to Trackr.'],
-            ['edit', Lock, 'Anyone can view, some can edit', 'Only the people below can change it.'],
-            ['view', Lock, 'Only specific people can view or edit', 'Hidden from everyone else, with its child pages.'],
+            ['none', Unlock, tr("Anyone can view and edit"), tr("Everyone signed in to Trackr.")],
+            ['edit', Lock, tr("Anyone can view, some can edit"), tr("Only the people below can change it.")],
+            ['view', Lock, tr("Only specific people can view or edit"), tr("Hidden from everyone else, with its child pages.")],
           ].map(([id, Icon, title, hint]) => (
             <label key={id} className={`radio-card${mode === id ? ' active' : ''}`}>
               <input type="radio" name="restrict" checked={mode === id} onChange={() => setMode(id)} />
@@ -210,16 +211,16 @@ export function RestrictionsDialog({ page, onClose, onSaved }) {
         </div>
         {mode !== 'none' && (
           <>
-            <Select value="" onChange={(e) => add(e.target.value)} searchable placeholder="Add a person" aria-label="Add a person">
-              <option value="">Add a person…</option>
+            <Select value="" onChange={(e) => add(e.target.value)} searchable placeholder={tr("Add a person")} aria-label={tr("Add a person")}>
+              <option value="">{tr("Add a person…")}</option>
               {users.filter((u) => !people.includes(u.accountId)).map((u) => <option key={u.accountId} value={u.accountId} icon={<Avatar user={u} size={20} />}>{u.displayName}</option>)}
             </Select>
             <ul className="people-list">
               {[...new Set([user.accountId, ...people])].map((id) => {
                 const u = users.find((x) => x.accountId === id);
                 return (
-                  <li key={id}><Avatar user={u} size={24} /> {u?.displayName ?? 'Someone'} {id === user.accountId && <span className="muted small">(you)</span>}
-                    {id !== user.accountId && <button type="button" className="btn btn-subtle" onClick={() => setPeople((p) => p.filter((x) => x !== id))}>Remove</button>}</li>
+                  <li key={id}><Avatar user={u} size={24} /> {u?.displayName ?? tr("Someone")} {id === user.accountId && <span className="muted small">{tr("(you)")}</span>}
+                    {id !== user.accountId && <button type="button" className="btn btn-subtle" onClick={() => setPeople((p) => p.filter((x) => x !== id))}>{tr("Remove")}</button>}</li>
                 );
               })}
             </ul>
@@ -233,10 +234,10 @@ export function RestrictionsDialog({ page, onClose, onSaved }) {
 export function IssuePickerDialog({ onPick, onClose }) {
   const [issue, setIssue] = useState(null);
   return (
-    <Modal title="Insert a Trackr issue" onClose={onClose} width={520}
-      footer={<><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!issue} onClick={() => onPick(issue.key)}>Insert</button></>}>
-      <p className="muted small" style={{ marginTop: 0 }}>The issue shows with its live status, and the page appears on the issue.</p>
-      <IssueSearch value={issue} onChange={setIssue} placeholder="Search by key or summary" />
+    <Modal title={tr("Insert a Trackr issue")} onClose={onClose} width={520}
+      footer={<><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" disabled={!issue} onClick={() => onPick(issue.key)}>{tr("Insert")}</button></>}>
+      <p className="muted small" style={{ marginTop: 0 }}>{tr("The issue shows with its live status, and the page appears on the issue.")}</p>
+      <IssueSearch value={issue} onChange={setIssue} placeholder={tr("Search by key or summary")} />
     </Modal>
   );
 }
@@ -249,17 +250,17 @@ export function SaveTemplateDialog({ page, onClose }) {
   const save = async () => {
     try {
       await docsApi.saveTemplate({ spaceKey: page.spaceKey, name, description, title: '', fromPageId: page.id });
-      toast('Saved as a template for this space.', 'success');
+      toast(tr("Saved as a template for this space."), 'success');
       onClose();
     } catch (e) { setError(e); }
   };
   return (
-    <Modal title="Save as template" onClose={onClose} width={480}
-      footer={<><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
+    <Modal title={tr("Save as template")} onClose={onClose} width={480}
+      footer={<><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" onClick={save}>{tr("Save")}</button></>}>
       <div className="form">
         <ErrorBanner error={error} />
-        <label>Name<input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label>Description<input className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        <label>{tr("Name")}<input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>{tr("Description")}<input className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       </div>
     </Modal>
   );

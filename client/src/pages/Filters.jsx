@@ -4,11 +4,12 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, Spinner } from '../components/ui.jsx';
 import FilterForm, { FilterStar, sharingText } from '../components/FilterForm.jsx';
+import { tr } from '../i18n.js';
 
 const TABS = [
-  ['starred', 'Starred', (f) => f.favourite],
-  ['mine', 'My filters', (f, me) => f.owner?.accountId === me.accountId],
-  ['all', 'All filters', () => true],
+  ['starred', tr("Starred"), (f) => f.favourite],
+  ['mine', tr("My filters"), (f, me) => f.owner?.accountId === me.accountId],
+  ['all', tr("All filters"), () => true],
 ];
 
 export default function Filters() {
@@ -30,7 +31,7 @@ export default function Filters() {
 
   return (
     <div className="page">
-      <div className="page-head"><h1>Filters</h1><Link className="btn btn-primary" to="/issues">Create filter</Link></div>
+      <div className="page-head"><h1>{tr("Filters")}</h1><Link className="btn btn-primary" to="/issues">{tr("Create filter")}</Link></div>
       <div className="tabs filter-tabs" role="tablist">
         {TABS.map(([k, label, f]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
@@ -38,11 +39,11 @@ export default function Filters() {
           </button>
         ))}
         <span className="spacer" />
-        <input className="filter-search" placeholder="Search filters" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search filters" />
+        <input className="filter-search" placeholder={tr("Search filters")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search filters")} />
       </div>
       <div className="table-wrap">
         <table className="table filters-table">
-          <thead><tr><th aria-label="Starred" /><th>Name</th><th>Owner</th><th>Shared with</th><th>Starred by</th><th /></tr></thead>
+          <thead><tr><th aria-label={tr("Starred")} /><th>{tr("Name")}</th><th>{tr("Owner")}</th><th>{tr("Shared with")}</th><th>{tr("Starred by")}</th><th /></tr></thead>
           <tbody>
             {shown.map((f) => (
               <tr key={f.id}>
@@ -56,20 +57,20 @@ export default function Filters() {
                 <td className="small">{sharingText(f)}</td>
                 <td className="small">{f.favouritedCount} {f.favouritedCount === 1 ? 'person' : 'people'}</td>
                 <td>{f.editable && (<span className="row-actions filter-actions">
-                  <button className="link-btn" onClick={() => setEditing(f)}>Edit</button>
-                  <button className="link-btn danger" onClick={async () => { if (confirm(`Delete filter "${f.name}"?`)) { await api.deleteFilter(f.id); toast('Filter deleted'); load(); } }}>Delete</button>
+                  <button className="link-btn" onClick={() => setEditing(f)}>{tr("Edit")}</button>
+                  <button className="link-btn danger" onClick={async () => { if (confirm(tr("Delete filter \"{0}\"?", [f.name]))) { await api.deleteFilter(f.id); toast(tr("Filter deleted")); load(); } }}>{tr("Delete")}</button>
                 </span>)}</td>
               </tr>
             ))}
             {!shown.length && (
               <tr><td colSpan={6} className="muted empty">
-                {q ? 'No filters match.' : tab === 'starred' ? 'Star a filter to keep it here and in the Filters menu.' : tab === 'mine' ? 'You have no saved filters yet. Run a search and click “Save filter”.' : 'No saved filters yet. Run a search and click “Save filter”.'}
+                {q ? tr("No filters match.") : tab === 'starred' ? tr("Star a filter to keep it here and in the Filters menu.") : tab === 'mine' ? tr("You have no saved filters yet. Run a search and click “Save filter”.") : tr("No saved filters yet. Run a search and click “Save filter”.")}
               </td></tr>
             )}
           </tbody>
         </table>
       </div>
-      {editing && <FilterForm filter={editing} onClose={() => setEditing(null)} onSaved={(f) => { replace(f); setEditing(null); toast(`Filter "${f.name}" saved.`, 'success'); }} />}
+      {editing && <FilterForm filter={editing} onClose={() => setEditing(null)} onSaved={(f) => { replace(f); setEditing(null); toast(tr("Filter \"{0}\" saved.", [f.name]), 'success'); }} />}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
 import { CompleteSprintModal } from './Board.jsx';
 import Select from '../components/Select.jsx';
 import DatePicker from '../components/DatePicker.jsx';
+import { tr } from '../i18n.js';
 
 export default function Backlog() {
   const { projectKey } = useParams();
@@ -74,20 +75,20 @@ export default function Backlog() {
 
   return (
     <div className="page page-wide">
-      <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
-      <div className="page-head"><h1>Backlog</h1></div>
+      <div className="crumbs muted small"><Link to="/projects">{tr("Projects")}</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
+      <div className="page-head"><h1>{tr("Backlog")}</h1></div>
       <div className="toolbar">
-        <input className="search-input" placeholder="Search backlog" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className={`chip ${showEpics ? 'on' : ''}`} onClick={() => setShowEpics(!showEpics)}>Epic panel</button>
-        {epicFilter && <button className="chip on" onClick={() => setEpicFilter(null)}>Clear epic filter <X size={12} /></button>}
+        <input className="search-input" placeholder={tr("Search backlog")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className={`chip ${showEpics ? 'on' : ''}`} onClick={() => setShowEpics(!showEpics)}>{tr("Epic panel")}</button>
+        {epicFilter && <button className="chip on" onClick={() => setEpicFilter(null)}>{tr("Clear epic filter")} <X size={12} /></button>}
       </div>
 
       <div className="backlog-layout">
         {showEpics && (
           <aside className="epic-panel">
-            <div className="epic-panel-head"><strong>Epics</strong></div>
-            <button className={`epic-item ${!epicFilter ? 'active' : ''}`} onClick={() => setEpicFilter(null)}>All issues</button>
-            <button className={`epic-item ${epicFilter === 'none' ? 'active' : ''}`} onClick={() => setEpicFilter('none')}>Issues without epic</button>
+            <div className="epic-panel-head"><strong>{tr("Epics")}</strong></div>
+            <button className={`epic-item ${!epicFilter ? 'active' : ''}`} onClick={() => setEpicFilter(null)}>{tr("All issues")}</button>
+            <button className={`epic-item ${epicFilter === 'none' ? 'active' : ''}`} onClick={() => setEpicFilter('none')}>{tr("Issues without epic")}</button>
             {data.epics.map((e) => (
               <button key={e.key} className={`epic-item ${epicFilter === e.key ? 'active' : ''}`} onClick={() => setEpicFilter(e.key)}>
                 <span className="epic-dot" />
@@ -95,7 +96,7 @@ export default function Backlog() {
                 <span className="muted small">{e.key}</span>
               </button>
             ))}
-            {canCreate && <InlineCreate projectKey={projectKey} type="Epic" label="Create epic" onCreated={load} />}
+            {canCreate && <InlineCreate projectKey={projectKey} type="Epic" label={tr("Create epic")} onCreated={load} />}
           </aside>
         )}
         <div className="backlog-main">
@@ -109,27 +110,27 @@ export default function Backlog() {
                 onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); move(c.id); }}>
                 <header className="container-head">
                   <button className="icon-btn" onClick={() => setCollapsed((s) => { const n = new Set(s); n.has(c.id) ? n.delete(c.id) : n.add(c.id); return n; })}>{isCollapsed ? '▸' : '▾'}</button>
-                  <strong>{c.sprint ? c.sprint.name : 'Backlog'}</strong>
-                  {c.sprint?.state === 'active' && <span className="lozenge lozenge-inprogress">Active</span>}
+                  <strong>{c.sprint ? c.sprint.name : tr("Backlog")}</strong>
+                  {c.sprint?.state === 'active' && <span className="lozenge lozenge-inprogress">{tr("Active")}</span>}
                   {c.sprint?.startDate && <span className="muted small">{formatDate(c.sprint.startDate)} – {formatDate(c.sprint.endDate)}</span>}
-                  <span className="muted small">({c.issues.length} issue{c.issues.length === 1 ? '' : 's'})</span>
+                  <span className="muted small">({c.issues.length} {tr("issue")}{c.issues.length === 1 ? '' : 's'})</span>
                   <span className="spacer" />
-                  <span className="pts pts-todo" title="To Do points">{pts.todo}</span>
-                  <span className="pts pts-inprogress" title="In Progress points">{pts.inprogress}</span>
-                  <span className="pts pts-done" title="Done points">{pts.done}</span>
+                  <span className="pts pts-todo" title={tr("To Do points")}>{pts.todo}</span>
+                  <span className="pts pts-inprogress" title={tr("In Progress points")}>{pts.inprogress}</span>
+                  <span className="pts pts-done" title={tr("Done points")}>{pts.done}</span>
                   {canSprint && c.sprint?.state === 'future' && (
-                    <button className="btn" disabled={hasActive || !c.issues.length} title={hasActive ? 'Complete the active sprint first' : !c.issues.length ? 'Add issues to start this sprint' : ''}
-                      onClick={() => setStarting(c.sprint)}>Start sprint</button>
+                    <button className="btn" disabled={hasActive || !c.issues.length} title={hasActive ? tr("Complete the active sprint first") : !c.issues.length ? tr("Add issues to start this sprint") : ''}
+                      onClick={() => setStarting(c.sprint)}>{tr("Start sprint")}</button>
                   )}
-                  {canSprint && c.sprint?.state === 'active' && <button className="btn" onClick={() => setCompleting(c.sprint)}>Complete sprint</button>}
-                  {canSprint && !c.sprint && <button className="btn" onClick={createSprint}>Create sprint</button>}
+                  {canSprint && c.sprint?.state === 'active' && <button className="btn" onClick={() => setCompleting(c.sprint)}>{tr("Complete sprint")}</button>}
+                  {canSprint && !c.sprint && <button className="btn" onClick={createSprint}>{tr("Create sprint")}</button>}
                   {canWork && c.sprint && (
-                    <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label="Sprint actions"><MoreHorizontal size={16} /></button>}>
-                      <button data-close className="menu-item" onClick={() => setEditing(c.sprint)}>Edit sprint</button>
+                    <Dropdown align="right" trigger={({ toggle }) => <button className="btn btn-subtle" onClick={toggle} aria-label={tr("Sprint actions")}><MoreHorizontal size={16} /></button>}>
+                      <button data-close className="menu-item" onClick={() => setEditing(c.sprint)}>{tr("Edit sprint")}</button>
                       {c.sprint.state !== 'active' && <button data-close className="menu-item danger" onClick={async () => {
-                        if (!confirm(`Delete ${c.sprint.name}? Its issues will move to the backlog.`)) return;
+                        if (!confirm(tr("Delete {0}? Its issues will move to the backlog.", [c.sprint.name]))) return;
                         await api.deleteSprint(c.sprint.id); load();
-                      }}>Delete sprint</button>}
+                      }}>{tr("Delete sprint")}</button>}
                     </Dropdown>
                   )}
                 </header>
@@ -144,7 +145,7 @@ export default function Backlog() {
                           onClick={() => select(i.key)}>
                           <IssueTypeIcon type={i.fields.issuetype.name} />
                           <span className={`issue-key ${catKey(i.fields.status) === 'done' ? 'done' : ''}`}>{i.key}</span>
-                          {i.fields.flagged && <Flag size={14} className="card-flag" aria-label="Flagged" />}
+                          {i.fields.flagged && <Flag size={14} className="card-flag" aria-label={tr("Flagged")} />}
                           <span className="grow summary">{i.fields.summary}</span>
                           <EpicLozenge epic={i.fields.parent} />
                           <StatusLozenge status={i.fields.status} />
@@ -153,7 +154,7 @@ export default function Backlog() {
                           <Avatar user={i.fields.assignee} size={22} />
                         </div>
                       ))}
-                      {!list.length && <div className="empty-drop muted small">{c.issues.length ? 'No issues match the filter.' : c.sprint ? 'Plan a sprint by dragging issues here.' : 'Your backlog is empty.'}</div>}
+                      {!list.length && <div className="empty-drop muted small">{c.issues.length ? tr("No issues match the filter.") : c.sprint ? tr("Plan a sprint by dragging issues here.") : tr("Your backlog is empty.")}</div>}
                     </div>
                     {canWork && <InlineCreate projectKey={projectKey} sprintId={c.sprint?.id} epicKey={epicFilter && epicFilter !== 'none' ? epicFilter : null} onCreated={load} />}
                   </>
@@ -164,10 +165,10 @@ export default function Backlog() {
         </div>
       </div>
 
-      {starting && <SprintModal mode="start" sprint={starting} onClose={() => setStarting(null)} onDone={() => { setStarting(null); toast('Sprint started.', 'success'); load(); }} />}
+      {starting && <SprintModal mode="start" sprint={starting} onClose={() => setStarting(null)} onDone={() => { setStarting(null); toast(tr("Sprint started."), 'success'); load(); }} />}
       {editing && <SprintModal mode="edit" sprint={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); load(); }} />}
       {completing && <CompleteSprintModal projectKey={projectKey} sprint={completing} issues={completing.issues}
-        onClose={() => setCompleting(null)} onDone={() => { setCompleting(null); toast('Sprint completed.', 'success'); load(); }} />}
+        onClose={() => setCompleting(null)} onDone={() => { setCompleting(null); toast(tr("Sprint completed."), 'success'); load(); }} />}
       <IssueModal onChanged={load} />
     </div>
   );
@@ -183,7 +184,7 @@ function InlineCreate({ projectKey, sprintId, epicKey, type: fixedType, label = 
     if (!summary.trim()) return;
     try {
       const r = await api.createIssue({ project: projectKey, issuetype: type, summary, sprint: sprintId ?? null, parent: type === 'Epic' ? null : epicKey });
-      toast(`${r.key} created`, 'success');
+      toast(tr("{0} created", [r.key]), 'success');
       setSummary('');
       onCreated();
     } catch (err) { toast(err.message, 'error'); }
@@ -192,11 +193,11 @@ function InlineCreate({ projectKey, sprintId, epicKey, type: fixedType, label = 
   return (
     <form className="inline-create" onSubmit={submit}>
       {!fixedType && (
-        <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Issue type">
-          {['Story', 'Task', 'Bug'].map((t) => <option key={t} icon={<IssueTypeIcon type={t} />}>{t}</option>)}
+        <Select value={type} onChange={(e) => setType(e.target.value)} aria-label={tr("Issue type")}>
+          {['Story', 'Task', 'Bug'].map((t) => <option key={t} value={t} icon={<IssueTypeIcon type={t} />}>{tr(t)}</option>)}
         </Select>
       )}
-      <input autoFocus placeholder="What needs to be done?" value={summary} onChange={(e) => setSummary(e.target.value)}
+      <input autoFocus placeholder={tr("What needs to be done?")} value={summary} onChange={(e) => setSummary(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)} onBlur={() => !summary && setOpen(false)} />
     </form>
   );
@@ -224,22 +225,22 @@ function SprintModal({ mode, sprint, onClose, onDone }) {
   };
   const count = useMemo(() => sprint.issues?.length ?? 0, [sprint]);
   return (
-    <Modal title={mode === 'start' ? 'Start sprint' : 'Edit sprint'} onClose={onClose} width={520}
-      footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="sprint-form">{mode === 'start' ? 'Start' : 'Update'}</button></>}>
+    <Modal title={mode === 'start' ? tr("Start sprint") : tr("Edit sprint")} onClose={onClose} width={520}
+      footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" form="sprint-form">{mode === 'start' ? tr("Start") : tr("Update")}</button></>}>
       <form id="sprint-form" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
-        {mode === 'start' && <p className="muted small"><strong>{count}</strong> issue{count === 1 ? '' : 's'} will be included in this sprint.</p>}
-        <label><span>Sprint name <span className="req">*</span></span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
-        <label>Duration
+        {mode === 'start' && <p className="muted small"><strong>{count}</strong> {tr("issue")}{count === 1 ? '' : 's'} {tr("will be included in this sprint.")}</p>}
+        <label><span>{tr("Sprint name")} <span className="req">*</span></span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
+        <label>{tr("Duration")}
           <Select value={f.duration} onChange={(e) => setDuration(e.target.value)}>
-            <option value="1">1 week</option><option value="2">2 weeks</option><option value="3">3 weeks</option><option value="4">4 weeks</option><option value="custom">Custom</option>
+            <option value="1">{tr("1 week")}</option><option value="2">{tr("2 weeks")}</option><option value="3">{tr("3 weeks")}</option><option value="4">{tr("4 weeks")}</option><option value="custom">{tr("Custom")}</option>
           </Select>
         </label>
         <div className="form-row-2">
-          <label>Start date<DatePicker value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
-          <label>End date<DatePicker value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value, duration: 'custom' })} /></label>
+          <label>{tr("Start date")}<DatePicker value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+          <label>{tr("End date")}<DatePicker value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value, duration: 'custom' })} /></label>
         </div>
-        <label>Sprint goal<textarea rows={3} value={f.goal} onChange={(e) => setF({ ...f, goal: e.target.value })} /></label>
+        <label>{tr("Sprint goal")}<textarea rows={3} value={f.goal} onChange={(e) => setF({ ...f, goal: e.target.value })} /></label>
       </form>
     </Modal>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { api } from '../api.js';
+import { tr } from '../i18n.js';
 
 const cache = new Map();
 /** Labels in use, the project's own first. Cached for a minute per project. */
@@ -119,7 +120,7 @@ export default function LabelsInput({ value, onChange, project, autoFocus, onDon
       {value.map((l) => (
         <span key={l} className="label-chip">
           {l}
-          <button type="button" aria-label={`Remove ${l}`} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); remove(l); }}><X size={12} /></button>
+          <button type="button" aria-label={tr("Remove {0}", [l])} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); remove(l); }}><X size={12} /></button>
         </span>
       ))}
       <input ref={input} id={id} autoFocus={autoFocus} value={text} placeholder={value.length ? '' : placeholder}
@@ -130,12 +131,12 @@ export default function LabelsInput({ value, onChange, project, autoFocus, onDon
         <div className="labels-menu" id={listId} role="listbox" style={{ position: 'fixed', ...pos }}>
           {options.map((o, i) => (
             <div key={o.create ? '+new' : o.v}>
-              {i === 0 && all.inProject > 0 && o.here && <div className="menu-heading">In this project</div>}
-              {i === firstOther && <div className="menu-heading">{firstOther === 0 ? 'Labels' : 'Other projects'}</div>}
+              {i === 0 && all.inProject > 0 && o.here && <div className="menu-heading">{tr("In this project")}</div>}
+              {i === firstOther && <div className="menu-heading">{firstOther === 0 ? tr("Labels") : tr("Other projects")}</div>}
               <button type="button" id={`${listId}-${i}`} role="option" aria-selected={i === active} tabIndex={-1}
                 className={`menu-item${i === active ? ' active' : ''}`}
                 onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => add(o.v)}>
-                {o.create ? <>New label: <strong>{o.v}</strong></> : o.v}
+                {o.create ? <>{tr("New label:")} <strong>{o.v}</strong></> : o.v}
               </button>
             </div>
           ))}

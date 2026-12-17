@@ -29,29 +29,30 @@ import { createSuggestionStore } from './lib.js';
 import {
   Children, DateNode, DocCodeBlock, DocContext, DocImage, InlineComments, IssueChip, JqlTable, PANELS, Panel, Status, Toc,
 } from './nodes.jsx';
+import { tr } from '../i18n.js';
 
 // ---------------- what "/" offers ----------------
 export const BLOCKS = [
-  { id: 'h1', title: 'Heading 1', keys: 'title big', Icon: Heading1, run: (c) => c.setNode('heading', { level: 1 }) },
-  { id: 'h2', title: 'Heading 2', keys: 'subtitle', Icon: Heading2, run: (c) => c.setNode('heading', { level: 2 }) },
-  { id: 'h3', title: 'Heading 3', keys: '', Icon: Heading3, run: (c) => c.setNode('heading', { level: 3 }) },
-  { id: 'bullets', title: 'Bulleted list', keys: 'ul unordered', Icon: List, run: (c) => c.toggleBulletList() },
-  { id: 'numbers', title: 'Numbered list', keys: 'ol ordered', Icon: ListOrdered, run: (c) => c.toggleOrderedList() },
-  { id: 'tasks', title: 'Action items', keys: 'task todo checklist checkbox', Icon: ListChecks, run: (c) => c.toggleTaskList() },
-  { id: 'table', title: 'Table', keys: 'grid', Icon: Table, run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
-  ...PANELS.map((p) => ({ id: `panel-${p.id}`, title: `${p.label} panel`, keys: 'panel callout', Icon: p.Icon, run: (c) => c.setPanel(p.id) })),
-  { id: 'status', title: 'Status', keys: 'lozenge badge', Icon: Tag, run: (c) => c.insertStatus({ color: 'blue', text: '' }) },
-  { id: 'date', title: 'Date', keys: 'today calendar', Icon: CalendarDays, run: (c) => c.insertDate() },
-  { id: 'issue', title: 'Trackr issue', keys: 'jira ticket link', Icon: Ticket, action: 'issue' },
-  { id: 'jql', title: 'Trackr issue list', keys: 'jql jira table query filter', Icon: ListTree, action: 'jql' },
-  { id: 'mention', title: 'Mention someone', keys: 'user person @', Icon: Plus, run: (c) => c.insertContent('@') },
-  { id: 'image', title: 'Image or file', keys: 'picture upload attachment photo', Icon: ImageIcon, action: 'file' },
-  { id: 'code', title: 'Code snippet', keys: 'pre', Icon: FileCode2, run: (c) => c.toggleCodeBlock() },
-  { id: 'quote', title: 'Quote', keys: 'blockquote', Icon: Quote, run: (c) => c.toggleBlockquote() },
-  { id: 'expand', title: 'Expand', keys: 'details collapse toggle', Icon: ChevronRight, run: (c) => c.setDetails() },
-  { id: 'divider', title: 'Divider', keys: 'hr rule line', Icon: Minus, run: (c) => c.setHorizontalRule() },
-  { id: 'toc', title: 'Table of contents', keys: 'toc headings', Icon: TableOfContents, run: (c) => c.insertToc() },
-  { id: 'children', title: 'Child pages', keys: 'children subpages tree', Icon: FolderTree, run: (c) => c.insertChildren() },
+  { id: 'h1', get title() { return tr('Heading 1'); }, keys: 'title big', Icon: Heading1, run: (c) => c.setNode('heading', { level: 1 }) },
+  { id: 'h2', get title() { return tr('Heading 2'); }, keys: 'subtitle', Icon: Heading2, run: (c) => c.setNode('heading', { level: 2 }) },
+  { id: 'h3', get title() { return tr('Heading 3'); }, keys: '', Icon: Heading3, run: (c) => c.setNode('heading', { level: 3 }) },
+  { id: 'bullets', get title() { return tr('Bulleted list'); }, keys: 'ul unordered', Icon: List, run: (c) => c.toggleBulletList() },
+  { id: 'numbers', get title() { return tr('Numbered list'); }, keys: 'ol ordered', Icon: ListOrdered, run: (c) => c.toggleOrderedList() },
+  { id: 'tasks', get title() { return tr('Action items'); }, keys: 'task todo checklist checkbox', Icon: ListChecks, run: (c) => c.toggleTaskList() },
+  { id: 'table', get title() { return tr('Table'); }, keys: 'grid', Icon: Table, run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
+  ...PANELS.map((p) => ({ id: `panel-${p.id}`, get title() { return tr("{0} panel", [p.label]); }, keys: 'panel callout', Icon: p.Icon, run: (c) => c.setPanel(p.id) })),
+  { id: 'status', get title() { return tr('Status'); }, keys: 'lozenge badge', Icon: Tag, run: (c) => c.insertStatus({ color: 'blue', text: '' }) },
+  { id: 'date', get title() { return tr('Date'); }, keys: 'today calendar', Icon: CalendarDays, run: (c) => c.insertDate() },
+  { id: 'issue', get title() { return tr('Trackr issue'); }, keys: 'jira ticket link', Icon: Ticket, action: 'issue' },
+  { id: 'jql', get title() { return tr('Trackr issue list'); }, keys: 'jql jira table query filter', Icon: ListTree, action: 'jql' },
+  { id: 'mention', get title() { return tr('Mention someone'); }, keys: 'user person @', Icon: Plus, run: (c) => c.insertContent('@') },
+  { id: 'image', get title() { return tr('Image or file'); }, keys: 'picture upload attachment photo', Icon: ImageIcon, action: 'file' },
+  { id: 'code', get title() { return tr('Code snippet'); }, keys: 'pre', Icon: FileCode2, run: (c) => c.toggleCodeBlock() },
+  { id: 'quote', get title() { return tr('Quote'); }, keys: 'blockquote', Icon: Quote, run: (c) => c.toggleBlockquote() },
+  { id: 'expand', get title() { return tr('Expand'); }, keys: 'details collapse toggle', Icon: ChevronRight, run: (c) => c.setDetails() },
+  { id: 'divider', get title() { return tr('Divider'); }, keys: 'hr rule line', Icon: Minus, run: (c) => c.setHorizontalRule() },
+  { id: 'toc', get title() { return tr('Table of contents'); }, keys: 'toc headings', Icon: TableOfContents, run: (c) => c.insertToc() },
+  { id: 'children', get title() { return tr('Child pages'); }, keys: 'children subpages tree', Icon: FolderTree, run: (c) => c.insertChildren() },
 ];
 /** Runs a block from the menu, removing the typed "/query" first when there is one. */
 export function runBlock(editor, item, range) {
@@ -97,7 +98,7 @@ function SuggestionPopup({ store, renderItem, label }) {
           onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => store.hover(i)} onClick={() => store.choose(i)}>
           {renderItem(item)}
         </button>
-      )) : <div className="muted small" style={{ padding: 8 }}>Nothing matches</div>}
+      )) : <div className="muted small" style={{ padding: 8 }}>{tr("Nothing matches")}</div>}
     </div>,
     document.body,
   );
@@ -176,8 +177,8 @@ export function useDocEditor({ content, collab, editable, onUpdate, onTaskToggle
   useEffect(() => { if (editor && editor.isEditable !== editable) editor.setEditable(editable); }, [editor, editable]);
   const popups = (
     <>
-      <SuggestionPopup store={slash} label="Insert" renderItem={(b) => <><span className="suggest-icon"><b.Icon size={16} /></span>{b.title}</>} />
-      <SuggestionPopup store={mention} label="People" renderItem={(u) => <><Avatar user={u} size={20} /> {u.displayName}</>} />
+      <SuggestionPopup store={slash} label={tr("Insert")} renderItem={(b) => <><span className="suggest-icon"><b.Icon size={16} /></span>{b.title}</>} />
+      <SuggestionPopup store={mention} label={tr("People")} renderItem={(u) => <><Avatar user={u} size={20} /> {u.displayName}</>} />
     </>
   );
   return { editor, popups };
@@ -215,13 +216,13 @@ function LinkButton({ editor, active }) {
   };
   return (
     <>
-      <span ref={ref}><TB label="Link (Ctrl+K)" active={active} on={() => { setHref(editor.getAttributes('link').href ?? ''); setOpen(true); }}><Link2 size={16} /></TB></span>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={300} label="Link">
+      <span ref={ref}><TB label={tr("Link (Ctrl+K)")} active={active} on={() => { setHref(editor.getAttributes('link').href ?? ''); setOpen(true); }}><Link2 size={16} /></TB></span>
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={300} label={tr("Link")}>
         <form className="doc-pop-pad" onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <input className="input" autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder="Paste a link" aria-label="Link address" />
+          <input className="input" autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder={tr("Paste a link")} aria-label={tr("Link address")} />
           <div className="btn-row">
-            <button className="btn btn-primary" type="submit">{href ? 'Apply' : 'Remove link'}</button>
-            {active && <button className="btn btn-subtle" type="button" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setOpen(false); }}>Remove</button>}
+            <button className="btn btn-primary" type="submit">{href ? tr("Apply") : tr("Remove link")}</button>
+            {active && <button className="btn btn-subtle" type="button" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setOpen(false); }}>{tr("Remove")}</button>}
           </div>
         </form>
       </Popover>
@@ -242,14 +243,14 @@ function ColorButton({ editor, kind }) {
   return (
     <>
       <span ref={ref}>
-        <TB label={kind === 'text' ? 'Text colour' : 'Highlight'} on={() => setOpen((o) => !o)}>
+        <TB label={kind === 'text' ? tr("Text colour") : tr("Highlight")} on={() => setOpen((o) => !o)}>
           {kind === 'text' ? <Baseline size={16} /> : <Highlighter size={16} />}
         </TB>
       </span>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={200} label={kind === 'text' ? 'Text colour' : 'Highlight'}>
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={200} label={kind === 'text' ? tr("Text colour") : tr("Highlight")}>
         <div className="swatches doc-pop-pad">
           {colors.map((c) => (
-            <button key={c ?? 'none'} type="button" className="swatch" aria-label={c ?? 'Default'} title={c ?? 'Default'}
+            <button key={c ?? 'none'} type="button" className="swatch" aria-label={c ?? tr("Default")} title={c ?? tr("Default")}
               style={{ background: c ? (kind === 'text' ? 'var(--surface)' : c) : 'var(--surface)', color: kind === 'text' ? (c ?? 'var(--text)') : 'var(--text)' }}
               onMouseDown={(e) => e.preventDefault()} onClick={() => apply(c)}>{kind === 'text' ? 'A' : c ? '' : '⌀'}</button>
           ))}
@@ -266,9 +267,9 @@ function InsertMenu({ editor }) {
   const items = BLOCKS.filter((b) => matches(b, q));
   return (
     <>
-      <span ref={ref}><TB label="Insert elements" on={() => { setQ(''); setOpen((o) => !o); }}><Plus size={16} /> <span className="tb-text">Insert</span></TB></span>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={260} label="Insert">
-        <div className="select-search"><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search elements"
+      <span ref={ref}><TB label={tr("Insert elements")} on={() => { setQ(''); setOpen((o) => !o); }}><Plus size={16} /> <span className="tb-text">{tr("Insert")}</span></TB></span>
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={260} label={tr("Insert")}>
+        <div className="select-search"><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search")} aria-label={tr("Search elements")}
           onKeyDown={(e) => { if (e.key === 'Enter' && items[0]) { e.preventDefault(); setOpen(false); runBlock(editor, items[0]); } }} /></div>
         {items.map((b) => (
           <button key={b.id} type="button" className="menu-item" onClick={() => { setOpen(false); runBlock(editor, b); }}>
@@ -301,49 +302,49 @@ export function Toolbar({ editor }) {
     else c().setHeading({ level: Number(v[1]) }).run();
   };
   return (
-    <div className="doc-toolbar" role="toolbar" aria-label="Formatting">
-      <TB label="Undo" on={() => c().undo().run()} disabled={!s.canUndo}><Undo2 size={16} /></TB>
-      <TB label="Redo" on={() => c().redo().run()} disabled={!s.canRedo}><Redo2 size={16} /></TB>
+    <div className="doc-toolbar" role="toolbar" aria-label={tr("Formatting")}>
+      <TB label={tr("Undo")} on={() => c().undo().run()} disabled={!s.canUndo}><Undo2 size={16} /></TB>
+      <TB label={tr("Redo")} on={() => c().redo().run()} disabled={!s.canRedo}><Redo2 size={16} /></TB>
       <span className="tb-sep" />
-      <Select className="tb-select" value={s.style} onChange={(e) => setStyle(e.target.value)} aria-label="Text style" menuWidth={180}>
-        <option value="p">Normal text</option>
-        <option value="h1">Heading 1</option>
-        <option value="h2">Heading 2</option>
-        <option value="h3">Heading 3</option>
-        <option value="h4">Heading 4</option>
-        <option value="code">Code snippet</option>
+      <Select className="tb-select" value={s.style} onChange={(e) => setStyle(e.target.value)} aria-label={tr("Text style")} menuWidth={180}>
+        <option value="p">{tr("Normal text")}</option>
+        <option value="h1">{tr("Heading 1")}</option>
+        <option value="h2">{tr("Heading 2")}</option>
+        <option value="h3">{tr("Heading 3")}</option>
+        <option value="h4">{tr("Heading 4")}</option>
+        <option value="code">{tr("Code snippet")}</option>
       </Select>
       <span className="tb-sep" />
-      <TB label="Bold (Ctrl+B)" active={s.bold} on={() => c().toggleBold().run()}><Bold size={16} /></TB>
-      <TB label="Italic (Ctrl+I)" active={s.italic} on={() => c().toggleItalic().run()}><Italic size={16} /></TB>
-      <TB label="Underline (Ctrl+U)" active={s.underline} on={() => c().toggleUnderline().run()}><Underline size={16} /></TB>
-      <TB label="Strikethrough" active={s.strike} on={() => c().toggleStrike().run()}><Strikethrough size={16} /></TB>
-      <TB label="Inline code" active={s.code} on={() => c().toggleCode().run()}><Code size={16} /></TB>
+      <TB label={tr("Bold (Ctrl+B)")} active={s.bold} on={() => c().toggleBold().run()}><Bold size={16} /></TB>
+      <TB label={tr("Italic (Ctrl+I)")} active={s.italic} on={() => c().toggleItalic().run()}><Italic size={16} /></TB>
+      <TB label={tr("Underline (Ctrl+U)")} active={s.underline} on={() => c().toggleUnderline().run()}><Underline size={16} /></TB>
+      <TB label={tr("Strikethrough")} active={s.strike} on={() => c().toggleStrike().run()}><Strikethrough size={16} /></TB>
+      <TB label={tr("Inline code")} active={s.code} on={() => c().toggleCode().run()}><Code size={16} /></TB>
       <ColorButton editor={editor} kind="text" />
       <ColorButton editor={editor} kind="highlight" />
       <span className="tb-sep" />
-      <TB label="Bulleted list" active={s.bullet} on={() => c().toggleBulletList().run()}><List size={16} /></TB>
-      <TB label="Numbered list" active={s.ordered} on={() => c().toggleOrderedList().run()}><ListOrdered size={16} /></TB>
-      <TB label="Action items" active={s.task} on={() => c().toggleTaskList().run()}><SquareCheckBig size={16} /></TB>
-      <TB label="Align left" active={s.align === 'left'} on={() => c().setTextAlign('left').run()}><AlignLeft size={16} /></TB>
-      <TB label="Align centre" active={s.align === 'center'} on={() => c().setTextAlign('center').run()}><AlignCenter size={16} /></TB>
-      <TB label="Align right" active={s.align === 'right'} on={() => c().setTextAlign('right').run()}><AlignRight size={16} /></TB>
+      <TB label={tr("Bulleted list")} active={s.bullet} on={() => c().toggleBulletList().run()}><List size={16} /></TB>
+      <TB label={tr("Numbered list")} active={s.ordered} on={() => c().toggleOrderedList().run()}><ListOrdered size={16} /></TB>
+      <TB label={tr("Action items")} active={s.task} on={() => c().toggleTaskList().run()}><SquareCheckBig size={16} /></TB>
+      <TB label={tr("Align left")} active={s.align === 'left'} on={() => c().setTextAlign('left').run()}><AlignLeft size={16} /></TB>
+      <TB label={tr("Align centre")} active={s.align === 'center'} on={() => c().setTextAlign('center').run()}><AlignCenter size={16} /></TB>
+      <TB label={tr("Align right")} active={s.align === 'right'} on={() => c().setTextAlign('right').run()}><AlignRight size={16} /></TB>
       <span className="tb-sep" />
       <LinkButton editor={editor} active={s.link} />
-      <TB label="Info panel" on={() => c().setPanel('info').run()}><Info size={16} /></TB>
-      <TB label="Table" active={s.table} on={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table size={16} /></TB>
-      <TB label="Image or file" on={() => editor.storage.docContext.actions.file?.()}><ImageIcon size={16} /></TB>
-      <TB label="Trackr issue" on={() => editor.storage.docContext.actions.issue?.()}><Ticket size={16} /></TB>
+      <TB label={tr("Info panel")} on={() => c().setPanel('info').run()}><Info size={16} /></TB>
+      <TB label={tr("Table")} active={s.table} on={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table size={16} /></TB>
+      <TB label={tr("Image or file")} on={() => editor.storage.docContext.actions.file?.()}><ImageIcon size={16} /></TB>
+      <TB label={tr("Trackr issue")} on={() => editor.storage.docContext.actions.issue?.()}><Ticket size={16} /></TB>
       <InsertMenu editor={editor} />
       {s.table && (
-        <span className="tb-group" aria-label="Table">
+        <span className="tb-group" aria-label={tr("Table")}>
           <span className="tb-sep" />
-          <TB label="Add row below" on={() => c().addRowAfter().run()}><Rows3 size={16} /></TB>
-          <TB label="Add column right" on={() => c().addColumnAfter().run()}><Columns3 size={16} /></TB>
-          <TB label="Delete row" on={() => c().deleteRow().run()}><span className="tb-text">−Row</span></TB>
-          <TB label="Delete column" on={() => c().deleteColumn().run()}><span className="tb-text">−Col</span></TB>
-          <TB label="Header row" on={() => c().toggleHeaderRow().run()}><span className="tb-text">Header</span></TB>
-          <TB label="Delete table" on={() => c().deleteTable().run()}><Trash2 size={16} /></TB>
+          <TB label={tr("Add row below")} on={() => c().addRowAfter().run()}><Rows3 size={16} /></TB>
+          <TB label={tr("Add column right")} on={() => c().addColumnAfter().run()}><Columns3 size={16} /></TB>
+          <TB label={tr("Delete row")} on={() => c().deleteRow().run()}><span className="tb-text">{tr("−Row")}</span></TB>
+          <TB label={tr("Delete column")} on={() => c().deleteColumn().run()}><span className="tb-text">{tr("−Col")}</span></TB>
+          <TB label={tr("Header row")} on={() => c().toggleHeaderRow().run()}><span className="tb-text">{tr("Header")}</span></TB>
+          <TB label={tr("Delete table")} on={() => c().deleteTable().run()}><Trash2 size={16} /></TB>
         </span>
       )}
     </div>

@@ -5,6 +5,7 @@ import { Children, cloneElement, isValidElement, useId, useState } from 'react';
 import { Check, CheckCircle2, CircleAlert, Lock, RefreshCw } from 'lucide-react';
 import { api } from '../api.js';
 import Select from './Select.jsx';
+import { tr } from '../i18n.js';
 
 export function newSecret() {
   const bytes = new Uint8Array(32);
@@ -25,7 +26,7 @@ export function Field({ label, hint, error, locked, children }) {
     <div className={`sf-field ${error ? 'has-error' : ''}`}>
       <span className="sf-label">
         <label htmlFor={id}>{label}</label>
-        {locked && <span className="sf-locked" title={`Set by the ${locked} environment variable`}><Lock size={12} /> {locked}</span>}
+        {locked && <span className="sf-locked" title={tr("Set by the {0} environment variable", [locked])}><Lock size={12} /> {locked}</span>}
       </span>
       {control}
       {note && <span id={noteId} className={error ? 'sf-error' : 'sf-hint'}>{note}</span>}
@@ -61,14 +62,14 @@ export function GeneralSection({ meta, values, set, errors, timeZones, suggested
   const signup = meta.allowSignup ?? {};
   return (
     <div className="sf-section">
-      <Field label="Site name" hint="Shown on the sign-in page and in the browser tab." error={errors.siteName} locked={meta.siteName?.locked && meta.siteName.env}>
-        <SettingInput k="siteName" meta={meta} values={values} set={set} errors={errors} placeholder="Trackr" maxLength={60} />
+      <Field label={tr("Site name")} hint={tr("Shown on the sign-in page and in the browser tab.")} error={errors.siteName} locked={meta.siteName?.locked && meta.siteName.env}>
+        <SettingInput k="siteName" meta={meta} values={values} set={set} errors={errors} placeholder={tr("Trackr")} maxLength={60} />
       </Field>
-      <Field label="Public address" error={errors.appUrl} locked={meta.appUrl?.locked && meta.appUrl.env}
-        hint="The address your team (and the desktop and mobile apps) use to open Trackr. Used for links in emails and in the API.">
+      <Field label={tr("Public address")} error={errors.appUrl} locked={meta.appUrl?.locked && meta.appUrl.env}
+        hint={tr("The address your team (and the desktop and mobile apps) use to open Trackr. Used for links in emails and in the API.")}>
         <SettingInput k="appUrl" meta={meta} values={values} set={set} errors={errors} type="url" inputMode="url" placeholder={suggestedUrl || 'https://trackr.example.com'} />
       </Field>
-      <Field label="Time zone" hint="Used for dates in Insights reports." error={errors.timezone} locked={tz.locked && tz.env}>
+      <Field label={tr("Time zone")} hint={tr("Used for dates in Insights reports.")} error={errors.timezone} locked={tz.locked && tz.env}>
         {tz.locked ? <input value={tz.value ?? ''} readOnly disabled /> : (
           <Select value={values.timezone ?? ''} onChange={(e) => set('timezone', e.target.value)}>
             {!timeZones?.includes(values.timezone) && values.timezone && <option value={values.timezone}>{values.timezone}</option>}
@@ -80,8 +81,8 @@ export function GeneralSection({ meta, values, set, errors, timeZones, suggested
         <input type="checkbox" checked={signup.locked ? !!signup.value : !!values.allowSignup} disabled={signup.locked}
           onChange={(e) => set('allowSignup', e.target.checked)} />
         <span>
-          <strong>Let people create their own accounts</strong>
-          <span className="sf-hint">Turn off to have admins add everyone from People.{signup.locked && ` Set by ${signup.env}.`}</span>
+          <strong>{tr("Let people create their own accounts")}</strong>
+          <span className="sf-hint">{tr("Turn off to have admins add everyone from People.")}{signup.locked && tr(" Set by {0}.", [signup.env])}</span>
         </span>
       </label>
     </div>
@@ -101,16 +102,16 @@ export function EmailSection({ meta, values, set, errors, setupCode, defaultTo }
   };
   return (
     <div className="sf-section">
-      <Field label="Mail server" error={errors.smtpUrl} locked={meta.smtpUrl?.locked && meta.smtpUrl.env}
-        hint={<>For example <code>smtps://user:password@smtp.example.com:465</code> or <code>smtp://user:password@smtp.example.com:587</code>.</>}>
-        <SettingInput k="smtpUrl" meta={meta} values={values} set={set} errors={errors} placeholder="smtps://user:password@smtp.example.com:465" autoComplete="off" />
+      <Field label={tr("Mail server")} error={errors.smtpUrl} locked={meta.smtpUrl?.locked && meta.smtpUrl.env}
+        hint={<>{tr("For example")} <code>smtps://user:password@smtp.example.com:465</code> {tr("or")} <code>smtp://user:password@smtp.example.com:587</code>.</>}>
+        <SettingInput k="smtpUrl" meta={meta} values={values} set={set} errors={errors} placeholder={tr("smtps://user:password@smtp.example.com:465")} autoComplete="off" />
       </Field>
-      <Field label="Send emails as" hint="The sender people see." error={errors.mailFrom} locked={meta.mailFrom?.locked && meta.mailFrom.env}>
-        <SettingInput k="mailFrom" meta={meta} values={values} set={set} errors={errors} placeholder="Trackr <trackr@example.com>" />
+      <Field label={tr("Send emails as")} hint={tr("The sender people see.")} error={errors.mailFrom} locked={meta.mailFrom?.locked && meta.mailFrom.env}>
+        <SettingInput k="mailFrom" meta={meta} values={values} set={set} errors={errors} placeholder={tr("Trackr <trackr@example.com>")} />
       </Field>
       <div className="sf-test">
-        <input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Send a test email to…" aria-label="Test email recipient" />
-        <button type="button" className="btn" onClick={test} disabled={busy || !to}>{busy ? 'Sending…' : 'Send test email'}</button>
+        <input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={tr("Send a test email to…")} aria-label={tr("Test email recipient")} />
+        <button type="button" className="btn" onClick={test} disabled={busy || !to}>{busy ? tr("Sending…") : tr("Send test email")}</button>
       </div>
       <Result result={result} />
     </div>
@@ -132,33 +133,33 @@ export function CobordSection({ meta, values, set, errors, setupCode, builtin })
   if (builtin) {
     return (
       <div className="sf-section">
-        <div className="sf-note"><Check size={15} /> Whiteboards are built in: co-bord runs inside this Trackr server, with its data kept next to Trackr's. Nothing to set up.</div>
+        <div className="sf-note"><Check size={15} /> {tr("Whiteboards are built in: co-bord runs inside this Trackr server, with its data kept next to Trackr's. Nothing to set up.")}</div>
       </div>
     );
   }
   if (urlLocked && secretLocked) {
     return (
       <div className="sf-section">
-        <div className="sf-note"><Lock size={15} /> Your deployment connects Whiteboards (<code>{meta.cobordUrl.value}</code>) with environment variables. Nothing to set here.</div>
-        <div><button type="button" className="btn" onClick={check} disabled={busy}>{busy ? 'Checking…' : 'Check connection'}</button></div>
+        <div className="sf-note"><Lock size={15} /> {tr("Your deployment connects Whiteboards (")}<code>{meta.cobordUrl.value}</code>{tr(") with environment variables. Nothing to set here.")}</div>
+        <div><button type="button" className="btn" onClick={check} disabled={busy}>{busy ? tr("Checking…") : tr("Check connection")}</button></div>
         <Result result={result} />
       </div>
     );
   }
   return (
     <div className="sf-section">
-      <Field label="co-bord's server address" error={errors.cobordUrl} locked={urlLocked && meta.cobordUrl.env}
-        hint="Where this server reaches co-bord's server, e.g. http://cobord:8080 in Docker Compose. Leave empty to turn Whiteboards off.">
+      <Field label={tr("co-bord's server address")} error={errors.cobordUrl} locked={urlLocked && meta.cobordUrl.env}
+        hint={tr("Where this server reaches co-bord's server, e.g. http://cobord:8080 in Docker Compose. Leave empty to turn Whiteboards off.")}>
         <SettingInput k="cobordUrl" meta={meta} values={values} set={set} errors={errors} type="url" placeholder="http://cobord:8080" />
       </Field>
-      <Field label="Sign-in secret" error={errors.cobordSsoSecret} locked={secretLocked && meta.cobordSsoSecret.env}
-        hint={<>Give co-bord the same value as <code>TRACKR_SSO_SECRET</code>, so people signed in to Trackr are signed in to Whiteboards.</>}>
+      <Field label={tr("Sign-in secret")} error={errors.cobordSsoSecret} locked={secretLocked && meta.cobordSsoSecret.env}
+        hint={<>{tr("Give co-bord the same value as")} <code>TRACKR_SSO_SECRET</code>{tr(", so people signed in to Trackr are signed in to Whiteboards.")}</>}>
         <div className="sf-inline">
-          <SettingInput k="cobordSsoSecret" meta={meta} values={values} set={set} errors={errors} placeholder="At least 16 characters" autoComplete="off" />
-          {!secretLocked && <button type="button" className="btn" onClick={() => set('cobordSsoSecret', newSecret())} title="Generate a random secret"><RefreshCw size={15} /> Generate</button>}
+          <SettingInput k="cobordSsoSecret" meta={meta} values={values} set={set} errors={errors} placeholder={tr("At least 16 characters")} autoComplete="off" />
+          {!secretLocked && <button type="button" className="btn" onClick={() => set('cobordSsoSecret', newSecret())} title={tr("Generate a random secret")}><RefreshCw size={15} /> {tr("Generate")}</button>}
         </div>
       </Field>
-      <div><button type="button" className="btn" onClick={check} disabled={busy || (!urlLocked && !values.cobordUrl)}>{busy ? 'Checking…' : 'Check connection'}</button></div>
+      <div><button type="button" className="btn" onClick={check} disabled={busy || (!urlLocked && !values.cobordUrl)}>{busy ? tr("Checking…") : tr("Check connection")}</button></div>
       <Result result={result} />
     </div>
   );

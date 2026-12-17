@@ -7,15 +7,16 @@ import { api, setToken } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Logo, ThemeSwitch } from '../components/Layout.jsx';
 import { CobordSection, EmailSection, Field, GeneralSection, changedValues, initialValues } from '../components/ServerFields.jsx';
+import { tr } from '../i18n.js';
 
 const STEPS = [
-  { id: 'code', title: 'Setup code', Icon: KeyRound },
-  { id: 'admin', title: 'Admin account', Icon: UserRound },
-  { id: 'server', title: 'Server', Icon: Server },
-  { id: 'email', title: 'Email', Icon: Mail, optional: true },
-  { id: 'cobord', title: 'Whiteboards', Icon: PenTool, optional: true },
-  { id: 'project', title: 'First project', Icon: ListTodo, optional: true },
-  { id: 'review', title: 'Review', Icon: Check },
+  { id: 'code', get title() { return tr('Setup code'); }, Icon: KeyRound },
+  { id: 'admin', get title() { return tr('Admin account'); }, Icon: UserRound },
+  { id: 'server', get title() { return tr('Server'); }, Icon: Server },
+  { id: 'email', get title() { return tr('Email'); }, Icon: Mail, optional: true },
+  { id: 'cobord', get title() { return tr('Whiteboards'); }, Icon: PenTool, optional: true },
+  { id: 'project', get title() { return tr('First project'); }, Icon: ListTodo, optional: true },
+  { id: 'review', get title() { return tr('Review'); }, Icon: Check },
 ];
 // which step shows the error for each field the server can reject
 const FIELD_STEP = {
@@ -135,47 +136,47 @@ export default function Setup() {
   return (
     <div className="setup-page">
       <div className="setup-top">
-        <span className="logo"><Logo /><span>Trackr</span></span>
+        <span className="logo"><Logo /><span>{tr("Trackr")}</span></span>
         <ThemeSwitch />
       </div>
       <div className="setup-shell">
-        <nav className="setup-steps" aria-label="Setup steps">
+        <nav className="setup-steps" aria-label={tr("Setup steps")}>
           {steps.map((s) => {
             const i = STEPS.indexOf(s);
             const state = i < step ? 'done' : i === step ? 'current' : 'todo';
             return (
               <div key={s.id} className={`setup-step ${state}`} aria-current={state === 'current' ? 'step' : undefined}>
                 <span className="setup-step-icon">{state === 'done' ? <Check size={15} /> : <s.Icon size={15} />}</span>
-                <span>{s.title}{s.optional && <span className="setup-optional"> · optional</span>}</span>
+                <span>{s.title}{s.optional && <span className="setup-optional"> {tr("· optional")}</span>}</span>
               </div>
             );
           })}
         </nav>
         <form className="setup-card" onSubmit={(e) => { e.preventDefault(); current.id === 'review' ? finish() : next(); }} noValidate>
-          <div className="setup-count">Step {stepNumber} of {steps.length}</div>
+          <div className="setup-count">{tr("Step")} {stepNumber} {tr("of")} {steps.length}</div>
           {message && <div className="banner banner-error" role="alert">{message}</div>}
 
           {current.id === 'code' && (
             <>
-              <h1>Welcome to Trackr</h1>
-              <p className="muted">To make sure you're the one setting up this server, enter the setup code from the server's log. With Docker Compose:</p>
+              <h1>{tr("Welcome to Trackr")}</h1>
+              <p className="muted">{tr("To make sure you're the one setting up this server, enter the setup code from the server's log. With Docker Compose:")}</p>
               <pre className="secret">docker compose logs trackr | grep "Setup code"</pre>
-              <Field label="Setup code" error={errors.setupCode}>
-                <input value={code} onChange={(e) => { setCode(e.target.value); setErrors({}); }} placeholder="XXXXX-XXXXX" autoFocus autoComplete="off" spellCheck={false} className="setup-code" />
+              <Field label={tr("Setup code")} error={errors.setupCode}>
+                <input value={code} onChange={(e) => { setCode(e.target.value); setErrors({}); }} placeholder={tr("XXXXX-XXXXX")} autoFocus autoComplete="off" spellCheck={false} className="setup-code" />
               </Field>
             </>
           )}
 
           {current.id === 'admin' && (
             <>
-              <h1>{status.codeRequired ? 'Create the admin account' : 'Welcome to Trackr'}</h1>
-              <p className="muted">{status.codeRequired ? '' : "Let's set up your server. "}This first account administers Trackr: it adds people, connects tools and changes these settings later.</p>
+              <h1>{status.codeRequired ? tr("Create the admin account") : tr("Welcome to Trackr")}</h1>
+              <p className="muted">{status.codeRequired ? '' : tr("Let's set up your server. ")}{tr("This first account administers Trackr: it adds people, connects tools and changes these settings later.")}</p>
               <div className="form">
-                <Field label="Full name" error={errors.displayName}><input value={admin.displayName} onChange={setA('displayName')} autoFocus autoComplete="name" /></Field>
-                <Field label="Email" error={errors.email}><input type="email" value={admin.email} onChange={setA('email')} autoComplete="username" /></Field>
+                <Field label={tr("Full name")} error={errors.displayName}><input value={admin.displayName} onChange={setA('displayName')} autoFocus autoComplete="name" /></Field>
+                <Field label={tr("Email")} error={errors.email}><input type="email" value={admin.email} onChange={setA('email')} autoComplete="username" /></Field>
                 <div className="form-row-2">
-                  <Field label="Password" hint="At least 8 characters." error={errors.password}><input type="password" value={admin.password} onChange={setA('password')} autoComplete="new-password" /></Field>
-                  <Field label="Confirm password" error={errors.confirm}><input type="password" value={admin.confirm} onChange={setA('confirm')} autoComplete="new-password" /></Field>
+                  <Field label={tr("Password")} hint={tr("At least 8 characters.")} error={errors.password}><input type="password" value={admin.password} onChange={setA('password')} autoComplete="new-password" /></Field>
+                  <Field label={tr("Confirm password")} error={errors.confirm}><input type="password" value={admin.confirm} onChange={setA('confirm')} autoComplete="new-password" /></Field>
                 </div>
               </div>
             </>
@@ -183,43 +184,43 @@ export default function Setup() {
 
           {current.id === 'server' && (
             <>
-              <h1>Your server</h1>
-              <p className="muted">You can change all of this later in System settings → Server.</p>
+              <h1>{tr("Your server")}</h1>
+              <p className="muted">{tr("You can change all of this later in System settings → Server.")}</p>
               <GeneralSection meta={meta} values={values} set={set} errors={errors} timeZones={status.timeZones} suggestedUrl={status.suggestedUrl} />
             </>
           )}
 
           {current.id === 'email' && (
             <>
-              <h1>Email notifications</h1>
-              <p className="muted">Trackr emails assignees, reporters and watchers when issues change. Without a mail server, emails are only written to the server log.</p>
+              <h1>{tr("Email notifications")}</h1>
+              <p className="muted">{tr("Trackr emails assignees, reporters and watchers when issues change. Without a mail server, emails are only written to the server log.")}</p>
               <EmailSection meta={meta} values={values} set={set} errors={errors} setupCode={code} defaultTo={admin.email} />
             </>
           )}
 
           {current.id === 'cobord' && (
             <>
-              <h1>Whiteboards (co-bord)</h1>
-              <p className="muted">Whiteboards runs co-bord's real-time boards inside Trackr. It needs co-bord's server; Trackr signs people in to it.</p>
+              <h1>{tr("Whiteboards (co-bord)")}</h1>
+              <p className="muted">{tr("Whiteboards runs co-bord's real-time boards inside Trackr. It needs co-bord's server; Trackr signs people in to it.")}</p>
               <CobordSection meta={meta} values={values} set={set} errors={errors} setupCode={code} />
             </>
           )}
 
           {current.id === 'project' && (
             <>
-              <h1>Your first project</h1>
-              <p className="muted">Projects hold issues, boards and sprints. Issue keys start with the project key, like {project.key || 'WEB'}-1.</p>
+              <h1>{tr("Your first project")}</h1>
+              <p className="muted">{tr("Projects hold issues, boards and sprints. Issue keys start with the project key, like")} {project.key || 'WEB'}-1.</p>
               <div className="form">
                 <div className="form-row-2">
-                  <Field label="Project name" error={errors.projectName}>
-                    <input value={project.name} autoFocus onChange={(e) => { const name = e.target.value; setProject({ ...project, name, key: project.keyEdited ? project.key : keyFrom(name) }); setErrors({}); }} placeholder="Web Platform" />
+                  <Field label={tr("Project name")} error={errors.projectName}>
+                    <input value={project.name} autoFocus onChange={(e) => { const name = e.target.value; setProject({ ...project, name, key: project.keyEdited ? project.key : keyFrom(name) }); setErrors({}); }} placeholder={tr("Web Platform")} />
                   </Field>
-                  <Field label="Key" error={errors.projectKey}>
-                    <input value={project.key} onChange={(e) => { setProject({ ...project, key: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10), keyEdited: true }); setErrors({}); }} placeholder="WEB" />
+                  <Field label={tr("Key")} error={errors.projectKey}>
+                    <input value={project.key} onChange={(e) => { setProject({ ...project, key: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10), keyEdited: true }); setErrors({}); }} placeholder={tr("WEB")} />
                   </Field>
                 </div>
                 <div className="template-pick">
-                  {[['scrum', ListTodo, 'Scrum', 'Plan in sprints with a backlog, sprint board and sprint reports.'], ['kanban', Kanban, 'Kanban', 'Continuous flow on a board, without sprints.']].map(([t, Icon, title, text]) => (
+                  {[['scrum', ListTodo, tr("Scrum"), tr("Plan in sprints with a backlog, sprint board and sprint reports.")], ['kanban', Kanban, tr("Kanban"), tr("Continuous flow on a board, without sprints.")]].map(([t, Icon, title, text]) => (
                     <button type="button" key={t} className={`template ${project.type === t ? 'selected' : ''}`} onClick={() => setProject({ ...project, type: t })} aria-pressed={project.type === t}>
                       <strong className="with-icon"><Icon size={16} /> {title}</strong><span className="muted small">{text}</span>
                     </button>
@@ -231,27 +232,27 @@ export default function Setup() {
 
           {current.id === 'review' && (
             <>
-              <h1>Ready to go</h1>
-              <p className="muted">Check everything, then finish to sign in as the admin.</p>
+              <h1>{tr("Ready to go")}</h1>
+              <p className="muted">{tr("Check everything, then finish to sign in as the admin.")}</p>
               <dl className="setup-review">
-                <Row label="Admin" onEdit={() => go('admin')}>{admin.displayName} · {admin.email}</Row>
-                <Row label="Site" onEdit={() => go('server')}>{meta.siteName?.locked ? meta.siteName.value : values.siteName || 'Trackr'} · {meta.appUrl?.locked ? meta.appUrl.value : values.appUrl || status.suggestedUrl}</Row>
-                <Row label="Time zone" onEdit={() => go('server')}>{meta.timezone?.locked ? meta.timezone.value : values.timezone}</Row>
-                <Row label="Sign-up" onEdit={() => go('server')}>{(meta.allowSignup?.locked ? meta.allowSignup.value : values.allowSignup) ? 'Anyone can create an account' : 'Admins add people'}</Row>
-                <Row label="Email" onEdit={() => go('email')}>{meta.smtpUrl?.locked || values.smtpUrl ? 'Mail server set' : 'Not set (emails go to the log)'}</Row>
-                <Row label="Whiteboards" onEdit={status.cobordBuiltin ? undefined : () => go('cobord')}>{status.cobordBuiltin ? 'Built in' : meta.cobordUrl?.locked ? `Connected by the environment (${meta.cobordUrl.value})` : values.cobordUrl ? values.cobordUrl : 'Off'}</Row>
-                <Row label="Project" onEdit={() => go('project')}>{project.enabled ? `${project.name} (${project.key}) · ${project.type === 'kanban' ? 'Kanban' : 'Scrum'}` : 'None yet'}</Row>
+                <Row label={tr("Admin")} onEdit={() => go('admin')}>{admin.displayName} · {admin.email}</Row>
+                <Row label={tr("Site")} onEdit={() => go('server')}>{meta.siteName?.locked ? meta.siteName.value : values.siteName || tr("Trackr")} · {meta.appUrl?.locked ? meta.appUrl.value : values.appUrl || status.suggestedUrl}</Row>
+                <Row label={tr("Time zone")} onEdit={() => go('server')}>{meta.timezone?.locked ? meta.timezone.value : values.timezone}</Row>
+                <Row label={tr("Sign-up")} onEdit={() => go('server')}>{(meta.allowSignup?.locked ? meta.allowSignup.value : values.allowSignup) ? tr("Anyone can create an account") : tr("Admins add people")}</Row>
+                <Row label={tr("Email")} onEdit={() => go('email')}>{meta.smtpUrl?.locked || values.smtpUrl ? tr("Mail server set") : tr("Not set (emails go to the log)")}</Row>
+                <Row label={tr("Whiteboards")} onEdit={status.cobordBuiltin ? undefined : () => go('cobord')}>{status.cobordBuiltin ? tr("Built in") : meta.cobordUrl?.locked ? tr("Connected by the environment ({0})", [meta.cobordUrl.value]) : values.cobordUrl ? values.cobordUrl : tr("Off")}</Row>
+                <Row label={tr("Project")} onEdit={() => go('project')}>{project.enabled ? `${project.name} (${project.key}) · ${project.type === 'kanban' ? 'Kanban' : 'Scrum'}` : tr("None yet")}</Row>
               </dl>
             </>
           )}
 
           <div className="setup-actions">
-            {step > (status.codeRequired ? 0 : 1) && <button type="button" className="btn btn-subtle" onClick={back} disabled={busy}><ArrowLeft size={16} /> Back</button>}
+            {step > (status.codeRequired ? 0 : 1) && <button type="button" className="btn btn-subtle" onClick={back} disabled={busy}><ArrowLeft size={16} /> {tr("Back")}</button>}
             <span className="spacer" />
-            {current.optional && <button type="button" className="btn btn-subtle" onClick={skip} disabled={busy}>Skip</button>}
+            {current.optional && <button type="button" className="btn btn-subtle" onClick={skip} disabled={busy}>{tr("Skip")}</button>}
             {current.id === 'review'
-              ? <button className="btn btn-primary" disabled={busy}><Rocket size={16} /> {busy ? 'Setting up…' : 'Finish setup'}</button>
-              : <button className="btn btn-primary" disabled={busy}>{busy ? 'Checking…' : 'Continue'} <ArrowRight size={16} /></button>}
+              ? <button className="btn btn-primary" disabled={busy}><Rocket size={16} /> {busy ? tr("Setting up…") : tr("Finish setup")}</button>
+              : <button className="btn btn-primary" disabled={busy}>{busy ? tr("Checking…") : tr("Continue")} <ArrowRight size={16} /></button>}
           </div>
         </form>
       </div>
@@ -264,7 +265,7 @@ function Row({ label, onEdit, children }) {
     <div className="setup-review-row">
       <dt>{label}</dt>
       <dd>{children}</dd>
-      {onEdit ? <button type="button" className="link-btn" onClick={onEdit}>Edit</button> : <span />}
+      {onEdit ? <button type="button" className="link-btn" onClick={onEdit}>{tr("Edit")}</button> : <span />}
     </div>
   );
 }

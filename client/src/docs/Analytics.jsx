@@ -8,9 +8,10 @@ import { Avatar, ErrorBanner, Modal, Spinner, formatDate, timeAgo } from '../com
 import Select from '../components/Select.jsx';
 import { useSpace } from './Space.jsx';
 import { editPath, pagePath } from './lib.js';
+import { tr, locale } from '../i18n.js';
 
-const RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['365', 'Last year']];
-const dayLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const RANGES = [['7', tr("Last 7 days")], ['30', tr("Last 30 days")], ['90', tr("Last 90 days")], ['365', tr("Last year")]];
+const dayLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
 
 /**
  * Views per day as thin bars on one axis, with a tooltip per bar (views and readers that day) and the same numbers
@@ -34,7 +35,7 @@ export function ViewsChart({ daily, label = 'Views per day' }) {
   return (
     <figure className="views-chart">
       <div className="views-chart-plot">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${daily.reduce((s, d) => s + d.views, 0)} views over ${daily.length} days`} preserveAspectRatio="none">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("{0}: {1} views over {2} days", [label, daily.reduce((s, d) => s + d.views, 0), daily.length])} preserveAspectRatio="none">
           <line x1={pad.l} x2={W - pad.r} y1={base} y2={base} className="vc-axis" />
           <line x1={pad.l} x2={W - pad.r} y1={y(max)} y2={y(max)} className="vc-grid" />
           <text x={pad.l - 6} y={y(max) + 4} textAnchor="end" className="vc-tick">{max}</text>
@@ -53,13 +54,13 @@ export function ViewsChart({ daily, label = 'Views per day' }) {
         </svg>
         {h && (
           <div className="vc-tip" style={{ left: `${((pad.l + hover * step + step / 2) / W) * 100}%` }} role="status">
-            <strong>{dayLabel(h.day)}</strong><span>{h.views} view{h.views === 1 ? '' : 's'}</span><span>{h.viewers} reader{h.viewers === 1 ? '' : 's'}</span>
+            <strong>{dayLabel(h.day)}</strong><span>{h.views} {tr("view")}{h.views === 1 ? '' : 's'}</span><span>{h.viewers} {tr("reader")}{h.viewers === 1 ? '' : 's'}</span>
           </div>
         )}
       </div>
       <details className="vc-table">
-        <summary className="small muted">Show as a table</summary>
-        <table className="table"><thead><tr><th>Day</th><th className="num">Views</th><th className="num">Readers</th></tr></thead>
+        <summary className="small muted">{tr("Show as a table")}</summary>
+        <table className="table"><thead><tr><th>{tr("Day")}</th><th className="num">{tr("Views")}</th><th className="num">{tr("Readers")}</th></tr></thead>
           <tbody>{daily.filter((d) => d.views).map((d) => <tr key={d.day}><td>{dayLabel(d.day)}</td><td className="num">{d.views}</td><td className="num">{d.viewers}</td></tr>)}</tbody></table>
       </details>
     </figure>
@@ -68,7 +69,7 @@ export function ViewsChart({ daily, label = 'Views per day' }) {
 
 /** Days before views were counted per day hold estimates (each person's earlier visits, on the day of their last). */
 const EstimateNote = ({ d }) => (d.countedSince && d.daily[0]?.day < d.countedSince
-  ? <p className="muted small">Days before {dayLabel(d.countedSince)} are estimates: views from before Trackr counted them per day are shown on the day each person last opened the page.</p>
+  ? <p className="muted small">{tr("Days before")} {dayLabel(d.countedSince)} {tr("are estimates: views from before Trackr counted them per day are shown on the day each person last opened the page.")}</p>
   : null);
 const Stat = ({ value, label }) => <div className="stat-tile"><div className="stat-value">{value}</div><div className="stat-label">{label}</div></div>;
 
@@ -79,10 +80,10 @@ export function PageAnalyticsDialog({ page, onClose }) {
   const [error, setError] = useState(null);
   useEffect(() => { setD(null); docsApi.pageAnalytics(page.id, days).then(setD).catch(setError); }, [page.id, days]);
   return (
-    <Modal title={`Analytics: ${page.title}`} onClose={onClose} width={720}>
+    <Modal title={tr("Analytics: {0}", [page.title])} onClose={onClose} width={720}>
       <div className="analytics">
         <div className="analytics-head">
-          <Select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Period">{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+          <Select value={days} onChange={(e) => setDays(e.target.value)} aria-label={tr("Period")}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
         </div>
         <ErrorBanner error={error} />
         {!d ? <Spinner /> : (<>
@@ -91,17 +92,17 @@ export function PageAnalyticsDialog({ page, onClose }) {
           </div>
           <ViewsChart daily={d.daily} />
           <EstimateNote d={d} />
-          <p className="muted small">Since the page was created: {d.allTime.views} views by {d.allTime.viewers} {d.allTime.viewers === 1 ? 'person' : 'people'}. Opening the page counts; editing it doesn't.</p>
+          <p className="muted small">{tr("Since the page was created:")} {d.allTime.views} {tr("views by")} {d.allTime.viewers} {d.allTime.viewers === 1 ? 'person' : 'people'}{tr(". Opening the page counts; editing it doesn't.")}</p>
           {d.readers && (
             <>
-              <h3>Who read it</h3>
+              <h3>{tr("Who read it")}</h3>
               {d.readers.length ? (
                 <ul className="reader-list">{d.readers.map((r) => (
                   <li key={r.user.accountId}><Avatar user={r.user} size={24} /> <span className="grow">{r.user.displayName}</span>
-                    <span className="muted small">{r.views} view{r.views === 1 ? '' : 's'} · last {timeAgo(r.lastViewed)}</span></li>
+                    <span className="muted small">{r.views} {tr("view")}{r.views === 1 ? '' : 's'} {tr("· last")} {timeAgo(r.lastViewed)}</span></li>
                 ))}</ul>
-              ) : <p className="muted small">Nobody yet.</p>}
-              <p className="muted small">Only people who can edit the page see who read it.</p>
+              ) : <p className="muted small">{tr("Nobody yet.")}</p>}
+              <p className="muted small">{tr("Only people who can edit the page see who read it.")}</p>
             </>
           )}
         </>)}
@@ -119,37 +120,37 @@ export function SpaceAnalytics() {
   useEffect(() => { setD(null); docsApi.spaceAnalytics(space.key, days).then(setD).catch(setError); }, [space.key, days]);
   return (
     <div className="page narrow analytics">
-      <div className="page-head"><h1><BarChart3 size={22} /> Analytics</h1>
-        <Select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Period">{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+      <div className="page-head"><h1><BarChart3 size={22} /> {tr("Analytics")}</h1>
+        <Select value={days} onChange={(e) => setDays(e.target.value)} aria-label={tr("Period")}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </div>
       <ErrorBanner error={error} />
       {!d ? <Spinner /> : (<>
         <div className="stat-row">
-          <Stat value={d.views} label="views" /><Stat value={d.viewers} label="readers" /><Stat value={d.created.pages} label="new pages" /><Stat value={d.created.posts} label="new blog posts" />
+          <Stat value={d.views} label="views" /><Stat value={d.viewers} label="readers" /><Stat value={d.created.pages} label={tr("new pages")} /><Stat value={d.created.posts} label={tr("new blog posts")} />
         </div>
-        <ViewsChart daily={d.daily} label={`${space.name}: views per day`} />
+        <ViewsChart daily={d.daily} label={tr("{0}: views per day", [space.name])} />
         <EstimateNote d={d} />
         <div className="analytics-grid">
           <section>
-            <h2 className="section-title">Most read</h2>
+            <h2 className="section-title">{tr("Most read")}</h2>
             {d.topPages.length ? (
-              <table className="table"><thead><tr><th>Page</th><th className="num">Views</th><th className="num">Readers</th></tr></thead>
+              <table className="table"><thead><tr><th>{tr("Page")}</th><th className="num">{tr("Views")}</th><th className="num">{tr("Readers")}</th></tr></thead>
                 <tbody>{d.topPages.map((t) => (
-                  <tr key={t.page.id}><td><Link to={t.page.type === 'blogpost' ? `/wiki/spaces/${space.key}/blog/${t.page.id}` : pagePath(space.key, t.page.id, t.page.title)}>{t.page.emoji} {t.page.title}</Link>{t.page.type === 'blogpost' && <span className="label-chip">blog</span>}</td>
+                  <tr key={t.page.id}><td><Link to={t.page.type === 'blogpost' ? `/wiki/spaces/${space.key}/blog/${t.page.id}` : pagePath(space.key, t.page.id, t.page.title)}>{t.page.emoji} {t.page.title}</Link>{t.page.type === 'blogpost' && <span className="label-chip">{tr("blog")}</span>}</td>
                     <td className="num">{t.views}</td><td className="num">{t.viewers}</td></tr>
                 ))}</tbody></table>
-            ) : <p className="muted">No views in this period.</p>}
+            ) : <p className="muted">{tr("No views in this period.")}</p>}
           </section>
           <section>
-            <h2 className="section-title">Who wrote most</h2>
+            <h2 className="section-title">{tr("Who wrote most")}</h2>
             {d.contributors.length ? (
               <ul className="reader-list">{d.contributors.map((c) => (
-                <li key={c.user.accountId}><Avatar user={c.user} size={24} /> <span className="grow">{c.user.displayName}</span><span className="muted small">{c.edits} version{c.edits === 1 ? '' : 's'}</span></li>
+                <li key={c.user.accountId}><Avatar user={c.user} size={24} /> <span className="grow">{c.user.displayName}</span><span className="muted small">{c.edits} {tr("version")}{c.edits === 1 ? '' : 's'}</span></li>
               ))}</ul>
-            ) : <p className="muted">No edits in this period.</p>}
+            ) : <p className="muted">{tr("No edits in this period.")}</p>}
           </section>
         </div>
-        <p className="muted small">Counts only the pages you can read.</p>
+        <p className="muted small">{tr("Counts only the pages you can read.")}</p>
       </>)}
     </div>
   );
@@ -168,7 +169,7 @@ export function Blog() {
     try {
       const r = await docsApi.followBlog(space.key, !d.following);
       setD({ ...d, following: r.following });
-      toast(r.following ? `You'll get an email for each new post in ${space.name}.` : 'You no longer follow this blog.', 'success');
+      toast(r.following ? tr("You'll get an email for each new post in {0}.", [space.name]) : tr("You no longer follow this blog."), 'success');
     } catch (e) { toast(e.message, 'error'); }
   };
   const write = async () => {
@@ -179,26 +180,26 @@ export function Blog() {
   };
   return (
     <div className="page narrow blog">
-      <div className="page-head"><h1>Blog</h1>
+      <div className="page-head"><h1>{tr("Blog")}</h1>
         <div className="btn-row" style={{ marginTop: 0 }}>
-          {d && <button className="btn btn-subtle" onClick={follow} aria-pressed={d.following} title="An email for each new post, without the space's page changes">{d.following ? <><BellOff size={15} /> Stop following</> : <><Bell size={15} /> Follow the blog</>}</button>}
-          <button className="btn btn-subtle" onClick={() => setFeed(false)}><Rss size={15} /> Feed</button>
-          {space.canEdit !== false && <button className="btn btn-primary" onClick={write}><PenLine size={15} /> Write a post</button>}
+          {d && <button className="btn btn-subtle" onClick={follow} aria-pressed={d.following} title={tr("An email for each new post, without the space's page changes")}>{d.following ? <><BellOff size={15} /> {tr("Stop following")}</> : <><Bell size={15} /> {tr("Follow the blog")}</>}</button>}
+          <button className="btn btn-subtle" onClick={() => setFeed(false)}><Rss size={15} /> {tr("Feed")}</button>
+          {space.canEdit !== false && <button className="btn btn-primary" onClick={write}><PenLine size={15} /> {tr("Write a post")}</button>}
         </div>
       </div>
       {feed !== null && (
-        <Modal title="Read the blog in a feed reader" onClose={() => setFeed(null)} width={560}>
+        <Modal title={tr("Read the blog in a feed reader")} onClose={() => setFeed(null)} width={560}>
           <div className="form">
-            <p className="muted small">A private RSS address for your feed reader: it shows the posts you can read, and only reads. Making a new address stops your old one working (in this and every other space).</p>
+            <p className="muted small">{tr("A private RSS address for your feed reader: it shows the posts you can read, and only reads. Making a new address stops your old one working (in this and every other space).")}</p>
             {feed ? (
               <div className="copy-field">
-                <input readOnly value={feed} aria-label="Feed address" onFocus={(e) => e.target.select()} />
-                <button type="button" className="btn" aria-label="Copy the feed address" onClick={() => { navigator.clipboard?.writeText(feed); toast('Copied'); }}><Copy size={15} /></button>
+                <input readOnly value={feed} aria-label={tr("Feed address")} onFocus={(e) => e.target.select()} />
+                <button type="button" className="btn" aria-label={tr("Copy the feed address")} onClick={() => { navigator.clipboard?.writeText(feed); toast(tr("Copied")); }}><Copy size={15} /></button>
               </div>
             ) : (
               <div><button className="btn btn-primary" onClick={async () => {
                 try { const r = await docsApi.newFeedToken(); setFeed(r.blogFeed.replace('{SPACE}', space.key)); } catch (e) { toast(e.message, 'error'); }
-              }}><Rss size={15} /> Make my feed address</button></div>
+              }}><Rss size={15} /> {tr("Make my feed address")}</button></div>
             )}
           </div>
         </Modal>
@@ -206,19 +207,19 @@ export function Blog() {
       <ErrorBanner error={error} />
       {!d ? <Spinner /> : (<>
         {d.drafts.length > 0 && (
-          <section className="blog-drafts"><h2 className="section-title">Your drafts</h2>
-            <ul className="doc-rows">{d.drafts.map((p) => <li key={p.id} className="doc-row"><Link to={editPath(space.key, p.id)}>{p.title || 'Untitled post'}</Link><span className="muted small"> · edited {timeAgo(p.updated)}</span></li>)}</ul>
+          <section className="blog-drafts"><h2 className="section-title">{tr("Your drafts")}</h2>
+            <ul className="doc-rows">{d.drafts.map((p) => <li key={p.id} className="doc-row"><Link to={editPath(space.key, p.id)}>{p.title || tr("Untitled post")}</Link><span className="muted small"> {tr("· edited")} {timeAgo(p.updated)}</span></li>)}</ul>
           </section>
         )}
         {d.posts.length === 0 ? (
-          <div className="empty-state"><PenLine size={32} /><h2>No posts yet</h2><p className="muted">Posts are for news, release notes and weekly updates: dated, newest first, and kept out of the page tree.</p></div>
+          <div className="empty-state"><PenLine size={32} /><h2>{tr("No posts yet")}</h2><p className="muted">{tr("Posts are for news, release notes and weekly updates: dated, newest first, and kept out of the page tree.")}</p></div>
         ) : (
           <ol className="blog-list">{d.posts.map((p) => (
             <li key={p.id} className="blog-card">
               <div className="blog-meta"><Avatar user={p.createdBy} size={28} /><span><strong>{p.createdBy?.displayName}</strong><span className="muted small"> · {formatDate(p.created)}</span></span></div>
               <h2><Link to={`/wiki/spaces/${space.key}/blog/${p.id}`}>{p.emoji} {p.title}</Link></h2>
               <p className="muted">{p.excerpt}</p>
-              <div className="blog-foot muted small"><Heart size={13} /> {p.likes.count} · <MessageSquare size={13} /> {p.commentCount} · {p.views} views</div>
+              <div className="blog-foot muted small"><Heart size={13} /> {p.likes.count} · <MessageSquare size={13} /> {p.commentCount} · {p.views} {tr("views")}</div>
             </li>
           ))}</ol>
         )}

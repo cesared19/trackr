@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { ErrorBanner, Spinner } from '../components/ui.jsx';
+import { tr } from '../i18n.js';
 
 /**
  * Test management: SparkyTC, built in. Its own web client (served at /sparkytc/) in a frame inside Trackr's shell,
@@ -41,10 +42,10 @@ export default function Tests({ target }) {
   if (state.off) {
     return (
       <div className="page">
-        <h1>Tests</h1>
+        <h1>{tr("Tests")}</h1>
         <div className="empty-state">
-          <p>Test management (SparkyTC) isn't running on this server.</p>
-          <p className="muted">{state.off.error ? `It could not start: ${state.off.error}` : state.off.reason}</p>
+          <p>{tr("Test management (SparkyTC) isn't running on this server.")}</p>
+          <p className="muted">{state.off.error ? tr("It could not start: {0}", [state.off.error]) : state.off.reason}</p>
         </div>
       </div>
     );
@@ -55,11 +56,11 @@ export default function Tests({ target }) {
       {state.starting && (
         <div className="page empty-state" role="status">
           <Spinner />
-          <p>{state.starting === 'importing' ? 'Copying in the data from your SparkyTC server…' : 'Test management is starting (about half a minute after Trackr starts)…'}</p>
+          <p>{state.starting === 'importing' ? tr("Copying in the data from your SparkyTC server…") : tr("Test management is starting (about half a minute after Trackr starts)…")}</p>
         </div>
       )}
       {!state.url && !state.starting && <Spinner />}
-      {state.url && <iframe title="Tests (SparkyTC)" src={state.url} allow="clipboard-read; clipboard-write; fullscreen" />}
+      {state.url && <iframe title={tr("Tests (SparkyTC)")} src={state.url} allow="clipboard-read; clipboard-write; fullscreen" />}
     </div>
   );
 }

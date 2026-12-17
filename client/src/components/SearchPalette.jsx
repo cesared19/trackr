@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { BookOpen, Box, FileText, Filter, FlaskConical, FolderKanban, Search } from 'lucide-react';
 import { api } from '../api.js';
 import { Avatar, IssueTypeIcon } from './ui.jsx';
+import { tr } from '../i18n.js';
 
 const GROUPS = [
-  ['issues', 'Issues'], ['pages', 'Docs'], ['tests', 'Tests'], ['devices', 'Stock'], ['projects', 'Projects'], ['spaces', 'Spaces'], ['filters', 'Filters'], ['people', 'People'],
+  ['issues', tr("Issues")], ['pages', tr("Docs")], ['tests', tr("Tests")], ['devices', tr("Stock")], ['projects', tr("Projects")], ['spaces', tr("Spaces")], ['filters', tr("Filters")], ['people', tr("People")],
 ];
 /** "…the [[café]] checkout…" → text with the matches marked. */
 const Snippet = ({ text }) => <span className="muted small">{String(text).split(/\[\[|\]\]/).map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : <Fragment key={i}>{p}</Fragment>))}</span>;
@@ -66,18 +67,18 @@ export default function SearchPalette({ initial = '', onClose, jqlLink }) {
       case 'projects': return row(item, <><FolderKanban size={15} /><span className="grow">{item.name} <span className="muted small">{item.key}</span></span></>);
       case 'spaces': return row(item, <><BookOpen size={15} /><span className="grow">{item.name} <span className="muted small">{item.key}</span></span></>);
       case 'filters': return row(item, <><Filter size={15} /><span className="grow ellipsis">{item.name}<div className="muted small ellipsis">{item.jql}</div></span></>);
-      case 'people': return row(item, <><Avatar user={item} size={20} /><span className="grow">{item.displayName}<span className="muted small"> · their issues</span></span></>);
+      case 'people': return row(item, <><Avatar user={item} size={20} /><span className="grow">{item.displayName}<span className="muted small"> {tr("· their issues")}</span></span></>);
       default: return null;
     }
   };
   const empty = res && !items.length;
   return (
     <div className="modal-backdrop sp-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sp" role="dialog" aria-label="Search">
+      <div className="sp" role="dialog" aria-label={tr("Search")}>
         <div className="sp-input">
           <Search size={17} />
-          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Search issues, Docs, tests, devices, people…"
-            aria-label="Search everything" role="combobox" aria-expanded={!!items.length} aria-controls="sp-results" autoComplete="off" />
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={tr("Search issues, Docs, tests, devices, people…")}
+            aria-label={tr("Search everything")} role="combobox" aria-expanded={!!items.length} aria-controls="sp-results" autoComplete="off" />
           {loading && <span className="sp-spin" aria-hidden="true" />}
           <kbd className="muted small">Esc</kbd>
         </div>
@@ -88,15 +89,15 @@ export default function SearchPalette({ initial = '', onClose, jqlLink }) {
               {res[k].map((x) => render({ kind: k, ...x }))}
             </Fragment>
           ) : null))}
-          {empty && <li className="sp-empty muted">Nothing found for “{q.trim()}”.</li>}
-          {!res && <li className="sp-empty muted small">Type at least two letters, or an issue key like WEB-12. Ctrl+K (⌘K) opens this from anywhere.</li>}
+          {empty && <li className="sp-empty muted">{tr("Nothing found for “")}{q.trim()}”.</li>}
+          {!res && <li className="sp-empty muted small">{tr("Type at least two letters, or an issue key like WEB-12. Ctrl+K (⌘K) opens this from anywhere.")}</li>}
         </ul>
         {q.trim() && (
           <div className="sp-foot">
-            <button type="button" className="link-btn" onMouseDown={(e) => { e.preventDefault(); allIssues(); }}><Search size={13} /> All issues matching “{q.trim()}”</button>
-            <button type="button" className="link-btn" onMouseDown={(e) => { e.preventDefault(); nav(`/wiki/search?q=${encodeURIComponent(q.trim())}`); onClose(); }}><FileText size={13} /> Search Docs</button>
+            <button type="button" className="link-btn" onMouseDown={(e) => { e.preventDefault(); allIssues(); }}><Search size={13} /> {tr("All issues matching “")}{q.trim()}”</button>
+            <button type="button" className="link-btn" onMouseDown={(e) => { e.preventDefault(); nav(`/wiki/search?q=${encodeURIComponent(q.trim())}`); onClose(); }}><FileText size={13} /> {tr("Search Docs")}</button>
             <span className="spacer" />
-            {res && <span className="muted small">{res.took} ms</span>}
+            {res && <span className="muted small">{res.took} {tr("ms")}</span>}
           </div>
         )}
       </div>

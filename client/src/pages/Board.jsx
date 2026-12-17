@@ -7,6 +7,7 @@ import IssueModal, { useSelectIssue } from '../components/IssueModal.jsx';
 import { Avatar, EpicLozenge, ErrorBanner, IssueTypeIcon, Modal, PriorityIcon, Spinner, catKey } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
 import TransitionDialog from '../components/TransitionDialog.jsx';
+import { tr } from '../i18n.js';
 
 export default function Board() {
   const { projectKey } = useParams();
@@ -72,7 +73,7 @@ export default function Board() {
     }
     if (groupBy === 'epic') {
       const m = new Map();
-      issues.forEach((i) => { const k = i.fields.parent?.key ?? ''; if (!m.has(k)) m.set(k, { id: k, title: i.fields.parent ? `${i.fields.parent.key} ${i.fields.parent.fields.summary}` : 'Issues without epic', issues: [] }); m.get(k).issues.push(i); });
+      issues.forEach((i) => { const k = i.fields.parent?.key ?? ''; if (!m.has(k)) m.set(k, { id: k, title: i.fields.parent ? `${i.fields.parent.key} ${i.fields.parent.fields.summary}` : tr("Issues without epic"), issues: [] }); m.get(k).issues.push(i); });
       return [...m.values()].sort((a, b) => (a.id === '' ? 1 : b.id === '' ? -1 : a.id.localeCompare(b.id, undefined, { numeric: true })));
     }
     return [{ id: 'all', title: null, issues }];
@@ -89,7 +90,7 @@ export default function Board() {
     if (issue.fields.status.id !== statusId && moves(issue.fields.status.id, type).get(statusId)) {
       // this move asks for fields or a comment: open its form; the card moves once it's sent
       const t = (await api.transitions(key)).transitions.find((x) => x.id === statusId);
-      if (!t) { toast("You can't make that move on this issue.", 'error'); return; }
+      if (!t) { toast(tr("You can't make that move on this issue."), 'error'); return; }
       setMoving({ issue, transition: t });
       return;
     }
@@ -110,26 +111,26 @@ export default function Board() {
 
   return (
     <div className="page page-wide">
-      <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
+      <div className="crumbs muted small"><Link to="/projects">{tr("Projects")}</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
       <div className="page-head">
-        <h1>{project.projectTypeKey === 'scrum' ? (sprint ? sprint.name : 'Active sprint') : `${projectKey} board`}</h1>
+        <h1>{project.projectTypeKey === 'scrum' ? (sprint ? sprint.name : tr("Active sprint")) : tr("{0} board", [projectKey])}</h1>
         <div className="head-actions">
-          {sprint && <span className="muted small days-left"><Clock size={14} aria-hidden="true" /> {daysLeft >= 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : `${-daysLeft} days overdue`}</span>}
-          {canSprint && sprint && <button className="btn" onClick={() => setCompleting(true)}>Complete sprint</button>}
+          {sprint && <span className="muted small days-left"><Clock size={14} aria-hidden="true" /> {daysLeft >= 0 ? tr("{0} day{1} remaining", [daysLeft, daysLeft === 1 ? '' : 's']) : tr("{0} days overdue", [-daysLeft])}</span>}
+          {canSprint && sprint && <button className="btn" onClick={() => setCompleting(true)}>{tr("Complete sprint")}</button>}
         </div>
       </div>
-      {sprint?.goal && <p className="sprint-goal"><strong>Sprint goal:</strong> {sprint.goal}</p>}
+      {sprint?.goal && <p className="sprint-goal"><strong>{tr("Sprint goal:")}</strong> {sprint.goal}</p>}
 
       {project.projectTypeKey === 'scrum' && !sprint ? (
         <div className="empty-state">
-          <h2>Get started in the backlog</h2>
-          <p className="muted">Plan and start a sprint to see issues here.</p>
-          <Link className="btn btn-primary" to={`/projects/${projectKey}/backlog`}>Go to backlog</Link>
+          <h2>{tr("Get started in the backlog")}</h2>
+          <p className="muted">{tr("Plan and start a sprint to see issues here.")}</p>
+          <Link className="btn btn-primary" to={`/projects/${projectKey}/backlog`}>{tr("Go to backlog")}</Link>
         </div>
       ) : (
         <>
           <div className="toolbar">
-            <input className="search-input" placeholder="Search this board" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="search-input" placeholder={tr("Search this board")} value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="avatar-filter">
               {boardPeople.map((u) => (
                 <button key={u.accountId} className={`avatar-toggle ${people.has(u.accountId) ? 'on' : ''}`}
@@ -141,12 +142,12 @@ export default function Board() {
                 <Avatar user={null} size={30} />
               </button>
             </div>
-            <button className={`chip ${onlyMine ? 'on' : ''}`} onClick={() => setOnlyMine(!onlyMine)}>Only my issues</button>
-            <button className={`chip ${recent ? 'on' : ''}`} onClick={() => setRecent(!recent)}>Recently updated</button>
+            <button className={`chip ${onlyMine ? 'on' : ''}`} onClick={() => setOnlyMine(!onlyMine)}>{tr("Only my issues")}</button>
+            <button className={`chip ${recent ? 'on' : ''}`} onClick={() => setRecent(!recent)}>{tr("Recently updated")}</button>
             <span className="spacer" />
-            <label className="small">Group by{' '}
+            <label className="small">{tr("Group by")}{' '}
               <Select value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
-                <option value="none">None</option><option value="assignee">Assignee</option><option value="epic">Epic</option>
+                <option value="none">{tr("None")}</option><option value="assignee">{tr("Assignee")}</option><option value="epic">{tr("Epic")}</option>
               </Select>
             </label>
           </div>
@@ -155,16 +156,16 @@ export default function Board() {
             <div className="board-columns-head">
               {statuses.map((s) => {
                 const n = issues.filter((i) => i.fields.status.id === s.id).length;
-                return <div key={s.id} className="board-col-head">{s.name} <span className="muted">{n}</span>{catKey(s) === 'done' && <Check size={14} aria-label="Done column" />}</div>;
+                return <div key={s.id} className="board-col-head">{tr(s.name)} <span className="muted">{n}</span>{catKey(s) === 'done' && <Check size={14} aria-label={tr("Done column")} />}</div>;
               })}
             </div>
             {lanes.map((lane) => (
               <div key={lane.id} className="swimlane">
-                {lane.title && <div className="swimlane-head">{lane.user !== undefined && <Avatar user={lane.user} size={20} />} {lane.title} <span className="muted small">({lane.issues.length} issue{lane.issues.length === 1 ? '' : 's'})</span></div>}
+                {lane.title && <div className="swimlane-head">{lane.user !== undefined && <Avatar user={lane.user} size={20} />} {lane.title} <span className="muted small">({lane.issues.length} {tr("issue")}{lane.issues.length === 1 ? '' : 's'})</span></div>}
                 <div className="board-columns">
                   {statuses.map((s) => (
                     <div key={s.id} className={`board-col ${dragKey ? (canDropIn(s.id) ? 'droppable' : 'no-drop') : ''}`} data-status={s.name}
-                      title={dragKey && !canDropIn(s.id) ? `The workflow has no move from ${statuses.find((x) => x.id === dragFrom)?.name} to ${s.name}` : undefined}
+                      title={dragKey && !canDropIn(s.id) ? tr("The workflow has no move from {0} to {1}", [statuses.find((x) => x.id === dragFrom)?.name, s.name]) : undefined}
                       onDragOver={(e) => { if (canDropIn(s.id)) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(s.id); }}>
                       {lane.issues.filter((i) => i.fields.status.id === s.id).map((i) => (
                         <Card key={i.key} issue={i} onOpen={() => select(i.key)} dragging={dragKey === i.key} canDrag={canWork}
@@ -180,7 +181,7 @@ export default function Board() {
         </>
       )}
       {completing && sprint && <CompleteSprintModal projectKey={projectKey} sprint={sprint} issues={data.issues} onClose={() => setCompleting(false)}
-        onDone={() => { setCompleting(false); toast(`${sprint.name} completed.`, 'success'); load(); }} />}
+        onDone={() => { setCompleting(false); toast(tr("{0} completed.", [sprint.name]), 'success'); load(); }} />}
       <IssueModal onChanged={load} />
       {moving && <TransitionDialog issue={moving.issue} transition={moving.transition} onClose={() => setMoving(null)} onDone={() => { setMoving(null); load(); }} />}
     </div>
@@ -198,16 +199,16 @@ function Card({ issue, onOpen, onDragStart, onDragEnd, onDropBefore, dragging, c
       <div className="card-summary">{f.summary}</div>
       {(f.parent || f.labels.length > 0 || f.severity || f.fixVersions?.length > 0) && (
         <div className="card-tags">
-          {f.severity && <span className="label-chip card-sev" title="Severity">{f.severity}</span>}
+          {f.severity && <span className="label-chip card-sev" title={tr("Severity")}>{f.severity}</span>}
           {f.parent && <EpicLozenge epic={f.parent} />}
-          {f.fixVersions?.slice(0, 1).map((v) => <span key={v.id} className="label-chip" title="Fix version">{v.name}</span>)}
+          {f.fixVersions?.slice(0, 1).map((v) => <span key={v.id} className="label-chip" title={tr("Fix version")}>{v.name}</span>)}
           {f.labels.slice(0, 2).map((l) => <span key={l} className="label-chip">{l}</span>)}
         </div>
       )}
       <div className="card-foot">
         <IssueTypeIcon type={f.issuetype.name} />
         <span className={`issue-key ${done ? 'done' : ''}`}>{issue.key}</span>
-        {f.flagged && <Flag size={14} className="card-flag" aria-label="Flagged" />}
+        {f.flagged && <Flag size={14} className="card-flag" aria-label={tr("Flagged")} />}
         <span className="spacer" />
         {f.storyPoints != null && <span className="points">{f.storyPoints}</span>}
         <PriorityIcon priority={f.priority.name} />
@@ -228,17 +229,17 @@ export function CompleteSprintModal({ projectKey, sprint, issues, onClose, onDon
     try { await api.updateSprint(sprint.id, { state: 'closed', moveIncompleteTo: moveTo || undefined }); onDone(); } catch (e) { setError(e); }
   };
   return (
-    <Modal title={`Complete ${sprint.name}`} onClose={onClose} width={480} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={submit}>Complete sprint</button></>}>
+    <Modal title={tr("Complete {0}", [sprint.name])} onClose={onClose} width={480} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" onClick={submit}>{tr("Complete sprint")}</button></>}>
       <ErrorBanner error={error} />
-      <p>This sprint contains:</p>
+      <p>{tr("This sprint contains:")}</p>
       <ul>
-        <li><strong>{done}</strong> completed issue{done === 1 ? '' : 's'}</li>
-        <li><strong>{open}</strong> open issue{open === 1 ? '' : 's'}</li>
+        <li><strong>{done}</strong> {tr("completed issue")}{done === 1 ? '' : 's'}</li>
+        <li><strong>{open}</strong> {tr("open issue")}{open === 1 ? '' : 's'}</li>
       </ul>
       {open > 0 && (
-        <label className="form">Move open issues to
+        <label className="form">{tr("Move open issues to")}
           <Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
-            <option value="">Backlog</option>
+            <option value="">{tr("Backlog")}</option>
             {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
         </label>

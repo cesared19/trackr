@@ -6,6 +6,7 @@ import { useApp } from '../App.jsx';
 import { ProjectAvatar } from '../components/Layout.jsx';
 import { Avatar, ErrorBanner, Modal, UserSelect } from '../components/ui.jsx';
 import Select from '../components/Select.jsx';
+import { tr } from '../i18n.js';
 
 export default function Projects() {
   const { projects, loadMeta, user, toast } = useApp();
@@ -15,28 +16,28 @@ export default function Projects() {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>Projects</h1>
-        <button className="btn btn-primary" onClick={() => setCreating(true)}>Create project</button>
+        <h1>{tr("Projects")}</h1>
+        <button className="btn btn-primary" onClick={() => setCreating(true)}>{tr("Create project")}</button>
       </div>
-      <input className="search-input" placeholder="Search projects" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="search-input" placeholder={tr("Search projects")} value={q} onChange={(e) => setQ(e.target.value)} />
       <table className="table">
-        <thead><tr><th>Name</th><th>Key</th><th>Type</th><th>Access</th><th>Lead</th><th>Open issues</th><th /></tr></thead>
+        <thead><tr><th>{tr("Name")}</th><th>{tr("Key")}</th><th>{tr("Type")}</th><th>{tr("Access")}</th><th>{tr("Lead")}</th><th>{tr("Open issues")}</th><th /></tr></thead>
         <tbody>
           {shown.map((p) => (
             <tr key={p.key}>
               <td><Link to={`/projects/${p.key}`} className="cell-link"><ProjectAvatar project={p} /> {p.name}</Link></td>
               <td>{p.key}</td>
-              <td>{p.projectTypeKey === 'scrum' ? 'Team-managed · Scrum' : 'Team-managed · Kanban'}</td>
+              <td>{p.projectTypeKey === 'scrum' ? tr("Team-managed · Scrum") : tr("Team-managed · Kanban")}</td>
               <td><AccessBadge project={p} /></td>
               <td><span className="cell-user"><Avatar user={p.lead} size={20} /> {p.lead?.displayName ?? '—'}</span></td>
               <td>{p.openIssueCount}</td>
-              <td>{p.myPermissions?.admin !== false && <Link to={`/projects/${p.key}/settings`}>Settings</Link>}</td>
+              <td>{p.myPermissions?.admin !== false && <Link to={`/projects/${p.key}/settings`}>{tr("Settings")}</Link>}</td>
             </tr>
           ))}
-          {!shown.length && <tr><td colSpan={7} className="muted empty">No projects found.</td></tr>}
+          {!shown.length && <tr><td colSpan={7} className="muted empty">{tr("No projects found.")}</td></tr>}
         </tbody>
       </table>
-      {creating && <CreateProject user={user} onClose={() => setCreating(false)} onCreated={async (p) => { await loadMeta(); toast(`Project ${p.name} created.`, 'success'); setCreating(false); }} />}
+      {creating && <CreateProject user={user} onClose={() => setCreating(false)} onCreated={async (p) => { await loadMeta(); toast(tr("Project {0} created.", [p.name]), 'success'); setCreating(false); }} />}
     </div>
   );
 }
@@ -44,9 +45,9 @@ export default function Projects() {
 export function AccessBadge({ project: p }) {
   const role = p.myPermissions?.role;
   const yours = role === 'viewer' ? ' · you can view' : '';
-  if (p.access === 'private') return <span className="lock-badge" title="Only members see this project"><Lock size={12} /> Private{yours}</span>;
-  if (p.access === 'limited') return <span className="lock-badge" title="Everyone can view; members change issues"><Eye size={12} /> Limited{yours}</span>;
-  return <span className="muted small">Open</span>;
+  if (p.access === 'private') return <span className="lock-badge" title={tr("Only members see this project")}><Lock size={12} /> {tr("Private")}{yours}</span>;
+  if (p.access === 'limited') return <span className="lock-badge" title={tr("Everyone can view; members change issues")}><Eye size={12} /> {tr("Limited")}{yours}</span>;
+  return <span className="muted small">{tr("Open")}</span>;
 }
 
 function CreateProject({ user, onClose, onCreated }) {
@@ -64,33 +65,33 @@ function CreateProject({ user, onClose, onCreated }) {
     } catch (err) { setError(err); }
   };
   return (
-    <Modal title="Create project" onClose={onClose} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="cp">Create project</button></>}>
+    <Modal title={tr("Create project")} onClose={onClose} footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" form="cp">{tr("Create project")}</button></>}>
       <form id="cp" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <div className="template-pick">
-          {[['scrum', 'Scrum', 'Plan in sprints with a backlog, then track work on a sprint board.'], ['kanban', 'Kanban', 'Visualise continuous work on a board. No sprints.']].map(([k, n, d]) => (
+          {[['scrum', tr("Scrum"), tr("Plan in sprints with a backlog, then track work on a sprint board.")], ['kanban', tr("Kanban"), tr("Visualise continuous work on a board. No sprints.")]].map(([k, n, d]) => (
             <button type="button" key={k} className={`template ${f.projectTypeKey === k ? 'selected' : ''}`} onClick={() => setF({ ...f, projectTypeKey: k })}>
               <strong>{n}</strong><span className="small muted">{d}</span>
             </button>
           ))}
         </div>
-        <label><span>Name <span className="req">*</span></span>
+        <label><span>{tr("Name")} <span className="req">*</span></span>
           <input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, key: keyTouched ? f.key : suggestKey(e.target.value) })} required />
         </label>
-        <label><span>Key <span className="req">*</span></span>
+        <label><span>{tr("Key")} <span className="req">*</span></span>
           <input value={f.key} onChange={(e) => { setKeyTouched(true); setF({ ...f, key: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) }); }} required />
-          <span className="muted small">Prefix for issue keys, e.g. {f.key || 'KEY'}-1</span>
+          <span className="muted small">{tr("Prefix for issue keys, e.g.")} {f.key || 'KEY'}-1</span>
         </label>
-        <label>Project lead <UserSelect value={f.leadAccountId} onChange={(v) => setF({ ...f, leadAccountId: v })} allowEmpty={false} /></label>
-        <label>Access
-          <Select value={f.access} onChange={(e) => setF({ ...f, access: e.target.value })} aria-label="Access">
-            <option value="open" hint="everyone can work on it">Open</option>
-            <option value="limited" hint="everyone views, members change">Limited</option>
-            <option value="private" hint="only members see it">Private</option>
+        <label>{tr("Project lead")} <UserSelect value={f.leadAccountId} onChange={(v) => setF({ ...f, leadAccountId: v })} allowEmpty={false} /></label>
+        <label>{tr("Access")}
+          <Select value={f.access} onChange={(e) => setF({ ...f, access: e.target.value })} aria-label={tr("Access")}>
+            <option value="open" hint={tr("everyone can work on it")}>{tr("Open")}</option>
+            <option value="limited" hint={tr("everyone views, members change")}>{tr("Limited")}</option>
+            <option value="private" hint={tr("only members see it")}>{tr("Private")}</option>
           </Select>
-          <span className="muted small">Add members in the project's settings, under Access.</span>
+          <span className="muted small">{tr("Add members in the project's settings, under Access.")}</span>
         </label>
-        <label>Description <textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
+        <label>{tr("Description")} <textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
       </form>
     </Modal>
   );

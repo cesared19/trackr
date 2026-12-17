@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useApp } from '../App.jsx';
 import { Avatar, ErrorBanner, Spinner, catKey } from '../components/ui.jsx';
 import { ControlChart, CumulativeFlowChart } from '../components/FlowCharts.jsx';
+import { tr } from '../i18n.js';
 
 export default function Reports() {
   const { projectKey } = useParams();
@@ -36,31 +37,31 @@ export default function Reports() {
 
   return (
     <div className="page">
-      <div className="crumbs muted small"><Link to="/projects">Projects</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
-      <h1>Reports</h1>
+      <div className="crumbs muted small"><Link to="/projects">{tr("Projects")}</Link> / <Link to={`/projects/${projectKey}`}>{project.name}</Link></div>
+      <h1>{tr("Reports")}</h1>
       {project.projectTypeKey === 'scrum' && (
         <div className="report-links">
           <Link to={`/projects/${projectKey}/reports/sprint`} className="report-link">
-            <strong>Sprint report &amp; burndown</strong>
-            <span className="muted small">Burndown, completed and incomplete work, scope added or removed mid-sprint, and the full event log.</span>
+            <strong>{tr("Sprint report & burndown")}</strong>
+            <span className="muted small">{tr("Burndown, completed and incomplete work, scope added or removed mid-sprint, and the full event log.")}</span>
           </Link>
           {can('dashboards') && <Link to="/dashboards" className="report-link">
-            <strong>Dashboards</strong>
-            <span className="muted small">Pie charts, created vs resolved, two-dimensional statistics, sprint health and more.</span>
+            <strong>{tr("Dashboards")}</strong>
+            <span className="muted small">{tr("Pie charts, created vs resolved, two-dimensional statistics, sprint health and more.")}</span>
           </Link>}
         </div>
       )}
 
       {project.projectTypeKey === 'scrum' && (
         <section className="report-card">
-          <h3>{board.sprint ? `${board.sprint.name} progress` : 'No active sprint'}</h3>
+          <h3>{board.sprint ? tr("{0} progress", [board.sprint.name]) : tr("No active sprint")}</h3>
           {board.sprint && (
             <div className="stat-tiles">
-              {[['todo', 'To Do'], ['inprogress', 'In Progress'], ['done', 'Done']].map(([k, label]) => (
+              {[['todo', tr("To Do")], ['inprogress', tr("In Progress")], ['done', tr("Done")]].map(([k, label]) => (
                 <div key={k} className={`stat-tile stat-${k}`}>
                   <div className="stat-label">{label}</div>
-                  <div className="stat-value">{cat[k].pts}<span className="stat-unit"> pts</span></div>
-                  <div className="muted small">{cat[k].n} issue{cat[k].n === 1 ? '' : 's'}</div>
+                  <div className="stat-value">{cat[k].pts}<span className="stat-unit"> {tr("pts")}</span></div>
+                  <div className="muted small">{cat[k].n} {tr("issue")}{cat[k].n === 1 ? '' : 's'}</div>
                 </div>
               ))}
             </div>
@@ -70,26 +71,26 @@ export default function Reports() {
 
       {project.projectTypeKey === 'scrum' && (
         <section className="report-card">
-          <h3>Velocity</h3>
-          <p className="muted small">Story points committed and completed in the last {velocity.sprints.length || 0} sprints.</p>
-          {velocity.sprints.length ? <VelocityChart sprints={velocity.sprints} /> : <p className="muted">Complete a sprint to see velocity.</p>}
+          <h3>{tr("Velocity")}</h3>
+          <p className="muted small">{tr("Story points committed and completed in the last")} {velocity.sprints.length || 0} {tr("sprints.")}</p>
+          {velocity.sprints.length ? <VelocityChart sprints={velocity.sprints} /> : <p className="muted">{tr("Complete a sprint to see velocity.")}</p>}
         </section>
       )}
 
       <FlowReports projectKey={projectKey} version={version} />
 
       <section className="report-card">
-        <h3>Workload</h3>
-        <p className="muted small">Unresolved issues by assignee.</p>
+        <h3>{tr("Workload")}</h3>
+        <p className="muted small">{tr("Unresolved issues by assignee.")}</p>
         <table className="table">
-          <thead><tr><th>Assignee</th><th className="num">Issues</th><th className="num">Story points</th><th /></tr></thead>
+          <thead><tr><th>{tr("Assignee")}</th><th className="num">{tr("Issues")}</th><th className="num">{tr("Story points")}</th><th /></tr></thead>
           <tbody>
             {workload.map((r) => (
               <tr key={r.user?.accountId ?? 'none'}>
-                <td><span className="cell-user"><Avatar user={r.user} size={22} /> {r.user?.displayName ?? 'Unassigned'}</span></td>
+                <td><span className="cell-user"><Avatar user={r.user} size={22} /> {r.user?.displayName ?? tr("Unassigned")}</span></td>
                 <td className="num">{r.n}</td>
                 <td className="num">{r.pts}</td>
-                <td><Link to={`/issues?jql=${encodeURIComponent(`project = ${projectKey} AND resolution = Unresolved AND ${r.user ? `assignee = "${r.user.emailAddress}"` : 'assignee is EMPTY'}`)}`}>View issues</Link></td>
+                <td><Link to={`/issues?jql=${encodeURIComponent(`project = ${projectKey} AND resolution = Unresolved AND ${r.user ? `assignee = "${r.user.emailAddress}"` : 'assignee is EMPTY'}`)}`}>{tr("View issues")}</Link></td>
               </tr>
             ))}
           </tbody>
@@ -117,32 +118,32 @@ function FlowReports({ projectKey, version }) {
   return (
     <>
       <div className="toolbar report-filters">
-        <div className="segmented" role="group" aria-label="Period">
-          {PERIODS.map(([d, label]) => <button key={d} type="button" className={days === d ? 'active' : ''} aria-pressed={days === d} onClick={() => setDays(d)}>{label}</button>)}
+        <div className="segmented" role="group" aria-label={tr("Period")}>
+          {PERIODS.map(([d, label]) => <button key={d} type="button" className={days === d ? 'active' : ''} aria-pressed={days === d} onClick={() => setDays(d)}>{tr(label)}</button>)}
         </div>
       </div>
       <ErrorBanner error={error} />
       <section className="report-card">
-        <h3>Cumulative flow</h3>
-        <p className="muted small">Issues in each stage at the end of each day, epics left out. A widening In Progress band means work is piling up.</p>
+        <h3>{tr("Cumulative flow")}</h3>
+        <p className="muted small">{tr("Issues in each stage at the end of each day, epics left out. A widening In Progress band means work is piling up.")}</p>
         {!cfd ? <Spinner /> : <CumulativeFlowChart data={cfd} />}
       </section>
       <section className="report-card">
         <div className="report-card-head">
-          <h3>Control chart</h3>
-          <div className="segmented" role="group" aria-label="Measure">
-            <button type="button" className={measure === 'cycle' ? 'active' : ''} aria-pressed={measure === 'cycle'} onClick={() => setMeasure('cycle')}>Cycle time</button>
-            <button type="button" className={measure === 'lead' ? 'active' : ''} aria-pressed={measure === 'lead'} onClick={() => setMeasure('lead')}>Lead time</button>
+          <h3>{tr("Control chart")}</h3>
+          <div className="segmented" role="group" aria-label={tr("Measure")}>
+            <button type="button" className={measure === 'cycle' ? 'active' : ''} aria-pressed={measure === 'cycle'} onClick={() => setMeasure('cycle')}>{tr("Cycle time")}</button>
+            <button type="button" className={measure === 'lead' ? 'active' : ''} aria-pressed={measure === 'lead'} onClick={() => setMeasure('lead')}>{tr("Lead time")}</button>
           </div>
         </div>
-        <p className="muted small">{measure === 'cycle' ? 'Cycle time: from when work first started to when the issue was resolved.' : 'Lead time: from when the issue was created to when it was resolved.'} Each dot is an issue resolved in the period.</p>
-        {!control ? <Spinner /> : !control.points.length ? <p className="muted">No issues were resolved in this period.</p> : (
+        <p className="muted small">{measure === 'cycle' ? tr("Cycle time: from when work first started to when the issue was resolved.") : tr("Lead time: from when the issue was created to when it was resolved.")} {tr("Each dot is an issue resolved in the period.")}</p>
+        {!control ? <Spinner /> : !control.points.length ? <p className="muted">{tr("No issues were resolved in this period.")}</p> : (
           <>
             <div className="stat-tiles stat-tiles-small">
-              <div className="stat-tile"><div className="stat-label">Issues</div><div className="stat-value">{st.count}</div></div>
-              <div className="stat-tile"><div className="stat-label">Average</div><div className="stat-value">{st.average}<span className="stat-unit"> days</span></div></div>
-              <div className="stat-tile"><div className="stat-label">Median</div><div className="stat-value">{st.median}<span className="stat-unit"> days</span></div></div>
-              <div className="stat-tile"><div className="stat-label">85% within</div><div className="stat-value">{st.p85}<span className="stat-unit"> days</span></div></div>
+              <div className="stat-tile"><div className="stat-label">{tr("Issues")}</div><div className="stat-value">{st.count}</div></div>
+              <div className="stat-tile"><div className="stat-label">{tr("Average")}</div><div className="stat-value">{st.average}<span className="stat-unit"> {tr("days")}</span></div></div>
+              <div className="stat-tile"><div className="stat-label">{tr("Median")}</div><div className="stat-value">{st.median}<span className="stat-unit"> {tr("days")}</span></div></div>
+              <div className="stat-tile"><div className="stat-label">{tr("85% within")}</div><div className="stat-value">{st.p85}<span className="stat-unit"> {tr("days")}</span></div></div>
             </div>
             <ControlChart data={control} measure={measure} />
           </>
@@ -153,8 +154,8 @@ function FlowReports({ projectKey, version }) {
 }
 
 const SERIES = [
-  { key: 'committed', label: 'Committed', cls: 'series-1' },
-  { key: 'completed', label: 'Completed', cls: 'series-2' },
+  { key: 'committed', get label() { return tr('Committed'); }, cls: 'series-1' },
+  { key: 'completed', get label() { return tr('Completed'); }, cls: 'series-2' },
 ];
 
 function VelocityChart({ sprints }) {
@@ -175,18 +176,18 @@ function VelocityChart({ sprints }) {
       <div className="chart-bar">
         <div className="legend">
           {SERIES.map((s) => <span key={s.key} className="legend-item"><span className={`legend-swatch ${s.cls}`} />{s.label}</span>)}
-          <span className="muted small">Average completed: {avg.toFixed(1)} pts</span>
+          <span className="muted small">{tr("Average completed:")} {avg.toFixed(1)} {tr("pts")}</span>
         </div>
-        <button className="link-btn small" onClick={() => setAsTable(!asTable)}>{asTable ? 'Show chart' : 'Show as table'}</button>
+        <button className="link-btn small" onClick={() => setAsTable(!asTable)}>{asTable ? tr("Show chart") : tr("Show as table")}</button>
       </div>
       {asTable ? (
         <table className="table">
-          <thead><tr><th>Sprint</th><th className="num">Committed</th><th className="num">Completed</th></tr></thead>
+          <thead><tr><th>{tr("Sprint")}</th><th className="num">{tr("Committed")}</th><th className="num">{tr("Completed")}</th></tr></thead>
           <tbody>{sprints.map((s) => <tr key={s.id}><td>{s.name}</td><td className="num">{s.committed}</td><td className="num">{s.completed}</td></tr>)}</tbody>
         </table>
       ) : (
         <div className="chart-area">
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Velocity chart">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("Velocity chart")}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="grid" />
@@ -216,7 +217,7 @@ function VelocityChart({ sprints }) {
           {hover != null && (
             <div className="tooltip" style={{ left: `${((pad.l + groupW * (hover + 0.5)) / W) * 100}%` }}>
               <strong>{sprints[hover].name}</strong>
-              {SERIES.map((ser) => <div key={ser.key}><span className={`legend-swatch ${ser.cls}`} />{ser.label}: {sprints[hover][ser.key]} pts</div>)}
+              {SERIES.map((ser) => <div key={ser.key}><span className={`legend-swatch ${ser.cls}`} />{ser.label}: {sprints[hover][ser.key]} {tr("pts")}</div>)}
             </div>
           )}
         </div>

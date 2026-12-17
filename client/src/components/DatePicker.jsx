@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useMenuPosition } from './Select.jsx';
+import { tr, locale } from '../i18n.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 /** 'YYYY-MM-DD' for a local date. */
@@ -45,7 +46,7 @@ export default function DatePicker({
   const grid = useRef(null);
   const pos = useMenuPosition(button, open, { minWidth: 292, maxHeight: 420, menu });
   const weekStart = useMemo(firstDayOfWeek, []);
-  const lang = typeof navigator === 'undefined' ? undefined : navigator.language;
+  const lang = locale(); // Trackr's language, in the browser's variant of it
   const minD = parseDay(min);
   const maxD = parseDay(max);
   const outOfRange = (d) => (minD && d < minD) || (maxD && d > maxD);
@@ -115,16 +116,16 @@ export default function DatePicker({
           <span className={`select-text${day ? '' : ' muted'}`}>{label}</span>
         </button>
         {clearable && day && !disabled && (
-          <button type="button" className="date-clear" aria-label={`Clear ${ariaLabel ?? 'date'}`} title="Clear" onClick={() => emit('')}><X size={14} /></button>
+          <button type="button" className="date-clear" aria-label={tr("Clear {0}", [ariaLabel ?? tr('date')])} title={tr("Clear")} onClick={() => emit('')}><X size={14} /></button>
         )}
       </span>
       {open && pos && createPortal(
-        <div ref={menu} className="labels-menu datepicker-menu" role="dialog" aria-label={ariaLabel ?? 'Choose a date'}
+        <div ref={menu} className="labels-menu datepicker-menu" role="dialog" aria-label={ariaLabel ?? tr("Choose a date")}
           style={{ position: 'fixed', ...pos, width: 292 }} onKeyDown={onMenuKey}>
           <div className="dp-head">
-            <button type="button" className="icon-btn" aria-label="Previous month" onClick={() => setFocus((f) => addMonths(f, -1))}><ChevronLeft size={18} /></button>
+            <button type="button" className="icon-btn" aria-label={tr("Previous month")} onClick={() => setFocus((f) => addMonths(f, -1))}><ChevronLeft size={18} /></button>
             <strong aria-live="polite">{focus.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</strong>
-            <button type="button" className="icon-btn" aria-label="Next month" onClick={() => setFocus((f) => addMonths(f, 1))}><ChevronRight size={18} /></button>
+            <button type="button" className="icon-btn" aria-label={tr("Next month")} onClick={() => setFocus((f) => addMonths(f, 1))}><ChevronRight size={18} /></button>
           </div>
           <div className="dp-grid" role="grid" ref={grid} onKeyDown={onGridKey}>
             <div className="dp-row" role="row">{weekdays.map((w) => <span key={w} role="columnheader" className="dp-weekday">{w}</span>)}</div>
@@ -148,16 +149,16 @@ export default function DatePicker({
             ))}
           </div>
           {time && (
-            <label className="dp-time">Time
-              <input value={clock} onChange={(e) => setClock(e.target.value)} placeholder="HH:MM" inputMode="numeric" maxLength={5}
+            <label className="dp-time">{tr("Time")}
+              <input value={clock} onChange={(e) => setClock(e.target.value)} placeholder={tr("HH:MM")} inputMode="numeric" maxLength={5}
                 aria-invalid={!/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); pick(focus); } }} />
             </label>
           )}
           <div className="dp-foot">
-            <button type="button" className="link-btn" onClick={() => { const t = new Date(); setFocus(t); if (time) setClock(`${pad(t.getHours())}:${pad(t.getMinutes())}`); else pick(t); }}>{time ? 'Now' : 'Today'}</button>
-            {clearable && day && <button type="button" className="link-btn" onClick={() => { emit(''); close(); }}>Clear</button>}
-            {time && <button type="button" className="btn btn-primary btn-sm dp-apply" disabled={!/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)} onClick={() => pick(focus)}>Apply</button>}
+            <button type="button" className="link-btn" onClick={() => { const t = new Date(); setFocus(t); if (time) setClock(`${pad(t.getHours())}:${pad(t.getMinutes())}`); else pick(t); }}>{time ? tr("Now") : tr("Today")}</button>
+            {clearable && day && <button type="button" className="link-btn" onClick={() => { emit(''); close(); }}>{tr("Clear")}</button>}
+            {time && <button type="button" className="btn btn-primary btn-sm dp-apply" disabled={!/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)} onClick={() => pick(focus)}>{tr("Apply")}</button>}
           </div>
         </div>,
         document.body,

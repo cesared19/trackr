@@ -4,6 +4,7 @@ import { KeyRound } from 'lucide-react';
 import { api, setToken } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner } from '../components/ui.jsx';
+import { tr } from '../i18n.js';
 
 /** Google's "G", as its sign-in branding asks for on a "Continue with Google" button. */
 export function GoogleMark({ size = 18 }) {
@@ -97,31 +98,31 @@ export default function Login() {
       <form className="login-card" onSubmit={submit}>
         <div className="login-logo">
           <svg width="40" height="40" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="var(--primary)" /><path d="M9 10h14M16 10v13" stroke="white" strokeWidth="3.5" strokeLinecap="round" /></svg>
-          <span>{cfg.siteName || 'Trackr'}</span>
+          <span>{cfg.siteName || tr("Trackr")}</span>
         </div>
-        <h1>{mode === 'login' ? 'Log in to continue' : cfg.hasUsers ? 'Sign up to continue' : 'Create the first admin account'}</h1>
+        <h1>{mode === 'login' ? tr("Log in to continue") : cfg.hasUsers ? tr("Sign up to continue") : tr("Create the first admin account")}</h1>
         <ErrorBanner error={error} />
         {mode === 'login' && cfg.sso.map((p) => (
           <button key={p.id} type="button" className="btn btn-block sso-btn" disabled={busy} onClick={() => sso(p.id)}>
-            <ProviderIcon id={p.id} /> Continue with {p.label}
+            <ProviderIcon id={p.id} /> {tr("Continue with")} {p.label}
           </button>
         ))}
-        {mode === 'login' && cfg.sso.length > 0 && passwordForm && <div className="login-or"><span>or</span></div>}
+        {mode === 'login' && cfg.sso.length > 0 && passwordForm && <div className="login-or"><span>{tr("or")}</span></div>}
         {passwordForm && (
           <>
-            {mode === 'register' && <input aria-label="Full name" placeholder="Full name" value={f.displayName} onChange={set('displayName')} required autoFocus />}
-            <input type="email" aria-label="Email" placeholder="Enter your email" value={f.email} onChange={set('email')} required autoFocus={mode === 'login' && !cfg.sso.length} autoComplete="username" />
-            <input type="password" aria-label="Password" placeholder={mode === 'login' ? 'Enter password' : 'Password (min. 8 characters)'} value={f.password} onChange={set('password')} required
+            {mode === 'register' && <input aria-label={tr("Full name")} placeholder={tr("Full name")} value={f.displayName} onChange={set('displayName')} required autoFocus />}
+            <input type="email" aria-label={tr("Email")} placeholder={tr("Enter your email")} value={f.email} onChange={set('email')} required autoFocus={mode === 'login' && !cfg.sso.length} autoComplete="username" />
+            <input type="password" aria-label={tr("Password")} placeholder={mode === 'login' ? tr("Enter password") : tr("Password (min. 8 characters)")} value={f.password} onChange={set('password')} required
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
-            <button className={`btn btn-block ${cfg.sso.length && mode === 'login' ? '' : 'btn-primary'}`} disabled={busy}>{mode === 'login' ? 'Log in' : 'Sign up'}</button>
+            <button className={`btn btn-block ${cfg.sso.length && mode === 'login' ? '' : 'btn-primary'}`} disabled={busy}>{mode === 'login' ? tr("Log in") : tr("Sign up")}</button>
           </>
         )}
         {ssoOnly && !showPassword && mode === 'login' && (
-          <button type="button" className="link-btn small" onClick={() => setShowPassword(true)}>Administrator? Log in with a password</button>
+          <button type="button" className="link-btn small" onClick={() => setShowPassword(true)}>{tr("Administrator? Log in with a password")}</button>
         )}
         {cfg.signupAllowed && cfg.hasUsers && (
           <button type="button" className="link-btn" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}>
-            {mode === 'login' ? 'Create an account' : 'Already have an account? Log in'}
+            {mode === 'login' ? tr("Create an account") : tr("Already have an account? Log in")}
           </button>
         )}
       </form>

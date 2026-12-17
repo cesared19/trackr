@@ -53,6 +53,7 @@ const SUITES = [
   ['invite', 'inviting guests and members by email'],
   ['email-in', 'issues and comments from incoming email'],
   ['stock', 'Stock (SparkStock) inside Trackr'],
+  ['lang', 'one language setting: Trackr, Stock and Insights in Spanish'],
   ['apps-nav', 'every menu page of Tests and Stock, and back to their home page'],
   ['search', 'the search palette: everything, as you type'],
   ['audit', 'the audit log: system-wide and per project, filters, CSV'],

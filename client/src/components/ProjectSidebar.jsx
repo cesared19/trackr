@@ -9,6 +9,7 @@ import { useApp } from '../App.jsx';
 import { ProjectAvatar } from './Layout.jsx';
 import { StarButton, STARRED_EVENT } from './StarButton.jsx';
 import { defaultFilters } from '../defaultFilters.js';
+import { tr } from '../i18n.js';
 
 const ICONS = {
   summary: LayoutGrid, timeline: ChartGantt, backlog: ListTodo, board: Kanban, calendar: CalendarDays, list: Rows3, reports: BarChart3,
@@ -16,7 +17,7 @@ const ICONS = {
 };
 const PATHS = { list: 'issues' };
 const STAR_ICONS = { project: FolderKanban, filter: Filter, dashboard: LayoutDashboard, page: FileText };
-const GROUPS = [['planning', 'Planning'], ['tools', 'Tools']];
+const GROUPS = [['planning', tr("Planning")], ['tools', tr("Tools")]];
 
 /**
  * A project's sidebar, as in Jira: planning (summary, timeline, backlog, board, calendar, list, reports, releases,
@@ -49,7 +50,7 @@ export default function ProjectSidebar({ project }) {
     return () => window.removeEventListener(STARRED_EVENT, again);
   }, [loadStarred]);
 
-  const label = (it) => (it.id === 'board' ? (project.projectTypeKey === 'scrum' ? 'Active sprint' : 'Kanban board') : it.label);
+  const label = (it) => (it.id === 'board' ? (project.projectTypeKey === 'scrum' ? tr('Active sprint') : tr('Kanban board')) : tr(it.label)); // the server's labels are dictionary entries
   const to = (it) => {
     if (it.id === 'docs' && data?.tools.docs) return `/wiki/spaces/${data.tools.docs.spaceKey}/overview`;
     return `/projects/${key}/${PATHS[it.id] ?? it.id}`;
@@ -64,7 +65,7 @@ export default function ProjectSidebar({ project }) {
 
   if (!data) {
     return (
-      <aside className="sidebar" aria-label="Project">
+      <aside className="sidebar" aria-label={tr("Project")}>
         <ProjectHead project={project} />
       </aside>
     );
@@ -99,7 +100,7 @@ export default function ProjectSidebar({ project }) {
   const heading = (g, title) => (
     <button type="button" className="sidebar-heading side-group-toggle" aria-expanded={!collapsed(g)} aria-controls={`side-${g}`}
       disabled={editing} onClick={() => toggleGroup(g)}>
-      {collapsed(g) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}{title}
+      {collapsed(g) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}{tr(title)}
     </button>
   );
   // Starred, in the person's own order (new stars go last)
@@ -125,31 +126,31 @@ export default function ProjectSidebar({ project }) {
     <div key={id} className={`side-edit-row${hiddenForMe(id) ? ' hidden-mine' : ''}${off ? ' off' : ''}`}>
       <div className="side-edit-name">{content}</div>
       <div className="side-edit-actions">
-        <button type="button" className="icon-btn" aria-label={`Move ${typeof content === 'string' ? content : id} up`} onClick={() => move(ids, id, -1)} disabled={ids.indexOf(id) === 0}><ArrowUp size={14} /></button>
-        <button type="button" className="icon-btn" aria-label={`Move ${typeof content === 'string' ? content : id} down`} onClick={() => move(ids, id, 1)} disabled={ids.indexOf(id) === ids.length - 1}><ArrowDown size={14} /></button>
-        <button type="button" className="icon-btn" aria-pressed={!hiddenForMe(id)} aria-label={`${hiddenForMe(id) ? 'Show' : 'Hide'} ${typeof content === 'string' ? content : id} for me`}
-          title={hiddenForMe(id) ? 'Hidden for you: show it' : 'Hide it for you'} onClick={() => toggleMine(id)}>{hiddenForMe(id) ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+        <button type="button" className="icon-btn" aria-label={tr("Move {0} up", [typeof content === 'string' ? content : id])} onClick={() => move(ids, id, -1)} disabled={ids.indexOf(id) === 0}><ArrowUp size={14} /></button>
+        <button type="button" className="icon-btn" aria-label={tr("Move {0} down", [typeof content === 'string' ? content : id])} onClick={() => move(ids, id, 1)} disabled={ids.indexOf(id) === ids.length - 1}><ArrowDown size={14} /></button>
+        <button type="button" className="icon-btn" aria-pressed={!hiddenForMe(id)} aria-label={(hiddenForMe(id) ? tr('Show {0} for me', [typeof content === 'string' ? content : id]) : tr('Hide {0} for me', [typeof content === 'string' ? content : id]))}
+          title={hiddenForMe(id) ? tr("Hidden for you: show it") : tr("Hide it for you")} onClick={() => toggleMine(id)}>{hiddenForMe(id) ? <EyeOff size={14} /> : <Eye size={14} />}</button>
         {removable}
       </div>
     </div>
   );
 
   return (
-    <aside className={`sidebar${editing ? ' customizing' : ''}`} aria-label="Project">
+    <aside className={`sidebar${editing ? ' customizing' : ''}`} aria-label={tr("Project")}>
       <ProjectHead project={project} starred={starred?.some((x) => x.kind === 'project' && x.id === key)} />
       {error && <div className="side-error" role="alert">{error}</div>}
       {starred && (
-        <div className="side-group" role="group" aria-label="Starred">
+        <div className="side-group" role="group" aria-label={tr("Starred")}>
           {heading('starred', 'Starred')}
           <div id="side-starred" className="side-group-items" hidden={collapsed('starred')}>
-            {!starred.length && <p className="muted small side-empty">Star a project, filter, dashboard or Docs page to keep it here.</p>}
+            {!starred.length && <p className="muted small side-empty">{tr("Star a project, filter, dashboard or Docs page to keep it here.")}</p>}
             {starredSorted.map((it, i) => (editing ? (
               <div key={starRef(it)} className="side-edit-row">
                 <div className="side-edit-name">{it.name}</div>
                 <div className="side-edit-actions">
-                  <button type="button" className="icon-btn" aria-label={`Move ${it.name} up`} onClick={() => moveStar(it, -1)} disabled={i === 0}><ArrowUp size={14} /></button>
-                  <button type="button" className="icon-btn" aria-label={`Move ${it.name} down`} onClick={() => moveStar(it, 1)} disabled={i === starredSorted.length - 1}><ArrowDown size={14} /></button>
-                  <button type="button" className="icon-btn" aria-label={`Unstar ${it.name}`} title="Unstar: take it out of Starred" onClick={() => unstar(it)}><StarOff size={14} /></button>
+                  <button type="button" className="icon-btn" aria-label={tr("Move {0} up", [it.name])} onClick={() => moveStar(it, -1)} disabled={i === 0}><ArrowUp size={14} /></button>
+                  <button type="button" className="icon-btn" aria-label={tr("Move {0} down", [it.name])} onClick={() => moveStar(it, 1)} disabled={i === starredSorted.length - 1}><ArrowDown size={14} /></button>
+                  <button type="button" className="icon-btn" aria-label={tr("Unstar {0}", [it.name])} title={tr("Unstar: take it out of Starred")} onClick={() => unstar(it)}><StarOff size={14} /></button>
                 </div>
               </div>
             ) : <StarredLink key={starRef(it)} item={it} here={key} />))}
@@ -175,9 +176,9 @@ export default function ProjectSidebar({ project }) {
                 off: offForProject(it.id),
                 removable: data.canEdit && (
                   <button type="button" className={`icon-btn side-project-toggle${offForProject(it.id) ? '' : ' on'}`} aria-pressed={!offForProject(it.id)}
-                    aria-label={`${offForProject(it.id) ? 'Turn on' : 'Turn off'} ${label(it)} for the project`}
-                    title={offForProject(it.id) ? 'Off for everyone in the project: turn it on' : 'On for the project: turn it off for everyone'}
-                    onClick={() => toggleProject(it.id)}>{offForProject(it.id) ? 'Off' : 'On'}</button>
+                    aria-label={(offForProject(it.id) ? tr('Turn on {0} for the project', [label(it)]) : tr('Turn off {0} for the project', [label(it)]))}
+                    title={offForProject(it.id) ? tr("Off for everyone in the project: turn it on") : tr("On for the project: turn it off for everyone")}
+                    onClick={() => toggleProject(it.id)}>{offForProject(it.id) ? tr("Off") : tr("On")}</button>
                 ),
               });
             })}
@@ -186,32 +187,32 @@ export default function ProjectSidebar({ project }) {
         );
       })}
       {(shortcuts.length > 0 || data.canEdit) && (
-        <div className="side-group" role="group" aria-label="Shortcuts">
+        <div className="side-group" role="group" aria-label={tr("Shortcuts")}>
           {heading('shortcuts', 'Shortcuts')}
           <div id="side-shortcuts" className="side-group-items" hidden={collapsed('shortcuts')}>
           {shortcuts.filter((s) => editing || !hiddenForMe(s.sid)).map((s) => (editing
             ? row(s.sid, shortcuts.map((x) => x.sid), s.name, {
-              removable: data.canEdit && <button type="button" className="icon-btn" aria-label={`Remove the shortcut ${s.name}`} onClick={() => saveProject({ shortcuts: data.project.shortcuts.filter((x) => x.id !== s.id) })}><Trash2 size={14} /></button>,
+              removable: data.canEdit && <button type="button" className="icon-btn" aria-label={tr("Remove the shortcut {0}", [s.name])} onClick={() => saveProject({ shortcuts: data.project.shortcuts.filter((x) => x.id !== s.id) })}><Trash2 size={14} /></button>,
             })
             : <ShortcutLink key={s.id} shortcut={s} />))}
-          {data.canEdit && !adding && <button type="button" className="side-link side-add" onClick={() => setAdding(true)}><span className="side-icon"><Plus size={17} /></span>Add shortcut</button>}
+          {data.canEdit && !adding && <button type="button" className="side-link side-add" onClick={() => setAdding(true)}><span className="side-icon"><Plus size={17} /></span>{tr("Add shortcut")}</button>}
           {adding && <AddShortcut onCancel={() => setAdding(false)} onAdd={async (sc) => { if (await saveProject({ shortcuts: [...data.project.shortcuts, sc] })) setAdding(false); }} />}
           </div>
         </div>
       )}
-      <div className="sidebar-heading">Settings</div>
-      <SideLink to={`/projects/${key}/settings`} Icon={Settings}>Project settings</SideLink>
+      <div className="sidebar-heading">{tr("Settings")}</div>
+      <SideLink to={`/projects/${key}/settings`} Icon={Settings}>{tr("Project settings")}</SideLink>
       <div className="side-foot">
         {editing ? (
           <>
-            <button type="button" className="btn btn-primary btn-small" onClick={() => setEditing(false)}>Done</button>
-            <button type="button" className="btn btn-subtle btn-small" onClick={() => savePersonal({ order: [], hidden: [], collapsed: [], expanded: [], starOrder: [] })}>Reset mine</button>
+            <button type="button" className="btn btn-primary btn-small" onClick={() => setEditing(false)}>{tr("Done")}</button>
+            <button type="button" className="btn btn-subtle btn-small" onClick={() => savePersonal({ order: [], hidden: [], collapsed: [], expanded: [], starOrder: [] })}>{tr("Reset mine")}</button>
           </>
         ) : (
-          <button type="button" className="side-link side-customize" onClick={() => setEditing(true)}><span className="side-icon"><SlidersHorizontal size={16} /></span>Customize sidebar</button>
+          <button type="button" className="side-link side-customize" onClick={() => setEditing(true)}><span className="side-icon"><SlidersHorizontal size={16} /></span>{tr("Customize sidebar")}</button>
         )}
       </div>
-      {editing && <p className="muted small side-help">Order and hide items for yourself.{data.canEdit ? ' On and Off change them for everyone in the project.' : ''}</p>}
+      {editing && <p className="muted small side-help">{tr("Order and hide items for yourself.")}{data.canEdit ? tr(" On and Off change them for everyone in the project.") : ''}</p>}
     </aside>
   );
 }
@@ -222,7 +223,7 @@ function ProjectHead({ project, starred }) {
       <ProjectAvatar project={project} size={32} />
       <div className="sidebar-project-text">
         <div className="sidebar-project-name" title={project.name}>{project.name}</div>
-        <div className="muted small">{project.projectTypeKey === 'scrum' ? 'Scrum project' : 'Kanban project'}</div>
+        <div className="muted small">{project.projectTypeKey === 'scrum' ? tr("Scrum project") : tr("Kanban project")}</div>
       </div>
       {starred !== undefined && <StarButton kind="project" id={project.key} name={project.name} starred={starred} />}
     </div>
@@ -246,18 +247,18 @@ function FiltersItem({ projectKey, open, onToggle, starred }) {
   return (
     <>
       <button type="button" className={`side-link side-expand${open ? ' open' : ''}`} aria-expanded={open} aria-controls="side-filters-list" onClick={onToggle}>
-        <span className="side-icon"><Filter size={17} /></span>Filters
+        <span className="side-icon"><Filter size={17} /></span>{tr("Filters")}
         <span className="side-expand-chevron">{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>
       </button>
-      <Link to={`/projects/${projectKey}/filters`} className="side-link side-phone-only"><span className="side-icon"><Filter size={17} /></span>Filters</Link>
-      <div id="side-filters-list" className="side-sub" hidden={!open} role="group" aria-label="Filters">
-        <div className="side-sub-heading" role="heading" aria-level={3}>Starred</div>
+      <Link to={`/projects/${projectKey}/filters`} className="side-link side-phone-only"><span className="side-icon"><Filter size={17} /></span>{tr("Filters")}</Link>
+      <div id="side-filters-list" className="side-sub" hidden={!open} role="group" aria-label={tr("Filters")}>
+        <div className="side-sub-heading" role="heading" aria-level={3}>{tr("Starred")}</div>
         {starred.length ? starred.map((f) => sub(f.url, f.name, { title: f.project && f.project.key !== projectKey ? `${f.name} · ${f.project.key}` : f.name, icon: Star, starredIcon: true, className: ' starred' }))
-          : <p className="muted small side-sub-empty">Star a filter to see it here.</p>}
-        <div className="side-sub-heading" role="heading" aria-level={3}>Default filters</div>
+          : <p className="muted small side-sub-empty">{tr("Star a filter to see it here.")}</p>}
+        <div className="side-sub-heading" role="heading" aria-level={3}>{tr("Default filters")}</div>
         {defaultFilters(projectKey).map((f) => sub(f.url, f.name, { title: f.jql }))}
         <div className="side-sub-sep" />
-        {sub(`/projects/${projectKey}/filters`, 'View all filters', { icon: ArrowRight, className: ' side-sub-all' })}
+        {sub(`/projects/${projectKey}/filters`, tr('View all filters'), { icon: ArrowRight, className: ' side-sub-all' })}
       </div>
     </>
   );
@@ -300,11 +301,11 @@ function AddShortcut({ onAdd, onCancel }) {
   const [url, setUrl] = useState('');
   return (
     <form className="side-shortcut-form" onSubmit={(e) => { e.preventDefault(); if (name.trim() && url.trim()) onAdd({ name: name.trim(), url: url.trim() }); }}>
-      <input aria-label="Shortcut name" placeholder="Name, e.g. Repository" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-      <input aria-label="Shortcut address" placeholder="https://… or /wiki/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <input aria-label={tr("Shortcut name")} placeholder={tr("Name, e.g. Repository")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <input aria-label={tr("Shortcut address")} placeholder="https://… or /wiki/…" value={url} onChange={(e) => setUrl(e.target.value)} />
       <div className="btn-row">
-        <button type="submit" className="btn btn-primary btn-small">Add</button>
-        <button type="button" className="btn btn-subtle btn-small" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary btn-small">{tr("Add")}</button>
+        <button type="button" className="btn btn-subtle btn-small" onClick={onCancel}>{tr("Cancel")}</button>
       </div>
     </form>
   );

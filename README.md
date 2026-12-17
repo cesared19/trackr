@@ -67,7 +67,7 @@ Trackr works the way Jira does, so anyone who has used Jira can find their way a
 | Confluence REST API | `/wiki/rest/api` (v1: `content`, `content/{id}/child/attachment`, `label`, `space`, `search?cql=` with `type`, `space`, `title ~`, `text ~`, `label`, `ancestor`, `parent`, `creator`, `lastmodified`, `AND/OR/NOT`, `ORDER BY`) and `/wiki/api/v2` (`pages`, `spaces`, `children`, `attachments`, `labels`, `versions`, comments). Bodies in Confluence storage format, converted both ways (panels, status, Jira issue and JQL macros, code, expand, task lists, images, page links). Sign in with the email and a Trackr API token, as for Jira, so co-bord's Confluence export and other Confluence tools work with Trackr's address |
 | Jira Cloud REST v3 | `/rest/api/3` with ADF descriptions and comments, `accountId`s, `search/jql` with `nextPageToken`, `createmeta`, `mypermissions`, remote links, `customfield_10016` (story points) and `customfield_10020` (sprint), and the Agile API paging co-bord and ProDash use |
 | People | Admin and member roles, add/deactivate users, profile and password |
-| Language | Avatar → Profile → **Language**: English or Español, per person. Stock and Insights follow it (they have no language switches of their own inside Trackr); Trackr's other screens are in English |
+| Language | Avatar → Profile → **Language**: English or Español, per person. The whole web app follows it (menus, pages, dates, messages from the server), and so do Stock and Insights, which have no language switches of their own inside Trackr. Names people give things (projects, statuses they add, issues, pages) stay as written. Whiteboards and Tests are in English, and emails are sent in English |
 | User types | ⚙ → **System settings → User types**: choose which parts of Trackr each kind of person sees (Your work, Projects and issues, Create issues, Boards and backlog, Filters, Reports, Insights, Dashboards, Docs, Whiteboards, Tests, People), then give people a type in **People**. Trackr on the web and in the apps only loads those parts for them, so their menus and downloads stay small. Starts with Full access (the default), Stakeholder and Tester as examples. Admins always see everything |
 | Moving from Jira | ⚙ → **System settings → Import from Jira**: upload Jira's CSV export, check the preview, import. Keeps issue keys, epics and sub-tasks, sprints, comments with authors and dates, labels, story points, watchers and dates, and components, versions, severity, environment, flag, estimates, work log and issue links. Re-import with **Fill in fields on issues already in Trackr** to add these to issues imported earlier |
 | REST API | `/rest/api/2/...` and `/rest/agile/1.0/...` with Jira-shaped JSON (`{ key, fields: {...} }`) and `{ errorMessages: [] }` errors |
@@ -440,7 +440,9 @@ trackr/
 │       │                   Whiteboards, Insights, People, Filters; ProjectPages (Summary, Calendar, project tools)
 │       ├── docs/           Docs UI: TipTap editor and its blocks, space tree, page view, history, search
 │       ├── insights/       ProDash's dashboard UI
-│       └── components/     Layout (header), ProjectSidebar, IssueDetail, CreateIssueModal, UI kit
+│       ├── components/     Layout (header), ProjectSidebar, IssueDetail, CreateIssueModal, UI kit
+│       ├── i18n.js         tr(): every text in the web app, in the person's language
+│       └── locales/es.js   the Spanish dictionary (English text → Spanish); scripts/i18n-check.mjs lists what's missing
 ├── cobord/                 co-bord (server: Fastify + Yjs on Postgres or embedded PGlite; client built for /cobord/)
 ├── sparkytc/               SparkyTC (service: Spring Boot + Kotlin on PostgreSQL; client: React Router, built for /sparkytc/)
 ├── sparkstock/             SparkStock (service: Spring Boot + Kotlin, its database in SparkyTC's PostgreSQL; client: Remix, built for /sparkstock/)

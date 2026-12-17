@@ -5,9 +5,10 @@ import { useApp } from '../App.jsx';
 import { ErrorBanner, Modal } from './ui.jsx';
 import Select from './Select.jsx';
 import ChipPicker from './ChipPicker.jsx';
+import { tr, locale } from '../i18n.js';
 
-const ROLES = [['viewer', 'Viewer'], ['member', 'Member'], ['admin', 'Admin']];
-const SPACE_ROLES = [['viewer', 'Viewer'], ['editor', 'Editor'], ['admin', 'Admin']];
+const ROLES = [['viewer', tr("Viewer")], ['member', tr("Member")], ['admin', tr("Admin")]];
+const SPACE_ROLES = [['viewer', tr("Viewer")], ['editor', tr("Editor")], ['admin', tr("Admin")]];
 
 /**
  * Invite people by email, as members or guests, with what they'll get: roles in projects, groups and (admins) a user
@@ -50,23 +51,23 @@ export default function InviteModal({ onClose, onDone, project, space }) {
 
   if (result) {
     return (
-      <Modal title="Invitations sent" onClose={onClose} width={560} footer={<><span className="spacer" /><button className="btn btn-primary" onClick={onClose}>Done</button></>}>
+      <Modal title={tr("Invitations sent")} onClose={onClose} width={560} footer={<><span className="spacer" /><button className="btn btn-primary" onClick={onClose}>{tr("Done")}</button></>}>
         <div className="form">
-          <p>{result.sent.length === 1 ? `${result.sent[0].email} was invited.` : `${result.sent.length} people were invited.`}
-            {' '}{result.emailConfigured ? 'They get an email with a link to join (valid for 7 days).' : "Email isn't set up on this server, so send them their link yourself."}</p>
+          <p>{result.sent.length === 1 ? tr("{0} was invited.", [result.sent[0].email]) : tr("{0} people were invited.", [result.sent.length])}
+            {' '}{result.emailConfigured ? tr("They get an email with a link to join (valid for 7 days).") : tr("Email isn't set up on this server, so send them their link yourself.")}</p>
           {result.sent.some((s) => s.link) && (
             <div className="invite-links">
               {result.sent.map((s) => s.link && (
                 <div key={s.id} className="copy-field">
-                  <input readOnly value={s.link} aria-label={`Invitation link for ${s.email}`} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="btn" aria-label={`Copy the link for ${s.email}`} onClick={() => { navigator.clipboard?.writeText(s.link); toast('Copied'); }}><Copy size={15} /></button>
+                  <input readOnly value={s.link} aria-label={tr("Invitation link for {0}", [s.email])} onFocus={(e) => e.target.select()} />
+                  <button type="button" className="btn" aria-label={tr("Copy the link for {0}", [s.email])} onClick={() => { navigator.clipboard?.writeText(s.link); toast(tr("Copied")); }}><Copy size={15} /></button>
                 </div>
               ))}
-              <p className="muted small">Each link lets one person make an account with the access above. Share it only with them.</p>
+              <p className="muted small">{tr("Each link lets one person make an account with the access above. Share it only with them.")}</p>
             </div>
           )}
           {result.skipped.length > 0 && (
-            <div className="banner">Not invited: {result.skipped.map((s) => `${s.email} (${s.reason})`).join('; ')}.</div>
+            <div className="banner">{tr("Not invited:")} {result.skipped.map((s) => `${s.email} (${s.reason})`).join('; ')}.</div>
           )}
         </div>
       </Modal>
@@ -74,71 +75,71 @@ export default function InviteModal({ onClose, onDone, project, space }) {
   }
 
   return (
-    <Modal title="Invite people" onClose={onClose} width={600}
-      footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>Cancel</button><button className="btn btn-primary" form="invite-form" disabled={busy}>Send invitations</button></>}>
+    <Modal title={tr("Invite people")} onClose={onClose} width={600}
+      footer={<><span className="spacer" /><button className="btn btn-subtle" onClick={onClose}>{tr("Cancel")}</button><button className="btn btn-primary" form="invite-form" disabled={busy}>{tr("Send invitations")}</button></>}>
       <form id="invite-form" className="form" onSubmit={submit}>
         <ErrorBanner error={error} />
-        <label>Email addresses
-          <textarea rows={2} value={f.emails} onChange={(e) => setF({ ...f, emails: e.target.value })} placeholder="ana@partner.com, luis@partner.com" required autoFocus />
-          <span className="muted small">Separate several with commas or new lines.</span>
+        <label>{tr("Email addresses")}
+          <textarea rows={2} value={f.emails} onChange={(e) => setF({ ...f, emails: e.target.value })} placeholder={tr("ana@partner.com, luis@partner.com")} required autoFocus />
+          <span className="muted small">{tr("Separate several with commas or new lines.")}</span>
         </label>
         <fieldset className="share-choice">
-          <legend>Invite them as</legend>
+          <legend>{tr("Invite them as")}</legend>
           <label className="radio"><input type="radio" name="kind" checked={f.kind === 'guest'} onChange={() => setF({ ...f, kind: 'guest' })} />
-            <span><strong>Guests</strong> <span className="muted small">only see the projects, spaces and groups below; for people outside your organization</span></span></label>
+            <span><strong>{tr("Guests")}</strong> <span className="muted small">{tr("only see the projects, spaces and groups below; for people outside your organization")}</span></span></label>
           <label className="radio"><input type="radio" name="kind" checked={f.kind === 'member'} disabled={!isAdmin} onChange={() => setF({ ...f, kind: 'member' })} />
-            <span><strong>Members</strong> <span className="muted small">{isAdmin ? 'like everyone else: also every open project' : 'only Trackr admins invite members'}</span></span></label>
+            <span><strong>{tr("Members")}</strong> <span className="muted small">{isAdmin ? tr("like everyone else: also every open project") : tr("only Trackr admins invite members")}</span></span></label>
         </fieldset>
         <div>
-          <div className="small strong">Projects</div>
+          <div className="small strong">{tr("Projects")}</div>
           {f.projects.map((p, i) => (
             <div key={i} className="invite-project">
-              <Select value={p.key} onChange={(e) => setProject(i, { key: e.target.value })} aria-label="Project" searchable={mine.length > 6}>
-                <option value="">Choose a project…</option>
+              <Select value={p.key} onChange={(e) => setProject(i, { key: e.target.value })} aria-label={tr("Project")} searchable={mine.length > 6}>
+                <option value="">{tr("Choose a project…")}</option>
                 {mine.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
               </Select>
-              <Select value={p.role} onChange={(e) => setProject(i, { role: e.target.value })} aria-label={`Role in ${p.key || 'the project'}`}>
+              <Select value={p.role} onChange={(e) => setProject(i, { role: e.target.value })} aria-label={tr("Role in {0}", [p.key || tr('the project')])}>
                 {ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </Select>
-              <button type="button" className="icon-btn" aria-label="Remove this project" onClick={() => setF({ ...f, projects: f.projects.filter((_, n) => n !== i) })}><X size={16} /></button>
+              <button type="button" className="icon-btn" aria-label={tr("Remove this project")} onClick={() => setF({ ...f, projects: f.projects.filter((_, n) => n !== i) })}><X size={16} /></button>
             </div>
           ))}
-          <button type="button" className="link-btn small" onClick={() => setF({ ...f, projects: [...f.projects, { key: '', role: 'member' }] })}><Plus size={14} /> Add a project</button>
+          <button type="button" className="link-btn small" onClick={() => setF({ ...f, projects: [...f.projects, { key: '', role: 'member' }] })}><Plus size={14} /> {tr("Add a project")}</button>
         </div>
         {(mySpaces.length > 0 || f.spaces.length > 0) && (
           <div>
-            <div className="small strong">Docs spaces</div>
+            <div className="small strong">{tr("Docs spaces")}</div>
             {f.spaces.map((p, i) => (
               <div key={i} className="invite-project">
-                <Select value={p.key} onChange={(e) => setSpace(i, { key: e.target.value })} aria-label="Space" searchable={mySpaces.length > 6}>
-                  <option value="">Choose a space…</option>
+                <Select value={p.key} onChange={(e) => setSpace(i, { key: e.target.value })} aria-label={tr("Space")} searchable={mySpaces.length > 6}>
+                  <option value="">{tr("Choose a space…")}</option>
                   {mySpaces.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
                 </Select>
-                <Select value={p.role} onChange={(e) => setSpace(i, { role: e.target.value })} aria-label={`Role in ${p.key || 'the space'}`}>
+                <Select value={p.role} onChange={(e) => setSpace(i, { role: e.target.value })} aria-label={tr("Role in {0}", [p.key || tr('the space')])}>
                   {SPACE_ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </Select>
-                <button type="button" className="icon-btn" aria-label="Remove this space" onClick={() => setF({ ...f, spaces: f.spaces.filter((_, n) => n !== i) })}><X size={16} /></button>
+                <button type="button" className="icon-btn" aria-label={tr("Remove this space")} onClick={() => setF({ ...f, spaces: f.spaces.filter((_, n) => n !== i) })}><X size={16} /></button>
               </div>
             ))}
-            <button type="button" className="link-btn small" onClick={() => setF({ ...f, spaces: [...f.spaces, { key: '', role: 'editor' }] })}><Plus size={14} /> Add a space</button>
+            <button type="button" className="link-btn small" onClick={() => setF({ ...f, spaces: [...f.spaces, { key: '', role: 'editor' }] })}><Plus size={14} /> {tr("Add a space")}</button>
           </div>
         )}
         {isAdmin && groups.length > 0 && (
-          <label htmlFor="invite-groups">Groups
-            <ChipPicker id="invite-groups" placeholder="Add a team or group…" value={f.groupIds} onChange={(v) => setF({ ...f, groupIds: v })}
+          <label htmlFor="invite-groups">{tr("Groups")}
+            <ChipPicker id="invite-groups" placeholder={tr("Add a team or group…")} value={f.groupIds} onChange={(v) => setF({ ...f, groupIds: v })}
               options={groups.map((g) => ({ value: g.id, label: g.path.length ? `${g.name} (${g.path.join(' › ')})` : g.name }))} />
           </label>
         )}
         {isAdmin && (
-          <label>User type
-            <Select value={f.userTypeId} onChange={(e) => setF({ ...f, userTypeId: e.target.value })} aria-label="User type">
-              <option value="">{f.kind === 'guest' ? 'Guest (issues, boards and docs)' : 'The default user type'}</option>
-              {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <label>{tr("User type")}
+            <Select value={f.userTypeId} onChange={(e) => setF({ ...f, userTypeId: e.target.value })} aria-label={tr("User type")}>
+              <option value="">{f.kind === 'guest' ? tr("Guest (issues, boards and docs)") : tr("The default user type")}</option>
+              {types.map((t) => <option key={t.id} value={t.id}>{tr(t.name)}</option>)}
             </Select>
-            <span className="muted small">Which parts of Trackr they see; their projects and groups decide which work.</span>
+            <span className="muted small">{tr("Which parts of Trackr they see; their projects and groups decide which work.")}</span>
           </label>
         )}
-        <label>Message <span className="muted small">(optional, in the email)</span>
+        <label>{tr("Message")} <span className="muted small">{tr("(optional, in the email)")}</span>
           <textarea rows={2} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={1000} />
         </label>
       </form>
@@ -155,25 +156,25 @@ export function PendingInvitations({ refresh, project, space }) {
   if (!list?.length) return null;
   return (
     <section className="invitations">
-      <h2>Invitations</h2>
+      <h2>{tr("Invitations")}</h2>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Email</th><th>As</th><th>Gives</th><th>Invited by</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{tr("Email")}</th><th>{tr("As")}</th><th>{tr("Gives")}</th><th>{tr("Invited by")}</th><th>{tr("Status")}</th><th /></tr></thead>
           <tbody>
             {list.map((i) => (
               <tr key={i.id}>
                 <td>{i.email}</td>
-                <td>{i.kind === 'guest' ? <span className="signin-chip">Guest</span> : 'Member'}</td>
+                <td>{i.kind === 'guest' ? <span className="signin-chip">{tr("Guest")}</span> : tr("Member")}</td>
                 <td className="small">{[...i.projects.map((p) => `${p.key} (${p.role})`), ...(i.spaces ?? []).map((p) => `${p.name} space (${p.role})`), ...i.groups.map((g) => g.name)].join(', ') || '—'}</td>
                 <td className="small">{i.invitedBy?.displayName}</td>
-                <td className="small">{i.status === 'expired' ? <span className="danger-text">Expired</span> : `Until ${new Date(i.expires).toLocaleDateString()}`}</td>
+                <td className="small">{i.status === 'expired' ? <span className="danger-text">{tr("Expired")}</span> : tr("Until {0}", [new Date(i.expires).toLocaleDateString(locale())])}</td>
                 <td className="nowrap">{i.canManage && (<>
                   <button className="link-btn" onClick={async () => {
                     const r = await api.resendInvitation(i.id);
-                    if (r.link) { navigator.clipboard?.writeText(r.link); toast('Sent again; the new link is copied', 'success'); } else toast('Sent again', 'success');
+                    if (r.link) { navigator.clipboard?.writeText(r.link); toast(tr("Sent again; the new link is copied"), 'success'); } else toast(tr("Sent again"), 'success');
                     load();
-                  }}>Resend</button>{' · '}
-                  <button className="link-btn danger" onClick={async () => { if (confirm(`Withdraw the invitation for ${i.email}?`)) { await api.withdrawInvitation(i.id); load(); } }}>Withdraw</button>
+                  }}>{tr("Resend")}</button>{' · '}
+                  <button className="link-btn danger" onClick={async () => { if (confirm(tr("Withdraw the invitation for {0}?", [i.email]))) { await api.withdrawInvitation(i.id); load(); } }}>{tr("Withdraw")}</button>
                 </>)}</td>
               </tr>
             ))}
