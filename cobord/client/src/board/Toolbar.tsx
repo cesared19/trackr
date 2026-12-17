@@ -27,6 +27,7 @@ import { shapePath } from './geometry'
 import { UPLOAD_ACCEPT } from './upload'
 import type { InkSettings } from './ink'
 import { INK_COLORS, INK_WIDTHS, type InkMode, SHAPES, type ShapeKind, type Tool } from './types'
+import { named } from '../lib/trackr'
 
 const panel = 'rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900'
 
@@ -313,7 +314,8 @@ function MediaMenu({
 				<ImagePlus size={19} />
 			</ToolButton>
 			{open && (
-				<div className={`${panel} absolute top-0 left-12 w-72 space-y-3 p-3`}>
+				// centred on its button and scrolling when the window is short, so the last choices aren't cut off
+				<div className={`${panel} absolute top-1/2 left-12 max-h-[calc(100vh-6rem)] w-72 -translate-y-1/2 space-y-3 overflow-y-auto p-3`}>
 					<button
 						type="button"
 						onClick={() => fileRef.current?.click()}
@@ -371,7 +373,7 @@ function MediaMenu({
 						<p className="text-xs text-gray-500">
 							YouTube, Google Drive, Vimeo, TikTok, an Instagram or Facebook post or video, or a Spotify playlist, album or track, or a link
 							to an image, a video, audio or a PDF. Drive files play for people who can open them in Google Drive.
-							{confluence ? ' Confluence page addresses show the page.' : ''}
+							{confluence ? named(" Confluence page addresses show the page.") : ''}
 						</p>
 					</form>
 					{confluence && <ConfluenceSearch picker={confluence} onPicked={() => setOpen(false)} />}
@@ -517,7 +519,7 @@ function ConfluenceSearch({ picker, onPicked }: { picker: ConfluencePicker; onPi
 	return (
 		<div className="space-y-1.5 border-t border-gray-200 pt-3 dark:border-gray-700">
 			<label htmlFor="confluence-search" className="block text-sm font-medium">
-				Confluence page
+				{named("Confluence page")}
 			</label>
 			<input
 				id="confluence-search"
@@ -686,7 +688,7 @@ function JiraBoardSearch({ picker, onPicked }: { picker: JiraBoardPicker; onPick
 	return (
 		<div className="space-y-1.5 border-t border-gray-200 pt-3 dark:border-gray-700">
 			<label htmlFor="jira-board-search" className="block text-sm font-medium">
-				Jira board as a Kanban
+				{named("Jira board as a Kanban")}
 			</label>
 			<input
 				id="jira-board-search"

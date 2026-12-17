@@ -7,6 +7,7 @@ import type { ElementMap } from './geometry'
 import { canWriteSparky, type SparkyInfo, sparkyHref } from './sparky'
 import type { BoardStore } from './store'
 import type { SparkyLink } from './types'
+import { named } from '../lib/trackr'
 
 interface GenerateResult {
 	/** Old test cases of this flow archived now, and why archiving didn't work, if it didn't. */
@@ -177,8 +178,7 @@ export function GenerateTestsDialog({
 					</p>
 					{cantUpdate && (
 						<p className="rounded-md bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-							Updating the test cases already there with the flow's current steps needs SparkyTC 2.7.0 or later. They were left as they
-							were.
+							{named("Updating the test cases already there with the flow's current steps needs SparkyTC 2.7.0 or later. They were left as they were.")}
 						</p>
 					)}
 					{done.archiveError && (
@@ -273,7 +273,7 @@ export function GenerateTestsDialog({
 				</div>
 
 				<label className="block">
-					<span className="mb-1 block font-medium">Section in SparkyTC</span>
+					<span className="mb-1 block font-medium">{named("Section in SparkyTC")}</span>
 					<input
 						value={section ?? defaultSection}
 						onChange={(e) => setSection(e.target.value)}
@@ -306,8 +306,7 @@ export function GenerateTestsDialog({
 				</label>
 				{!canWrite && (
 					<p className="rounded-md bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-						The SparkyTC token of this project can only read. An admin can connect a Read and write token (SparkyTC 2.3.0 or later) in the
-						project settings.
+						{named("The SparkyTC token of this project can only read. An admin can connect a Read and write token (SparkyTC 2.3.0 or later) in the project settings.")}
 					</p>
 				)}
 				{stale.length > 0 && (
@@ -324,8 +323,7 @@ export function GenerateTestsDialog({
 									Archive {stale.length} test {stale.length === 1 ? 'case' : 'cases'} from earlier versions of this flow
 								</span>
 								<span className="block text-xs text-gray-600 dark:text-gray-300">
-									They were generated here before and aren't a path anymore. SparkyTC archives them: they leave the section and the plan,
-									and runs keep their results. Their links on the board go too.
+									{named("They were generated here before and aren't a path anymore. SparkyTC archives them: they leave the section and the plan, and runs keep their results. Their links on the board go too.")}
 								</span>
 							</span>
 						</label>

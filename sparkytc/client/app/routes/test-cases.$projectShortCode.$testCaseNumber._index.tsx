@@ -10,6 +10,7 @@ import { Route } from '~/utility/Routes'
 import { sectionPath } from '~/utility/Sections'
 import { LabelChip } from '~/components/LabelInput'
 import { TestCaseStepsView } from '~/components/StepsView'
+import { named } from '../utility/BasePath'
 
 export default function TestCaseDetails() {
 	const { project, testCase, propertyValues, sections } =
@@ -139,7 +140,7 @@ export default function TestCaseDetails() {
 
 				<div>
 					<h3 className="text-xl font-semibold text-gray-900 mb-2">
-						Jira Issues
+						{named("Jira Issues")}
 					</h3>
 					<JiraIssuesPanel
 						testCaseID={testCase.testCaseID}

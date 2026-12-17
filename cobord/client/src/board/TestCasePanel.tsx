@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { STATUS_STYLE, type SparkyInfo, type SparkyStatus, sparkyHref } from './sparky'
 import { StatusDot, StatusLabel } from './SparkyLinks'
+import { named } from '../lib/trackr'
 
 interface Step {
 	action: string
@@ -120,7 +121,7 @@ export function TestCasePanel({
 				)}
 				{!data && loading && (
 					<p className="flex items-center gap-2 text-gray-500">
-						<LoaderCircle size={16} className="animate-spin" /> Loading from SparkyTC…
+						<LoaderCircle size={16} className="animate-spin" /> {named("Loading from SparkyTC…")}
 					</p>
 				)}
 				{data && tc && (
@@ -132,15 +133,15 @@ export function TestCasePanel({
 									href={sparkyHref(info, tc.webPath)}
 									target="_blank"
 									rel="noopener noreferrer"
-									title="Open in SparkyTC"
+									title={named("Open in SparkyTC")}
 									className="shrink-0 rounded p-1 text-gray-500 hover:text-gray-900 dark:hover:text-white"
 								>
 									<ExternalLink size={15} />
-									<span className="sr-only">Open in SparkyTC</span>
+									<span className="sr-only">{named("Open in SparkyTC")}</span>
 								</a>
 							</div>
 							{tc.sectionPath && <p className="text-xs text-gray-500">{tc.sectionPath}</p>}
-							{data.archived && <p className="text-xs text-amber-700 dark:text-amber-300">Deleted in SparkyTC; its results are kept.</p>}
+							{data.archived && <p className="text-xs text-amber-700 dark:text-amber-300">{named("Deleted in SparkyTC; its results are kept.")}</p>}
 							{!!tc.labels?.length && (
 								<p className="flex flex-wrap gap-1">
 									{tc.labels.map((l) => (
@@ -212,7 +213,7 @@ export function TestCasePanel({
 												rel="noopener noreferrer"
 												className="text-brand-600 hover:underline dark:text-brand-300"
 											>
-												See all in SparkyTC
+												{named("See all in SparkyTC")}
 											</a>
 										</p>
 									)}

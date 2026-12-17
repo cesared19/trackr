@@ -7,6 +7,7 @@ import { renderPng } from './exportPng'
 import { type ElementMap, withFrameContents } from './geometry'
 import type { SummarySection } from './retro'
 import { useCoverage } from './SparkyLinks'
+import { named } from '../lib/trackr'
 
 /**
  * Publishes the board or one frame as a Confluence page, with its picture attached and, when the project is
@@ -97,7 +98,7 @@ export function PublishDialog({
 
 	const select = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900'
 	return (
-		<Modal title="Publish to Confluence" onClose={onClose}>
+		<Modal title={named("Publish to Confluence")} onClose={onClose}>
 			{done ? (
 				<div className="space-y-4 text-sm">
 					<p className="flex items-center gap-2">
@@ -111,7 +112,7 @@ export function PublishDialog({
 							rel="noopener noreferrer"
 							className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-3 py-2 font-medium text-white hover:bg-brand-700"
 						>
-							<ExternalLink size={16} /> Open in Confluence
+							<ExternalLink size={16} /> {named("Open in Confluence")}
 						</a>
 						<Button variant="secondary" onClick={onClose}>
 							Close

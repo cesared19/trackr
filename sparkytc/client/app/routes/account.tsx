@@ -15,6 +15,7 @@ import { requireAPI } from '~/utility/API.server'
 import { useCurrentUser } from '~/utility/CurrentUser'
 import { APIRoute, Route } from '~/utility/Routes'
 import { Tools } from '~/utility/Tools'
+import { named } from '../utility/BasePath'
 
 export async function loader({ request }: LoaderFunctionArgs) {
 	const api = await requireAPI(request)
@@ -74,10 +75,9 @@ export default function Account() {
 
 				{jira.isEnabled && user && (
 					<section className="space-y-3">
-						<h3 className="text-lg font-medium text-gray-900">Jira user</h3>
+						<h3 className="text-lg font-medium text-gray-900">{named("Jira user")}</h3>
 						<p className="text-sm text-gray-600">
-							The Jira bugs you create from SparkyTC are reported in the name of
-							this Jira user.
+							{named("The Jira bugs you create from SparkyTC are reported in the name of this Jira user.")}
 						</p>
 						<JiraUserPicker key={user.jiraAccountID ?? 'none'} user={user} />
 					</section>
@@ -235,7 +235,7 @@ function NotificationPreferences() {
 			<legend className="text-lg font-medium text-gray-900">
 				Notifications
 			</legend>
-			<p className="text-sm text-gray-600">Notify me in SparkyTC when:</p>
+			<p className="text-sm text-gray-600">{named("Notify me in SparkyTC when:")}</p>
 			{options.map((option) => (
 				<label
 					key={option.key}

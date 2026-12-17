@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { useBoardEnv } from './confluence'
 import type { ElementMap } from './geometry'
 import { STICKY_COLORS } from './types'
+import { named } from '../lib/trackr'
 
 export type RuleTrigger = { type: 'frame'; frameId: string } | { type: 'votes'; count: number } | { type: 'test-fails' }
 
@@ -36,7 +37,7 @@ interface Rule {
 type Draft = { id: number | null; name: string; trigger: RuleTrigger; actions: RuleAction[] }
 
 const ACTIONS: { type: RuleAction['type']; label: string }[] = [
-	{ type: 'jira', label: 'Create a Jira issue' },
+	{ type: 'jira', label: named("Create a Jira issue") },
 	{ type: 'note', label: 'Change the card' },
 	{ type: 'notify', label: 'Notify people' },
 	{ type: 'test-case', label: 'Create a test case' },
@@ -115,7 +116,7 @@ export function RulesPanel({
 	const describeAction = (a: RuleAction) => {
 		switch (a.type) {
 			case 'jira':
-				return `Create a Jira issue${jira?.projectKey ? ` in ${jira.projectKey}` : ''}`
+				return named(`Create a Jira issue${jira?.projectKey ? ` in ${jira.projectKey}` : ''}`)
 			case 'note': {
 				const parts = [a.color && 'change its color', a.frameId && `move it to ${frameName(a.frameId)}`, a.done && 'mark it done']
 				const text = parts.filter(Boolean).join(', ')
@@ -415,8 +416,8 @@ function RuleForm({
 					{d.trigger.type === 'test-fails' && (
 						<p className="text-xs text-gray-500">
 							{sparky.connected
-								? 'SparkyTC is checked every few minutes; cards whose tests were already failing when the rule started are left alone.'
-								: 'Connect the project to SparkyTC to use this.'}
+								? named("SparkyTC is checked every few minutes; cards whose tests were already failing when the rule started are left alone.")
+								: named("Connect the project to SparkyTC to use this.")}
 						</p>
 					)}
 				</fieldset>
@@ -439,10 +440,10 @@ function RuleForm({
 							{a.type === 'jira' &&
 								(jira?.connected ? (
 									<p className="text-xs text-gray-500">
-										A {jira.issueType} in {jira.projectKey}, linked to the card. When it's done in Jira, the card is marked done.
+										A {jira.issueType} in {jira.projectKey}{named(", linked to the card. When it's done in Jira, the card is marked done.")}
 									</p>
 								) : (
-									<p className={warn}>An admin needs to connect the project to Jira in its settings.</p>
+									<p className={warn}>{named("An admin needs to connect the project to Jira in its settings.")}</p>
 								))}
 							{a.type === 'note' && (
 								<div className="space-y-2">
@@ -516,7 +517,7 @@ function RuleForm({
 							{a.type === 'test-case' && (
 								<>
 									<input
-										aria-label="Section in SparkyTC"
+										aria-label={named("Section in SparkyTC")}
 										value={a.sectionPath ?? ''}
 										onChange={(e) => setAction(i, { ...a, sectionPath: e.target.value || undefined })}
 										maxLength={500}
@@ -527,8 +528,8 @@ function RuleForm({
 									{!sparky.canWrite && (
 										<p className={warn}>
 											{sparky.connected
-												? 'The SparkyTC token can only read: an admin can connect a Read and write token.'
-												: 'Connect the project to SparkyTC to use this.'}
+												? named("The SparkyTC token can only read: an admin can connect a Read and write token.")
+												: named("Connect the project to SparkyTC to use this.")}
 										</p>
 									)}
 								</>

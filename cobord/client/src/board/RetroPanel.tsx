@@ -16,6 +16,7 @@ import {
 	summaryMarkdown,
 } from './retro'
 import type { BoardStore } from './store'
+import { named } from '../lib/trackr'
 
 /** Copies text, also without HTTPS where the clipboard API isn't available. */
 async function copyText(text: string) {
@@ -263,7 +264,7 @@ export function RetroPanel({
 						)}
 						{canPublish && (
 							<button type="button" className={btn} onClick={() => onPublish(retro.scope.id, sections)}>
-								Publish to Confluence
+								{named("Publish to Confluence")}
 							</button>
 						)}
 					</div>

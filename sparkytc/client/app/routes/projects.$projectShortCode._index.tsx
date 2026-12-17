@@ -15,6 +15,7 @@ import {
 } from '~/models/types'
 import { requireAPI } from '~/utility/API.server'
 import { APIRoute, Route } from '~/utility/Routes'
+import { named } from '../utility/BasePath'
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
 	const api = await requireAPI(request)
@@ -67,7 +68,7 @@ export default function ProjectDashboardPage() {
 						detail="pending or in progress"
 					/>
 					<StatTile
-						label="Linked Jira issues"
+						label={named("Linked Jira issues")}
 						value={dashboard.linkedJiraIssueCount}
 					/>
 				</section>

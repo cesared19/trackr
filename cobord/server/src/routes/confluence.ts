@@ -5,6 +5,7 @@ import type { Db } from '../db.js'
 import { type Ctx, requireAdmin, requireUser } from '../context.js'
 import { badRequest, forbidden, HttpError, notFound } from '../errors.js'
 import { asBody, intParam, isUuid, str } from '../validate.js'
+import { siteLink } from '../jira.js'
 
 interface V2Page {
 	id: string
@@ -140,8 +141,12 @@ function parseCoverage(value: unknown): Coverage | null {
 	}
 }
 
-const pageUrl = (site: string, page: V2Page) =>
-	page._links?.webui ? `${page._links.base ?? `${site}/wiki`}${page._links.webui}` : `${site}/wiki/pages/${page.id}`
+const pageUrl = (site: string, page: V2Page) => {
+	const base = siteLink(site)
+	// inside Trackr, Trackr's own pages open on whatever address people use (see siteLink)
+	if (!base && page._links?.webui) return `/wiki${page._links.webui}`
+	return page._links?.webui ? `${page._links.base ?? `${base}/wiki`}${page._links.webui}` : `${base}/wiki/pages/${page.id}`
+}
 
 /**
  * Creates a Confluence page, or updates the one published before for the same board and key (a frame id, '' for
@@ -317,7 +322,7 @@ export function confluenceRoutes(app: FastifyInstance, ctx: Ctx) {
 				.map((x) => ({
 					id: x.content!.id,
 					title: x.content!.title,
-					url: `${config.url}/wiki${x.content!._links?.webui ?? `/pages/${x.content!.id}`}`,
+					url: `${siteLink(config.url)}/wiki${x.content!._links?.webui ?? `/pages/${x.content!.id}`}`,
 					lastModified: x.lastModified,
 				})),
 		}

@@ -9,6 +9,7 @@ import { TEMPLATE_ROLES, type TemplateRole, TEMPLATES } from './templates'
 
 const ROLE_KEY = 'co-bord:template-role'
 import type { BoardElement } from './types'
+import { named } from '../lib/trackr'
 
 interface ProjectTemplate {
 	id: number
@@ -334,7 +335,7 @@ export function SaveTemplateDialog({
 					<Field label="Name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
 					<Field label="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
 					<p className="text-xs text-gray-500">
-						Images, videos and PDFs are kept with it. Jira issues and done marks aren't; links to SparkyTC tests are.
+						{named("Images, videos and PDFs are kept with it. Jira issues and done marks aren't; links to SparkyTC tests are.")}
 					</p>
 					<ErrorText>{error}</ErrorText>
 					<div className="flex justify-end gap-2">

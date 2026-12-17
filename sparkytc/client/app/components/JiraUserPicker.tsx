@@ -2,6 +2,7 @@ import { useFetcher } from 'react-router'
 import { useEffect, useState } from 'react'
 import { ErrorResponse, JiraUser, User } from '~/models/types'
 import { Route } from '~/utility/Routes'
+import { named } from '../utility/BasePath'
 
 const SEARCH_DELAY_MS = 300
 
@@ -91,7 +92,7 @@ export function JiraUserPicker({
 				</div>
 			) : (
 				<p className="text-sm text-gray-600">
-					Not linked: issues are reported as the shared Jira account.
+					{named("Not linked: issues are reported as the shared Jira account.")}
 				</p>
 			)}
 
@@ -101,8 +102,8 @@ export function JiraUserPicker({
 						type="search"
 						value={query}
 						onChange={(event) => setQuery(event.target.value)}
-						placeholder="Search Jira by name or email"
-						aria-label={`Search the Jira user of ${user.displayName}`}
+						placeholder={named("Search Jira by name or email")}
+						aria-label={named(`Search the Jira user of ${user.displayName}`)}
 						className="block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
 					/>
 					{searchFetcher.state !== 'idle' && (
@@ -152,7 +153,7 @@ export function JiraUserPicker({
 						searchFetcher.data &&
 						!searchError &&
 						results.length === 0 && (
-							<p className="text-xs text-gray-500">No Jira users found</p>
+							<p className="text-xs text-gray-500">{named("No Jira users found")}</p>
 						)}
 				</div>
 			)}

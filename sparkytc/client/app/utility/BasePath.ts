@@ -15,3 +15,9 @@ export function withBase(path: string) {
 export function withoutBase(path: string) {
 	return BASE && (path === BASE || path.startsWith(`${BASE}/`)) ? path.slice(BASE.length) || '/' : path
 }
+
+/** Inside Trackr, Jira is Trackr itself (its issues): text that names it says so there. */
+export function named(text: string): string {
+	if (!inTrackr) return text
+	return text.replace(/\bJira\b/g, 'Trackr').replace(/\bSparkyTC\b/g, 'Tests').replace(/\bSparkStock\b/g, 'Stock')
+}

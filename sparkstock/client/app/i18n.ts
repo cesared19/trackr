@@ -8,6 +8,7 @@ import type {
 	FieldKind,
 } from '~/models/types'
 import type { Lang } from '~/utility/Language'
+import { inTrackr } from '~/utility/BasePath'
 
 /**
  * Every text people see, in English and Spanish, like ProDash's i18n.ts: nothing visible is written in a
@@ -913,7 +914,24 @@ const es: Dictionary = {
 	},
 }
 
-const DICTIONARIES: Record<Lang, Dictionary> = { en, es }
+/**
+ * Inside Trackr, SparkStock is Trackr's Stock and SparkyTC is its Tests: the texts name them so there. Functions that
+ * make a text (with a count or a name in it) are renamed the same way.
+ */
+function inTrackrNames<T>(value: T): T {
+	const rename = (text: string) => text.replace(/\bSparkStock\b/g, 'Stock').replace(/\bSparkyTC\b/g, 'Tests')
+	if (typeof value === 'string') return rename(value) as T
+	if (typeof value === 'function')
+		return ((...args: unknown[]) => inTrackrNames((value as (...a: unknown[]) => unknown)(...args))) as T
+	if (Array.isArray(value)) return value.map(inTrackrNames) as T
+	if (value && typeof value === 'object')
+		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, inTrackrNames(v)])) as T
+	return value
+}
+
+const DICTIONARIES: Record<Lang, Dictionary> = inTrackr
+	? { en: inTrackrNames(en), es: inTrackrNames(es) }
+	: { en, es }
 
 export function dictionary(lang: Lang): Dictionary {
 	return DICTIONARIES[lang] ?? en

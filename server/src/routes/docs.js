@@ -11,6 +11,13 @@ import { MAX_ATTACHMENT_MB } from './attachments.js';
 import { publicUrl } from '../issues.js';
 import { db } from '../db.js';
 import * as docs from '../docs.js';
+import { connectTools } from '../projectSidebar.js';
+
+/** A space given to a project: the project's whiteboards publish to it from now on (in the background). */
+function reconnectWhiteboards(space, user) {
+  const p = space?.project_id ? db.prepare('SELECT * FROM projects WHERE id = ?').get(space.project_id) : null;
+  if (p?.cobord_project_id) connectTools(p, user).catch((e) => console.error(`Connecting ${p.key}'s whiteboards to Docs: ${e.message}`));
+}
 
 export const docsApi = Router();
 docsApi.use(authenticate, requireFeature('docs'));
@@ -51,7 +58,11 @@ const on = (req) => req.body?.on !== false;
 // ---------- home, spaces ----------
 docsApi.get('/overview', (req, res) => res.json(docs.overview(req.user)));
 docsApi.get('/spaces', (req, res) => res.json(docs.listSpaces(req.user, { includeArchived: req.query.archived === 'true' })));
-docsApi.post('/spaces', (req, res) => res.status(201).json(docs.serializeSpace(docs.createSpace(req.body ?? {}, req.user), req.user)));
+docsApi.post('/spaces', (req, res) => {
+  const space = docs.createSpace(req.body ?? {}, req.user);
+  reconnectWhiteboards(space, req.user);
+  res.status(201).json(docs.serializeSpace(space, req.user));
+});
 docsApi.get('/spaces/:key', (req, res) => res.json(docs.serializeSpace(docs.viewableSpace(req.params.key, req.user), req.user)));
 // who has access: an access level, and roles for people and groups (anyone who sees the space may see who's in it)
 docsApi.get('/spaces/:key/access', (req, res) => res.json(docs.spaceAccess(req.params.key, req.user)));
@@ -60,7 +71,11 @@ docsApi.put('/spaces/:key/access/members/:accountId', (req, res) => res.json(doc
 docsApi.delete('/spaces/:key/access/members/:accountId', (req, res) => res.json(docs.removeSpaceMember(req.params.key, req.params.accountId, req.user)));
 docsApi.put('/spaces/:key/access/groups/:groupId', (req, res) => res.json(docs.setSpaceGroup(req.params.key, req.params.groupId, req.body?.role, req.user)));
 docsApi.delete('/spaces/:key/access/groups/:groupId', (req, res) => res.json(docs.removeSpaceGroup(req.params.key, req.params.groupId, req.user)));
-docsApi.put('/spaces/:key', (req, res) => res.json(docs.serializeSpace(docs.updateSpace(req.params.key, req.body ?? {}, req.user), req.user)));
+docsApi.put('/spaces/:key', (req, res) => {
+  const space = docs.updateSpace(req.params.key, req.body ?? {}, req.user);
+  if (req.body?.projectKey !== undefined) reconnectWhiteboards(space, req.user);
+  res.json(docs.serializeSpace(space, req.user));
+});
 docsApi.delete('/spaces/:key', (req, res) => { docs.deleteSpace(req.params.key, req.user); res.status(204).end(); });
 docsApi.post('/spaces/:key/watch', (req, res) => res.json({ watching: docs.watchSpace(req.params.key, on(req), req.user) }));
 docsApi.get('/spaces/:key/tree', (req, res) => res.json(docs.pageTree(req.params.key, req.user)));

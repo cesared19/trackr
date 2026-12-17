@@ -14,6 +14,7 @@ import {
 	worstStatus,
 } from './sparky'
 import type { BoardElement, Camera, SparkyLink, TextBox } from './types'
+import { named } from '../lib/trackr'
 
 const KINDS: { kind: SparkyLink['kind']; label: string }[] = [
 	{ kind: 'case', label: 'Test cases' },
@@ -49,7 +50,7 @@ export function StatusLabel({ status }: { status: SparkyStatus | null | undefine
 
 function resultDetail(result: LinkResult | undefined) {
 	if (!result) return 'Loading…'
-	if (result.missing) return 'Not found in SparkyTC anymore'
+	if (result.missing) return named("Not found in SparkyTC anymore")
 	if (result.counts) {
 		const c = result.counts
 		const parts = [
@@ -141,7 +142,7 @@ export function LinkEditor({
 					value={query}
 					onChange={(e) => setQuery(e.target.value)}
 					placeholder={kind === 'case' ? 'Number or title' : 'Name'}
-					aria-label="Search SparkyTC"
+					aria-label={named("Search SparkyTC")}
 					className="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none"
 				/>
 			</label>
@@ -305,11 +306,11 @@ export function LinksPopover({
 									href={href}
 									target="_blank"
 									rel="noopener noreferrer"
-									title="Open in SparkyTC"
+									title={named("Open in SparkyTC")}
 									className="rounded p-1 text-gray-500 hover:text-gray-900 dark:hover:text-white"
 								>
 									<ExternalLink size={14} />
-									<span className="sr-only">Open in SparkyTC</span>
+									<span className="sr-only">{named("Open in SparkyTC")}</span>
 								</a>
 							)}
 						</li>

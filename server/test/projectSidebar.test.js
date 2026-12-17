@@ -136,3 +136,16 @@ test('starred: projects, filters, dashboards and Docs pages, only what the perso
   const un = await call('DELETE', '/rest/trackr/1.0/myself/starred/project/SB', null, 'mem2');
   assert.deepEqual(un.body.items.map((i) => i.kind), ['filter', 'dashboard']);
 });
+
+test('connecting the whiteboards to the project\'s issues, Docs and Tests: project admins only, once it has whiteboards', async () => {
+  const C = '/rest/trackr/1.0/project/SB/tools/connect';
+  assert.equal((await call('POST', C, null, 'mem')).status, 403);
+  const r = await call('POST', C, null, 'ada');
+  assert.equal(r.status, 400);
+  assert.match(r.body.errorMessages?.[0] ?? r.body.message ?? '', /whiteboards first/);
+  // nothing connected yet, as the sidebar's answer says
+  assert.equal((await call('GET', S(), null, 'ada')).body.tools.connected, null);
+  // giving the project a Docs space doesn't fail when it has no whiteboards to connect
+  const sp = await call('POST', '/rest/docs/1.0/spaces', { key: 'SBD', name: 'Sidebar docs', projectKey: 'SB' }, 'ada');
+  assert.equal(sp.status, 201);
+});

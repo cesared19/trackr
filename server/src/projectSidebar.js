@@ -16,7 +16,8 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { db, HttpError, addColumn } from './db.js';
-import { authenticate } from './auth.js';
+import { authenticate, createApiToken, hashPassword } from './auth.js';
+import { publicUrl } from './issues.js';
 import { assertProject, can } from './permissions.js';
 import { cobordEnabled, cobordUrl, makeTicket, cobordSecret } from './cobord.js';
 import { builtinSparky } from './builtinSparky.js';
@@ -28,6 +29,7 @@ import { hasFeature } from './userTypes.js';
 addColumn('projects', 'sidebar', "TEXT NOT NULL DEFAULT '{}'"); // { hidden: [feature ids], shortcuts: [{ id, name, url }] }
 addColumn('projects', 'cobord_project_id', 'INTEGER');          // its Whiteboards project
 addColumn('projects', 'tests_project_code', 'TEXT');            // its Tests (SparkyTC) project
+addColumn('projects', 'tools_connected', 'TEXT');               // what its whiteboards were last connected to (JSON)
 addColumn('users', 'sidebar_prefs', "TEXT NOT NULL DEFAULT '{}'"); // { order: [ids], hidden: [ids], collapsed: [groups] }
 // stars on projects and dashboards (filters and Docs pages keep theirs in filter_favourites and doc_stars)
 db.exec(`CREATE TABLE IF NOT EXISTS stars (
@@ -123,7 +125,10 @@ async function sparkyAs(user) {
 }
 
 function toolsOf(p) {
+  let connected = null;
+  try { connected = p.tools_connected ? JSON.parse(p.tools_connected) : null; } catch { /* none */ }
   return {
+    connected,
     whiteboards: { available: cobordEnabled(), projectId: p.cobord_project_id ? String(p.cobord_project_id) : null },
     tests: { available: !!builtinSparky(), code: p.tests_project_code ?? null },
   };
@@ -219,9 +224,84 @@ projectSidebarApi.put('/project/:key/tools', async (req, res, next) => {
       }
       db.prepare('UPDATE projects SET tests_project_code = ? WHERE id = ?').run(code, p.id);
     }
+    // the project's whiteboards then use its issues, Docs space and Tests
+    const now = db.prepare('SELECT * FROM projects WHERE id = ?').get(p.id);
+    if (now.cobord_project_id) await connectTools(now, req.user);
     res.json(toolsOf(db.prepare('SELECT * FROM projects WHERE id = ?').get(p.id)));
   } catch (e) { next(e); }
 });
+
+// Connect again (Project settings → Features), e.g. after the project gets a Docs space or Tests
+projectSidebarApi.post('/project/:key/tools/connect', async (req, res, next) => {
+  try {
+    const p = projectOf(req);
+    assertProject(req.user, p, 'admin');
+    if (!p.cobord_project_id) throw new HttpError(400, 'Give the project its whiteboards first.');
+    await connectTools(p, req.user);
+    res.json(toolsOf(db.prepare('SELECT * FROM projects WHERE id = ?').get(p.id)));
+  } catch (e) { next(e); }
+});
+
+// ---------------- Connecting a project's whiteboards to the rest of Trackr ----------------
+// A co-bord project talks to Jira, Confluence and SparkyTC with an address and a token. Inside Trackr those are
+// Trackr itself (issues), the project's Docs space (Confluence API) and its Tests project: Trackr fills them in, as
+// the Whiteboards app account, so a board can link issues, publish pages to Docs and generate test cases.
+const WHITEBOARDS_BOT = 'whiteboards@trackr.local';
+function whiteboardsBot() {
+  let bot = db.prepare('SELECT * FROM users WHERE email = ?').get(WHITEBOARDS_BOT);
+  if (!bot) {
+    const id = db.prepare("INSERT INTO users (email, display_name, password_hash, role, kind, email_notifications) VALUES (?, 'Whiteboards', ?, 'member', 'app', 0)")
+      .run(WHITEBOARDS_BOT, hashPassword(crypto.randomBytes(24).toString('hex'))).lastInsertRowid;
+    bot = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  }
+  return bot;
+}
+/** A fresh API token of the Whiteboards account for one project (the one before is revoked). */
+function botToken(p) {
+  const bot = whiteboardsBot();
+  const label = `Whiteboards: ${p.key}`;
+  db.prepare('DELETE FROM api_tokens WHERE user_id = ? AND label = ?').run(bot.id, label);
+  return { email: bot.email, token: createApiToken(bot.id, label).token };
+}
+/** Where co-bord reaches Trackr: inside Trackr's process the internal address, else the public one. */
+const trackrForCobord = () => process.env.COBORD_TRACKR_INTERNAL_URL && !process.env.COBORD_URL ? process.env.COBORD_TRACKR_INTERNAL_URL : publicUrl();
+
+export async function connectTools(p, user) {
+  const cobord = await cobordAs(user);
+  const id = p.cobord_project_id;
+  const url = trackrForCobord();
+  const result = { at: new Date().toISOString(), issues: false, docs: null, tests: null, errors: [] };
+  const step = async (what, fn) => { try { return await fn(); } catch (e) { result.errors.push(`${what}: ${e.message}`); return null; } };
+  const auth = botToken(p);
+  // the account works in the project and edits its Docs space, also when they're private
+  const bot = whiteboardsBot();
+  db.prepare("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'member') ON CONFLICT (project_id, user_id) DO NOTHING").run(p.id, bot.id);
+  // issues: Trackr as co-bord's Jira, in this project, as Tasks
+  result.issues = !!(await step('Issues', () => cobord('PUT', `/api/projects/${id}/jira`, { url, email: auth.email, token: auth.token, projectKey: p.key, issueType: 'Task' })));
+  // Docs: the project's space as co-bord's Confluence
+  const space = db.prepare('SELECT key FROM doc_spaces WHERE project_id = ? ORDER BY id LIMIT 1').get(p.id);
+  if (space) db.prepare("INSERT INTO doc_space_members (space_id, user_id, role) VALUES ((SELECT id FROM doc_spaces WHERE key = ?), ?, 'editor') ON CONFLICT (space_id, user_id) DO NOTHING").run(space.key, bot.id);
+  if (space) result.docs = (await step('Docs', () => cobord('PUT', `/api/projects/${id}/confluence`, { url, email: auth.email, token: auth.token, spaceKey: space.key }))) ? space.key : null;
+  // Tests: the project's SparkyTC project, with a project API token that may create test cases
+  if (p.tests_project_code && builtinSparky()) {
+    result.tests = await step('Tests', async () => {
+      const sparky = await sparkyAs(user);
+      // the token made for the whiteboards before is revoked: one at a time
+      const code = encodeURIComponent(p.tests_project_code);
+      for (const t of (await sparky('GET', `/api/v1/workspace/projects/${code}/api-tokens`))?.data ?? []) {
+        if (t.name === 'Whiteboards (Trackr)' && !t.revokedAt) await sparky('DELETE', `/api/v1/workspace/api-tokens/${encodeURIComponent(t.tokenID)}`);
+      }
+      const made = await sparky('POST', `/api/v1/workspace/projects/${encodeURIComponent(p.tests_project_code)}/api-tokens`, { name: 'Whiteboards (Trackr)', canWrite: true });
+      const secret = made?.data?.secret;
+      if (!secret) throw new Error('no token');
+      // through Tests' own web address, which stays the same when the backend's port changes on a restart
+      await cobord('PUT', `/api/projects/${id}/sparkytc`, { url: `${trackrForCobord()}/sparkytc`, publicUrl: `${publicUrl()}/sparkytc`, token: secret });
+      return p.tests_project_code;
+    });
+  }
+  db.prepare('UPDATE projects SET tools_connected = ? WHERE id = ?').run(JSON.stringify(result), p.id);
+  return result;
+}
 
 // ---------------- Starred: what each person pins to the top of the sidebar ----------------
 const KINDS = { project: 'projects', filter: 'filters', dashboard: 'dashboards', page: 'docs' }; // kind -> the part of Trackr it needs

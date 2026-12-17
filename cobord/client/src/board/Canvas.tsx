@@ -140,6 +140,7 @@ import {
 	type Tool,
 } from './types'
 import type { Peer } from './useBoardDoc'
+import { named } from '../lib/trackr'
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
@@ -1049,7 +1050,7 @@ export function Canvas({
 				try {
 					name = (await api<{ title: string }>(`/api/projects/${projectId}/confluence/pages/${pageId}`)).title
 				} catch {
-					name = 'Confluence page'
+					name = named("Confluence page")
 				}
 			}
 			insertMedia([{ kind: 'confluence', src: pageId, name, w: 420, h: 240 }], at)
@@ -2918,7 +2919,7 @@ export function Canvas({
 						<button
 							type="button"
 							onClick={() => setPanel('daily')}
-							title="Daily follow-up: topics and agreements, outside Jira"
+							title={named("Daily follow-up: topics and agreements, outside Jira")}
 							className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium shadow-lg hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
 						>
 							<CalendarCheck size={16} /> <span className="hidden sm:inline">Daily</span>

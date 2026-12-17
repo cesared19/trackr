@@ -1,6 +1,7 @@
 import { CalendarCheck, Columns3, ExternalLink, LoaderCircle, RefreshCw, Send, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { CATEGORY_COLOR, initials, type IssueDetail, type KanbanPerson, kanbanApi, personColor } from './kanban'
+import { named } from '../lib/trackr'
 
 const when = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const field =
@@ -190,7 +191,7 @@ export function JiraIssuePanel({
 	const cat = issue ? (CATEGORY_COLOR[issue.category] ?? CATEGORY_COLOR.new) : null
 
 	return (
-		<aside data-ui aria-label="Jira issue" onPointerDown={(e) => e.stopPropagation()} className={aside}>
+		<aside data-ui aria-label={named("Jira issue")} onPointerDown={(e) => e.stopPropagation()} className={aside}>
 			<Header title={issueKey} onClose={onClose}>
 				<button
 					type="button"
@@ -207,11 +208,11 @@ export function JiraIssuePanel({
 						href={issue.url}
 						target="_blank"
 						rel="noopener noreferrer"
-						title="Open in Jira"
+						title={named("Open in Jira")}
 						className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
 					>
 						<ExternalLink size={16} />
-						<span className="sr-only">Open in Jira</span>
+						<span className="sr-only">{named("Open in Jira")}</span>
 					</a>
 				)}
 			</Header>
@@ -223,7 +224,7 @@ export function JiraIssuePanel({
 				)}
 				{!issue && loading && (
 					<p className="flex items-center gap-2 text-gray-500">
-						<LoaderCircle size={16} className="animate-spin" /> Loading from Jira…
+						<LoaderCircle size={16} className="animate-spin" /> {named("Loading from Jira…")}
 					</p>
 				)}
 				{issue && cat && (
@@ -329,7 +330,7 @@ export function JiraIssuePanel({
 										value={comment}
 										onChange={(e) => setComment(e.target.value)}
 										rows={2}
-										placeholder="Add a comment in Jira"
+										placeholder={named("Add a comment in Jira")}
 										className={field}
 									/>
 									<button
@@ -399,7 +400,7 @@ export function NewJiraIssuePanel({
 	const search = useCallback((q: string) => kanbanApi(boardId, elementId).assignable(q), [boardId, elementId])
 
 	return (
-		<aside data-ui aria-label="New Jira issue" onPointerDown={(e) => e.stopPropagation()} className={aside}>
+		<aside data-ui aria-label={named("New Jira issue")} onPointerDown={(e) => e.stopPropagation()} className={aside}>
 			<Header title={`New issue in ${column}`} onClose={onClose} />
 			<form
 				className="relative flex-1 space-y-3 overflow-auto p-4 text-sm"
@@ -426,7 +427,7 @@ export function NewJiraIssuePanel({
 				)}
 				{options && (
 					<p className="text-xs text-gray-500">
-						In {options.projectName} ({options.projectKey}). Created by the project's Jira account; the issue says you created it.
+						In {options.projectName} ({options.projectKey}{named("). Created by the project's Jira account; the issue says you created it.")}
 					</p>
 				)}
 				<label className="block space-y-1">

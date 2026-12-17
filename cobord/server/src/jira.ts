@@ -124,7 +124,17 @@ export function adf(text: string, link?: { text: string; href: string }) {
 	return { type: 'doc', version: 1, content: paragraphs }
 }
 
-export const issueUrl = (config: Pick<JiraConfig, 'url'>, key: string) => `${config.url}/browse/${key}`
+/**
+ * Inside Trackr, co-bord reaches Trackr's Jira and Confluence APIs at Trackr's internal address
+ * (COBORD_TRACKR_INTERNAL_URL, set by Trackr when it runs co-bord in its own process). People's browsers can't open
+ * that address, so links to it are written relative: /browse/WEB-12 opens in Trackr wherever people use it.
+ */
+export const siteLink = (site: string) => {
+	const internal = (process.env.COBORD_TRACKR_INTERNAL_URL ?? '').replace(/\/+$/, '')
+	return internal && site.replace(/\/+$/, '') === internal ? '' : site.replace(/\/+$/, '')
+}
+
+export const issueUrl = (config: Pick<JiraConfig, 'url'>, key: string) => `${siteLink(config.url)}/browse/${key}`
 
 export async function createIssue(
 	config: JiraConfig,

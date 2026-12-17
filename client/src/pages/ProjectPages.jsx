@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Minus, Star } from 'lucide-react';
 import { api, docsApi } from '../api.js';
 import { useApp } from '../App.jsx';
 import { ErrorBanner, IssueTypeIcon, Spinner } from '../components/ui.jsx';
@@ -322,7 +322,44 @@ export function ProjectFeatures({ projectKey }) {
           </tr>
         ))}</tbody>
       </table>
+      {data.tools.whiteboards.projectId && <ToolConnections projectKey={projectKey} connected={data.tools.connected} canEdit={data.canEdit} onDone={load} />}
       {relink && <LinkTool tool={relink} name={relink === 'whiteboards' ? 'Whiteboards' : 'Tests'} projectKey={projectKey} onLinked={() => { setRelink(null); load(); window.dispatchEvent(new Event('trackr:sidebar')); }} />}
     </div>
+  );
+}
+
+/** What the project's whiteboards are connected to: its issues, its Docs space and its Tests, and a way to connect again. */
+function ToolConnections({ projectKey, connected, canEdit, onDone }) {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const again = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.connectProjectTools(projectKey);
+      await onDone();
+      toast(r.connected?.errors?.length ? tr("Connected, with problems.") : tr("Connected."), r.connected?.errors?.length ? 'error' : 'success');
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  const part = (label, value) => (
+    <li>{value ? <Check size={14} className="ok" aria-hidden="true" /> : <Minus size={14} className="muted" aria-hidden="true" />} {label}{typeof value === 'string' ? <> <code>{value}</code></> : null}</li>
+  );
+  return (
+    <section className="tool-connections" aria-labelledby="tool-connections-h">
+      <h4 id="tool-connections-h">{tr("The whiteboards use")}</h4>
+      {error && <ErrorBanner error={error} />}
+      {connected ? (
+        <>
+          <ul className="plain-list">
+            {part(tr("This project's issues"), connected.issues)}
+            {part(tr("Its Docs space"), connected.docs)}
+            {part(tr("Its Tests"), connected.tests)}
+          </ul>
+          {connected.errors?.length > 0 && <ul className="error-list">{connected.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
+          <p className="muted small">{tr("Connected {0}.", [new Date(connected.at).toLocaleString(locale())])}</p>
+        </>
+      ) : <p className="muted small">{tr("Not connected yet.")}</p>}
+      {canEdit && <button type="button" className="btn btn-small" disabled={busy} onClick={again}>{busy ? tr("Connecting…") : tr("Connect again")}</button>}
+    </section>
   );
 }

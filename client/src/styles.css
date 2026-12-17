@@ -1760,3 +1760,11 @@ a.summary-tile:hover { background: var(--bg-hover); }
   .choice-cards { grid-template-columns: 1fr; }
   .theme-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Project settings → Features: what the whiteboards are connected to */
+.tool-connections { margin-top: 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); }
+.tool-connections h4 { margin: 0 0 8px; font-size: 14px; }
+.tool-connections .plain-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.tool-connections .plain-list li { display: flex; align-items: center; gap: 6px; }
+.tool-connections .ok { color: var(--done-fg); }
+.tool-connections .error-list { margin: 0 0 8px; padding-left: 18px; color: var(--danger, #c9372c); font-size: 13px; }

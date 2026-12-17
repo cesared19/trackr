@@ -62,6 +62,7 @@ import {
 	TestCaseRunResults,
 } from '~/components/TestCaseResults'
 import { useCurrentUser, useIsAdmin } from '~/utility/CurrentUser'
+import { named } from '../utility/BasePath'
 
 type UpdateTestCaseRun = {
 	status: TestCaseRunStatus
@@ -125,9 +126,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		)
 		// the result is saved, the tester stays to see what Jira refused
 		const jiraErrors = result.data?.jiraTransitionErrors ?? []
-		const jiraMessage = `The result was saved, but Jira wasn't fully updated. ${jiraErrors.join(
+		const jiraMessage = named(`The result was saved, but Jira wasn't fully updated. ${jiraErrors.join(
 			' ',
-		)}`
+		)}`)
 		const message = jiraErrors.length > 0 ? jiraMessage : undefined
 
 		const nextTestCaseRun = await api.get<
@@ -390,7 +391,7 @@ function TestCaseRunView({
 		: selectedStatus === TestCaseRunStatus.pending
 			? 'Choose Pass, Fail, Blocked or Skip to save the result'
 			: !jiraTransitions
-				? 'Choose a transition for each Jira issue to update'
+				? named("Choose a transition for each Jira issue to update")
 				: deviceMode === DeviceMode.required && !deviceRef.trim()
 					? 'Choose the device you tested on'
 					: undefined
@@ -626,7 +627,7 @@ function TestCaseRunView({
 
 				<section>
 					<h2 className="text-xl font-semibold text-gray-900 mb-4">
-						Jira Issues
+						{named("Jira Issues")}
 					</h2>
 					<JiraIssuesPanel
 						testCaseID={testCaseRun.testCase.testCaseID}

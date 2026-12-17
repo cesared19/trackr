@@ -7,6 +7,7 @@ When a version changes something to do by hand on the server, its entry says so 
 ## [Unreleased]
 
 ### Added
+- **A project's whiteboards work with its issues, Docs and Tests from the start.** Linking a project's Whiteboards connects them, as the **Whiteboards** app account, to the project's issues (cards create issues, a board can show the project's board as a live Kanban filtered with JQL), its Docs space (**Publish to Docs** makes a page there) and its Tests (**Generate tests from the flow** makes test cases and a plan). Giving the project a Docs space connects it too. **Project settings → Features** shows what they're connected to and has **Connect again**. `POST /rest/trackr/1.0/project/{key}/tools/connect`; the sidebar's `tools.connected` says what was connected and when.
 - **Profile settings, redone.** Avatar → Profile now has sections on the left: Profile (photo, name), Preferences (language and theme), Notifications, Security and API tokens. The theme is saved with you, so it follows you to every browser and app. Security shows how you sign in, changes your password (asking for the current one) and signs you out everywhere else in one click.
 - **Trackr in Spanish.** Avatar → Profile → **Language**: English or Español, for each person, English by default. The whole web app follows it: menus, pages, dialogs, dates and the server's messages. Stock and Insights follow it too and no longer have language switches of their own. Names people give things stay as written; Whiteboards, Tests and emails are still in English. `language` on `/rest/api/2/myself` (and `PUT /rest/api/2/user/{id}` for yourself); Jira's `/rest/api/3/myself` reports the matching `locale`.
 - **Starred in the sidebar.** Star a project (next to its name in the sidebar), a filter, a dashboard or a Docs page and it's in **Starred** at the top of every project's sidebar. Unstar there while customizing. `GET /rest/trackr/1.0/myself/starred`; dashboards carry `isFavourite`.
@@ -17,11 +18,13 @@ When a version changes something to do by hand on the server, its entry says so 
 - **Profile photos.** Upload a photo in your profile (avatar → Profile → Photo): it's cropped to a square from the middle of the picture and shown next to your name everywhere in Trackr, also to Jira tools through `avatarUrls`. Admins can set someone else's with `PUT /rest/api/2/user/{id}/avatar`.
 
 ### Changed
+- Inside Trackr, Whiteboards, Tests and Stock name the tools as Trackr does: **Trackr issues** (not Jira), **Docs** (not Confluence), **Tests** (not SparkyTC) and **Stock** (not SparkStock). Used on their own they keep their names.
 - The top bar no longer has **Filters**, **Dashboards**, **Whiteboards** and **Tests**: they're in each project's sidebar, and under **Projects → Across projects**. People whose user type has no projects keep Dashboards, Whiteboards and Tests in the top bar.
 - Trackr's text is set in IBM Plex Sans, and code and JQL in IBM Plex Mono, also inside Whiteboards. Both fonts are bundled with the app.
 - Interface icons drawn with emoji or text characters (📎, 👁, 🕑, ⚙, ✕, ▾…) are now proper icons, and Reports and settings pages open with shorter explanations.
 - The Attachments section's button is **Upload**, so it no longer has the same name as **Attach** under the issue title.
 
+- Whiteboards' **Images, videos, audio and files** menu no longer runs off the bottom of short windows: it's centred on its button and scrolls.
 - When Tests or Stock can't start (a part not built, Java missing, or turned off), the server's log says why when it starts, instead of leaving them silently out.
 
 ### Fixed

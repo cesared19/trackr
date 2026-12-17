@@ -138,6 +138,7 @@ export const api = {
   setStar: (kind, id, on) => request(on ? 'PUT' : 'DELETE', `/rest/trackr/1.0/myself/starred/${enc(kind)}/${enc(id)}`),
   projectToolOptions: (key) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/tools/options`),
   linkProjectTools: (key, b) => request('PUT', `/rest/trackr/1.0/project/${enc(key)}/tools`, b),
+  connectProjectTools: (key) => request('POST', `/rest/trackr/1.0/project/${enc(key)}/tools/connect`),
   timeline: (key, { done = true } = {}) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/timeline${done ? '' : '?done=false'}`),
   cumulativeFlow: (key, days) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/reports/cumulative-flow?days=${days}`),
   controlChart: (key, days) => request('GET', `/rest/trackr/1.0/project/${enc(key)}/reports/control-chart?days=${days}`),

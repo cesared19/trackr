@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react'
 import { StockDevice } from '~/models/types'
 import { deviceText } from '~/utility/Devices'
 import { Route } from '~/utility/Routes'
+import { named } from '../utility/BasePath'
 
 type DeviceList = { devices: StockDevice[]; query: string; message?: string }
 
@@ -69,8 +70,7 @@ export function DevicePicker({
 						className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm uppercase focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
 					/>
 					<p className="text-xs text-yellow-800">
-						SparkStock can&apos;t be reached, type the asset tag on the
-						device&apos;s label.
+						{named("SparkStock can't be reached, type the asset tag on the device's label.")}
 					</p>
 				</>
 			) : (
@@ -115,8 +115,8 @@ export function DevicePicker({
 						value={query}
 						onChange={(event) => setQuery(event.target.value)}
 						disabled={disabled}
-						aria-label="Search devices in SparkStock"
-						placeholder="Not yours? Search SparkStock"
+						aria-label={named("Search devices in SparkStock")}
+						placeholder={named("Not yours? Search SparkStock")}
 						className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
 					/>
 					{query.trim().length >= 2 &&
@@ -129,8 +129,7 @@ export function DevicePicker({
 						)}
 					{own.length === 0 && mine.data && !query && (
 						<p className="text-xs text-gray-500">
-							You have no device checked out in SparkStock; search for the one
-							you used.
+							{named("You have no device checked out in SparkStock; search for the one you used.")}
 						</p>
 					)}
 				</>

@@ -1,5 +1,6 @@
 import { elementBounds, type ElementMap, toScreen } from './geometry'
 import type { Camera, JiraIssue } from './types'
+import { named } from '../lib/trackr'
 
 /** Colors of Jira's status categories: to do, in progress, done. */
 export const CATEGORY_STYLE: Record<string, { color: string; label: string }> = {
@@ -26,8 +27,8 @@ export function IssueBadges({ elements, camera }: { elements: ElementMap; camera
 						target="_blank"
 						rel="noopener noreferrer"
 						data-ui
-						title={`${el.issue.key}: ${el.issue.status || 'Jira issue'}`}
-						aria-label={`Jira ${el.issue.key}${el.issue.status ? `: ${el.issue.status}` : ''}`}
+						title={`${el.issue.key}: ${el.issue.status || named("Jira issue")}`}
+						aria-label={named(`Jira ${el.issue.key}${el.issue.status ? `: ${el.issue.status}` : ''}`)}
 						onPointerDown={(e) => e.stopPropagation()}
 						className="pointer-events-auto absolute flex h-6 max-w-56 -translate-y-1/2 items-center gap-1.5 rounded-full border bg-white px-2 text-xs font-semibold whitespace-nowrap text-gray-800 shadow-sm hover:underline dark:bg-gray-900 dark:text-gray-100"
 						style={{ left: p.x + 6, top: p.y + (el.links?.length ? 28 : 0), borderColor: color }}

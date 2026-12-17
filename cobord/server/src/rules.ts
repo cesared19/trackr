@@ -1,7 +1,7 @@
 import * as Y from 'yjs'
 import type { Ctx } from './context.js'
 import { badRequest, HttpError } from './errors.js'
-import { createIssue, issueStatus, jiraConfig } from './jira.js'
+import { createIssue, issueStatus, issueUrl, jiraConfig } from './jira.js'
 import { describe } from './notify.js'
 import { sparkyConfig, sparkyRequest } from './sparkytc.js'
 
@@ -655,7 +655,7 @@ export class RuleEngine {
 							gone = true
 							return
 						}
-						const issue = { key: now.key, url: `${config.url}/browse/${now.key}`, status: now.status, category: now.category }
+						const issue = { key: now.key, url: issueUrl(config, now.key), status: now.status, category: now.category }
 						elements.set(row.element_id, { ...el, issue, ...(crossed ? { done: now.category === 'done' } : {}) })
 					})
 					if (gone) {

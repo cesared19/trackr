@@ -13,6 +13,7 @@ import { useCurrentUser } from '~/utility/CurrentUser'
 import { Route } from '~/utility/Routes'
 import { ErrorMessage } from './ErrorMessage'
 import { jiraIssuesFetcherKey } from './JiraResultTransitions'
+import { named } from '../utility/BasePath'
 
 interface JiraIssuesResponse {
 	configuration: JiraConfiguration
@@ -123,7 +124,7 @@ export function JiraIssuesPanel({
 	const handleUnlink = (link: JiraLink) => {
 		if (
 			!confirm(
-				`Unlink ${link.issueKey} from this test case? The Jira issue is not modified.`,
+				named(`Unlink ${link.issueKey} from this test case? The Jira issue is not modified.`),
 			)
 		) {
 			return
@@ -140,12 +141,12 @@ export function JiraIssuesPanel({
 
 			{createdIssueKey && (
 				<p className="rounded-md bg-green-50 p-3 text-sm text-green-800">
-					Created {createdIssueKey} in Jira and linked it to this test case
+					Created {createdIssueKey} {named("in Jira and linked it to this test case")}
 				</p>
 			)}
 
 			{visibleLinks.length === 0 ? (
-				<p className="text-sm text-gray-500">No Jira issues linked</p>
+				<p className="text-sm text-gray-500">{named("No Jira issues linked")}</p>
 			) : (
 				<ul className="divide-y divide-gray-200 rounded-md border border-gray-200 bg-white">
 					{visibleLinks.map((link) => {
@@ -199,8 +200,7 @@ export function JiraIssuesPanel({
 
 			{configuration && !isEnabled && (
 				<p className="text-xs text-gray-500">
-					The Jira integration is not configured. Set JIRA_BASE_URL, JIRA_EMAIL
-					and JIRA_API_TOKEN in the backend service to link and create issues.
+					{named("The Jira integration is not configured. Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN in the backend service to link and create issues.")}
 				</p>
 			)}
 
@@ -211,9 +211,9 @@ export function JiraIssuesPanel({
 						value={issueInput}
 						onChange={(event) => setIssueInput(event.target.value)}
 						placeholder={`Link existing issue, e.g. ${
-							jiraProjectKey ?? configuration?.projectKey
+							jiraProjectKey || configuration?.projectKey || 'ABC'
 						}-123 or its URL`}
-						aria-label="Jira issue key or URL"
+						aria-label={named("Jira issue key or URL")}
 						className="min-w-[16rem] flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
 					/>
 					<button
@@ -230,8 +230,7 @@ export function JiraIssuesPanel({
 				createIssue &&
 				jiraFailureMode === JiraFailureMode.automatic && (
 					<p className="text-xs text-gray-500">
-						This project creates a Jira issue automatically when a failed result
-						is saved.
+						{named("This project creates a Jira issue automatically when a failed result is saved.")}
 					</p>
 				)}
 
@@ -249,7 +248,7 @@ export function JiraIssuesPanel({
 							disabled={!createIssue.isFailed}
 							className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
 						>
-							Create bug in Jira
+							{named("Create bug in Jira")}
 						</button>
 						{!createIssue.isFailed && (
 							<span className="text-xs text-gray-500">
@@ -378,9 +377,7 @@ function CreateJiraIssueForm({
 				</h3>
 				<p className="mt-1 text-xs text-gray-500">
 					Reported as{' '}
-					{currentUser?.jiraDisplayName ?? 'the shared Jira account'}. Images
-					and videos are not uploaded to Jira, the issue links to them in
-					SparkyTC instead
+					{currentUser?.jiraDisplayName ?? named("the shared Jira account")}{named(". Images and videos are not uploaded to Jira, the issue links to them in SparkyTC instead")}
 				</p>
 			</div>
 
@@ -389,8 +386,7 @@ function CreateJiraIssueForm({
 			{similarIssues.length > 0 && (
 				<div className="rounded-md border border-yellow-200 bg-yellow-50 p-3">
 					<p className="text-sm font-medium text-yellow-800">
-						Similar issues already in Jira. Link one instead of creating a
-						duplicate?
+						{named("Similar issues already in Jira. Link one instead of creating a duplicate?")}
 					</p>
 					<ul className="mt-2 space-y-1">
 						{similarIssues.map((issue) => (

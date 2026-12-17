@@ -71,3 +71,19 @@ export function useTrackrTheme() {
 		return () => window.removeEventListener('storage', onStorage)
 	}, [])
 }
+
+/**
+ * Inside Trackr, the tools co-bord connects to are Trackr's own: Jira is Trackr (its issues), Confluence is Trackr's
+ * Docs and SparkyTC is Trackr's Tests. Text that names them says so there; on its own, co-bord's text is unchanged.
+ */
+export function named(text: string): string {
+	if (!inTrackr) return text
+	return text
+		.replace(/\bJira issues\b/g, 'Trackr issues')
+		.replace(/\bJira issue\b/g, 'Trackr issue')
+		.replace(/\bJira\b/g, 'Trackr')
+		.replace(/\bConfluence pages\b/g, 'Docs pages')
+		.replace(/\bConfluence page\b/g, 'Docs page')
+		.replace(/\bConfluence\b/g, 'Docs')
+		.replace(/\bSparkyTC\b/g, 'Tests')
+}

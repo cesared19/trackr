@@ -29,6 +29,7 @@ import {
 	type TopicStatus,
 	topicApi,
 } from './topics'
+import { named } from '../lib/trackr'
 
 type Filter = 'open' | 'overdue' | 'mine' | 'done' | 'all'
 
@@ -171,7 +172,7 @@ export function DailyPanel({
 										.catch((e: Error) => setPublishing({ day: d, busy: false, error: e.message }))
 								}}
 								className="flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 text-xs font-medium hover:bg-gray-50 disabled:opacity-60 dark:border-gray-600 dark:hover:bg-gray-800"
-								title="Publish this daily's minutes to Confluence: what was discussed, the agreements and what is still open"
+								title={named("Publish this daily's minutes to Confluence: what was discussed, the agreements and what is still open")}
 							>
 								{publishing?.busy ? <LoaderCircle size={13} className="animate-spin" /> : <BookOpenText size={13} />}
 								Publish minutes
@@ -585,7 +586,7 @@ function TopicItem({
 								<button
 									type="button"
 									disabled={creatingIssue}
-									title="Create a Jira issue for it; it's marked done when the issue is"
+									title={named("Create a Jira issue for it; it's marked done when the issue is")}
 									onClick={() => {
 										setCreatingIssue(true)
 										void run(() => call.jira(t.id, `${window.location.origin}/boards/${boardId}?el=topic:${t.id}`)).finally(() =>
@@ -594,7 +595,7 @@ function TopicItem({
 									}}
 									className="flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 hover:bg-gray-100 disabled:opacity-60 dark:border-gray-600 dark:hover:bg-gray-800"
 								>
-									{creatingIssue ? <LoaderCircle size={13} className="animate-spin" /> : <Ticket size={13} />} Create Jira issue
+									{creatingIssue ? <LoaderCircle size={13} className="animate-spin" /> : <Ticket size={13} />} {named("Create Jira issue")}
 								</button>
 							)
 						)}

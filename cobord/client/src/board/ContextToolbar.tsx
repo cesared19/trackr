@@ -64,6 +64,7 @@ import {
 	type TableElement,
 	STICKY_COLORS,
 } from './types'
+import { named } from '../lib/trackr'
 
 interface Props {
 	store: BoardStore
@@ -552,9 +553,9 @@ export function ContextToolbar({
 								</button>
 							)}
 							{onPublishFrame && (
-								<button type="button" title="Publish to Confluence" className={btn} onClick={() => onPublishFrame(frames[0].id)}>
+								<button type="button" title={named("Publish to Confluence")} className={btn} onClick={() => onPublishFrame(frames[0].id)}>
 									<BookOpenText size={16} />
-									<span className="sr-only">Publish to Confluence</span>
+									<span className="sr-only">{named("Publish to Confluence")}</span>
 								</button>
 							)}
 						</>
@@ -595,7 +596,7 @@ export function ContextToolbar({
 					{onCreateIssue && cards.length === 1 && !cards[0].issue && (
 						<button
 							type="button"
-							title={issueState?.id === cards[0].id && issueState.error ? issueState.error : 'Create a Jira issue'}
+							title={issueState?.id === cards[0].id && issueState.error ? issueState.error : named("Create a Jira issue")}
 							disabled={issueState?.id === cards[0].id && issueState.busy}
 							className={`${btn} ${issueState?.id === cards[0].id && issueState.error ? 'text-red-600 dark:text-red-400' : ''}`}
 							onClick={() => {
@@ -611,8 +612,8 @@ export function ContextToolbar({
 							) : (
 								<Ticket size={16} />
 							)}
-							<span className="ml-1 text-xs">Jira</span>
-							<span className="sr-only">Create a Jira issue</span>
+							<span className="ml-1 text-xs">{named("Jira")}</span>
+							<span className="sr-only">{named("Create a Jira issue")}</span>
 						</button>
 					)}
 					{issueState?.error && issueState.id === cards[0]?.id && (
@@ -626,7 +627,7 @@ export function ContextToolbar({
 			{linkEditor && selected.length === 1 && selected[0].type !== 'connector' && (
 				<>
 					<Popover
-						label="Linked tests (SparkyTC)"
+						label={named("Linked tests (SparkyTC)")}
 						button={
 							<span className="flex items-center gap-1">
 								<FlaskConical size={16} />

@@ -12,6 +12,8 @@ import { startDigest } from './notify.js';
 import { startBuiltinSparky, stopBuiltinSparky } from './builtinSparky.js';
 
 // Whiteboards start first, so the first request already finds them
+// built-in co-bord reaches Trackr's Jira and Confluence APIs here, and writes links to it as relative ones
+process.env.COBORD_TRACKR_INTERNAL_URL ??= `http://127.0.0.1:${Number(process.env.PORT) || 8080}`;
 await startBuiltinCobord().catch((e) => console.error('Whiteboards (co-bord) could not start:', e));
 
 const port = Number(process.env.PORT) || 8080;

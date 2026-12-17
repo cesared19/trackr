@@ -16,6 +16,7 @@ import {
 } from './kanban'
 import { MEDIA_HEADER } from './media'
 import type { MediaElement } from './types'
+import { named } from '../lib/trackr'
 
 interface Drag {
 	key: string
@@ -142,28 +143,28 @@ export function KanbanView({ el, frame, active, dark }: { el: MediaElement; fram
 			{active && (
 				<button
 					type="button"
-					title="Reload from Jira"
+					title={named("Reload from Jira")}
 					onPointerDown={(e) => e.stopPropagation()}
 					onClick={() => void reload(true)}
 					className="rounded p-1 text-gray-500 hover:bg-white/60 hover:text-gray-900 dark:hover:bg-gray-700 dark:hover:text-white"
 				>
 					<RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-					<span className="sr-only">Reload from Jira</span>
+					<span className="sr-only">{named("Reload from Jira")}</span>
 				</button>
 			)}
 		</div>
 	)
 
 	let body: React.ReactNode
-	if (!env) body = <Note text="Sign in to co-bord to see this Jira board." />
+	if (!env) body = <Note text={named("Sign in to co-bord to see this Jira board.")} />
 	else if (!data && error) body = <Note text={error} error />
 	else if (!data)
 		body = (
 			<p className="flex h-full items-center justify-center gap-2 text-sm text-gray-500">
-				<LoaderCircle size={16} className="animate-spin" /> Loading from Jira…
+				<LoaderCircle size={16} className="animate-spin" /> {named("Loading from Jira…")}
 			</p>
 		)
-	else if (data.noActiveSprint) body = <Note text={`${data.board.name} has no active sprint. Start one in Jira to see it here.`} />
+	else if (data.noActiveSprint) body = <Note text={named(`${data.board.name} has no active sprint. Start one in Jira to see it here.`)} />
 	else
 		body = (
 			<Columns

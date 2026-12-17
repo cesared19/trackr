@@ -30,6 +30,7 @@ import { type MediaState, useMediaState } from './mediaSync'
 import { serverNow } from './session'
 import { KanbanView } from './KanbanView'
 import { type PlaybackHandle, SyncedEmbed, SyncedVideo } from './SyncedPlayers'
+import { named } from '../lib/trackr'
 
 const icons: Record<MediaKind, typeof Film> = {
 	image: ImageIcon,
@@ -350,18 +351,18 @@ function ConfluenceView({ el, frame }: { el: MediaElement; frame: React.CSSPrope
 				className="flex shrink-0 cursor-move items-center gap-2 border-b border-gray-200 bg-[#e9f2ff] px-2.5 dark:border-gray-700 dark:bg-[#1c2b41]"
 			>
 				<BookOpen size={15} className="shrink-0 text-[#0c66e4] dark:text-[#579dff]" />
-				<span className="min-w-0 flex-1 truncate font-medium">Confluence{card?.spaceName ? ` · ${card.spaceName}` : ''}</span>
+				<span className="min-w-0 flex-1 truncate font-medium">{named("Confluence")}{card?.spaceName ? ` · ${card.spaceName}` : ''}</span>
 				{card?.url && (
 					<a
 						href={card.url}
 						target="_blank"
 						rel="noopener noreferrer"
-						title="Open in Confluence"
+						title={named("Open in Confluence")}
 						onPointerDown={(e) => e.stopPropagation()}
 						className="rounded p-1 text-gray-500 hover:bg-white/60 hover:text-gray-900 dark:hover:bg-gray-700 dark:hover:text-white"
 					>
 						<ExternalLink size={14} />
-						<span className="sr-only">Open in Confluence</span>
+						<span className="sr-only">{named("Open in Confluence")}</span>
 					</a>
 				)}
 			</div>
@@ -369,7 +370,7 @@ function ConfluenceView({ el, frame }: { el: MediaElement; frame: React.CSSPrope
 				<p className="text-base leading-snug font-semibold">{title}</p>
 				{card?.updatedAt && <p className="mt-0.5 text-xs text-gray-500">Updated {new Date(card.updatedAt).toLocaleDateString()}</p>}
 				{!connected ? (
-					<p className="mt-2 text-xs text-gray-500">Connect Confluence in the project settings to show this page.</p>
+					<p className="mt-2 text-xs text-gray-500">{named("Connect Confluence in the project settings to show this page.")}</p>
 				) : error ? (
 					<p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>
 				) : card ? (

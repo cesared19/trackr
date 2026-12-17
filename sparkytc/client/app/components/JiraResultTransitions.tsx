@@ -10,6 +10,7 @@ import {
 	TestCaseRunStatus,
 } from '~/models/types'
 import { Route } from '~/utility/Routes'
+import { named } from '../utility/BasePath'
 
 const SEARCH_DELAY_MS = 300
 
@@ -118,7 +119,7 @@ function AssigneePicker({
 						type="search"
 						value={query}
 						onChange={(event) => setQuery(event.target.value)}
-						placeholder="Search Jira by name or email"
+						placeholder={named("Search Jira by name or email")}
 						aria-label={`Search who to assign ${issue.issueKey} to`}
 						className="block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
 					/>
@@ -170,7 +171,7 @@ function AssigneePicker({
 						searchFetcher.data &&
 						!searchError &&
 						results.length === 0 && (
-							<p className="text-xs text-gray-500">No Jira users found</p>
+							<p className="text-xs text-gray-500">{named("No Jira users found")}</p>
 						)}
 				</div>
 			)}
@@ -234,7 +235,7 @@ function TransitionRow({
 				/>
 				<label htmlFor={`jira-${mode}-${issue.issueKey}`} className="min-w-0">
 					<span className="font-medium text-gray-900">
-						{verb} {issue.issueKey} in Jira
+						{verb} {issue.issueKey} {named("in Jira")}
 					</span>
 					<span className="block truncate text-xs text-gray-500">
 						{issue.status} · {issue.summary}
@@ -254,7 +255,7 @@ function TransitionRow({
 					)}
 					{transitions && transitions.length === 0 && (
 						<p className="text-xs text-red-600">
-							The Jira account can&apos;t move {issue.issueKey} from{' '}
+							{named("The Jira account can't move")} {issue.issueKey} from{' '}
 							{issue.status}.
 						</p>
 					)}
@@ -377,11 +378,11 @@ export function JiraResultTransitions({
 			<div className="border-b border-gray-200 px-3 py-2">
 				<h3 className="text-sm font-medium text-gray-900">
 					{mode === 'close'
-						? 'Close linked Jira issues'
-						: 'Reopen linked Jira issues'}
+						? named("Close linked Jira issues")
+						: named("Reopen linked Jira issues")}
 				</h3>
 				<p className="text-xs text-gray-500">
-					When you save, SparkyTC comments on the issue that you{' '}
+					{named("When you save, SparkyTC comments on the issue that you")}{' '}
 					{mode === 'close' ? 'closed' : 'reopened'} it, with a link to this
 					test case.
 				</p>
