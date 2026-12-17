@@ -6,7 +6,9 @@ import {
 	useFetcher,
 	useLoaderData,
 	useNavigation,
+	redirect,
 } from 'react-router'
+import { inTrackr } from '~/utility/BasePath'
 import { useEffect, useRef, useState } from 'react'
 import { DateDisplay } from '~/components/DateDisplay'
 import { ErrorMessage } from '~/components/ErrorMessage'
@@ -26,6 +28,8 @@ import { APIRoute } from '~/utility/Routes'
 import { Tools } from '~/utility/Tools'
 
 export async function loader({ request }: LoaderFunctionArgs) {
+	// inside Trackr there's nothing to manage here: Trackr's project permissions decide who sees and edits what
+	if (inTrackr) throw redirect('/')
 	const { api } = await requireAdmin(request)
 	const [users, projects, jira] = await Promise.all([
 		api.get<FetchResponse<User[]>>(APIRoute.users),
@@ -40,6 +44,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+	if (inTrackr) throw redirect('/')
 	const { api } = await requireAdmin(request)
 	try {
 		const formData = await request.formData()

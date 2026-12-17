@@ -36,6 +36,17 @@ class ProjectAccessService(
         require(canAccess(CurrentUser.get(), project)) { "No project found" }
     }
 
+    /** Whether they may create, edit and delete test cases, sections and shared steps in the project. */
+    fun canEditTestCases(user: User?, project: WorkspaceProject): Boolean {
+        if (user == null) return false
+        if (user.role == UserRole.ADMIN) return true
+        return projectMemberRepository.findByProjectAndUser(project, user)?.canEditTestCases == true
+    }
+
+    fun requireEditTestCases(project: WorkspaceProject) {
+        if (!canEditTestCases(CurrentUser.get(), project)) throw ForbiddenException("You can't create, edit or delete test cases in this project.")
+    }
+
     fun accessibleProjects(user: User?, projects: List<WorkspaceProject>): List<WorkspaceProject> {
         if (user == null) return emptyList()
         if (user.role == UserRole.ADMIN) return projects

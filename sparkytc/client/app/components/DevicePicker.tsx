@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from 'react'
 import { StockDevice } from '~/models/types'
 import { deviceText } from '~/utility/Devices'
 import { Route } from '~/utility/Routes'
-import { named } from '../utility/BasePath'
+import { named } from '~/utility/BasePath'
 
 type DeviceList = { devices: StockDevice[]; query: string; message?: string }
 

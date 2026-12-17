@@ -19,6 +19,9 @@ import java.util.*
 
 class AuthenticationException(message: String) : RuntimeException(message)
 
+/** Signed in, but not allowed to do this. */
+class ForbiddenException(message: String) : RuntimeException(message)
+
 @Service
 class AuthService(
     private val userRepository: UserRepository,
@@ -88,6 +91,16 @@ class AuthService(
             user.jiraDisplayName = name
         }
         userRepository.save(user)
+        // inside Trackr, its project permissions decide which projects they open and whether they edit test cases
+        request.projects?.let { access ->
+            projectMemberRepository.deleteAllByUser(user)
+            projectMemberRepository.flush()
+            access.distinctBy { it.code.uppercase() }.forEach { a ->
+                projectRepository.findByProjectShortCode(a.code.uppercase())?.let {
+                    projectMemberRepository.save(ProjectMember(project = it, user = user, canEditTestCases = a.canEditTestCases))
+                }
+            }
+        }
         return issueSession(user)
     }
 

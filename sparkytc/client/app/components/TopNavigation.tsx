@@ -21,7 +21,8 @@ export default function TopNavigation({ user }: TopNavigationProps) {
 			: 'Tester'
 	const adminLinks = [
 		{ to: Route.viewProperties, label: 'Configuration' },
-		{ to: Route.users, label: 'Users' },
+		// inside Trackr, people and their access to each project come from Trackr
+		...(inTrackr ? [] : [{ to: Route.users, label: 'Users' }]),
 	]
 	const links = [{ to: '/', label: 'Projects' }, ...(isAdmin ? adminLinks : [])]
 

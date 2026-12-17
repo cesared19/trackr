@@ -15,7 +15,7 @@ import { requireAPI } from '~/utility/API.server'
 import { useCurrentUser } from '~/utility/CurrentUser'
 import { APIRoute, Route } from '~/utility/Routes'
 import { Tools } from '~/utility/Tools'
-import { named } from '../utility/BasePath'
+import { named } from '~/utility/BasePath'
 
 export async function loader({ request }: LoaderFunctionArgs) {
 	const api = await requireAPI(request)

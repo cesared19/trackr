@@ -22,4 +22,8 @@ class ProjectMember(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     val user: User,
+
+    /** Whether they may create, edit and delete test cases, sections and shared steps (true unless Trackr says not). */
+    @Column(name = "can_edit_test_cases")
+    var canEditTestCases: Boolean = true,
 )

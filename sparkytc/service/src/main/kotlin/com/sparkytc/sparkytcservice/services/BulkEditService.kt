@@ -34,6 +34,7 @@ class BulkEditService(
     fun editTestCases(request: BulkEditTestCasesDTO): BulkEditResultDTO {
         val testCases = requireTestCases(request.testCaseIDs)
         val project = testCases.first().project
+        projectAccessService.requireEditTestCases(project)
         val section = request.sectionID?.let { sectionService.sectionFor(project, it) }
         val property = request.propertyID?.let { propertyID ->
             propertyConfigurationRepository.findAll().firstOrNull { it.externalID == propertyID }

@@ -64,7 +64,8 @@ class WorkspaceService(
 
     fun retrieveProjects(): List<WorkspaceProjectDTO> {
         val projects = projectRepository.findAllByOrderByTitleAsc()
-        return projectAccessService.accessibleProjects(CurrentUser.get(), projects).map { it.toDTO() }
+        val user = CurrentUser.get()
+        return projectAccessService.accessibleProjects(user, projects).map { it.toDTO().copy(canEditTestCases = projectAccessService.canEditTestCases(user, it)) }
     }
 
     fun createProject(project: CreateWorkspaceProjectDTO) {
@@ -156,6 +157,7 @@ class WorkspaceService(
         val testCase = testCaseRepository.findByExternalID(testCaseID)
         requireNotNull(testCase) { "No test case found with id $testCaseID" }
         projectAccessService.requireAccess(testCase.project)
+        projectAccessService.requireEditTestCases(testCase.project)
 
         require(updateDTO.title.isNotBlank()) { "Test case must have a title" }
 
@@ -178,6 +180,7 @@ class WorkspaceService(
         val project = projectRepository.findByProjectShortCode(projectShortCode)
         requireNotNull(project) { "No project found" }
         projectAccessService.requireAccess(project)
+        projectAccessService.requireEditTestCases(project)
 
         // find the test case with the largest test case number and bump it up by 1
         val largestTestCaseNumber = testCaseRepository.findTopByProjectOrderByTestCaseNumberDesc(project)?.testCaseNumber ?: 0
@@ -189,6 +192,7 @@ class WorkspaceService(
         val project = projectRepository.findByProjectShortCode(projectShortCode)
         requireNotNull(project) { "No project found" }
         projectAccessService.requireAccess(project)
+        projectAccessService.requireEditTestCases(project)
 
         require(batch.testCases.isNotEmpty()) { "There must be at least one test case to import" }
 
@@ -307,6 +311,7 @@ class WorkspaceService(
         val testCase = testCaseRepository.findByExternalID(testCaseID)
         requireNotNull(testCase) { "No test case found with id $testCaseID" }
         projectAccessService.requireAccess(testCase.project)
+        projectAccessService.requireEditTestCases(testCase.project)
 
         // test runs keep their results, so a test case they use is archived instead
         if (testCaseRunRepository.existsByTestCase(testCase)) {
@@ -971,6 +976,7 @@ class WorkspaceService(
         val testCase = testCaseRepository.findByExternalID(testCaseID)
         requireNotNull(testCase) { "No test case found with id $testCaseID" }
         projectAccessService.requireAccess(testCase.project)
+        projectAccessService.requireEditTestCases(testCase.project)
 
         return attachmentService.store(testCase, files)
     }
@@ -992,6 +998,7 @@ class WorkspaceService(
         val attachment = testCaseAttachmentRepository.findByExternalID(attachmentID)
         requireNotNull(attachment) { "No attachment found with id $attachmentID" }
         projectAccessService.requireAccess(attachment.testCase.project)
+        projectAccessService.requireEditTestCases(attachment.testCase.project)
         testCaseResultService.requireCanDeleteEvidence(attachment)
 
         attachmentService.delete(attachment)

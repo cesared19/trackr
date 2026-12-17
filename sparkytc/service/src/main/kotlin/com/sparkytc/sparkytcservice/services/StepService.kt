@@ -134,6 +134,7 @@ class StepService(
     @Transactional
     fun createSharedStep(projectShortCode: String, request: SaveSharedStepDTO): SharedStepDTO {
         val project = accessibleProject(projectShortCode)
+        projectAccessService.requireEditTestCases(project)
         val sharedStep = sharedStepRepository.save(SharedStep(project = project, name = requireName(request.name)))
         saveItems(sharedStep, request)
         return SharedStepDTO(sharedStep.externalID, sharedStep.name, cleanItems(request))
@@ -143,6 +144,7 @@ class StepService(
     @Transactional
     fun updateSharedStep(sharedStepID: UUID, request: SaveSharedStepDTO): SharedStepDTO {
         val sharedStep = accessibleSharedStep(sharedStepID)
+        projectAccessService.requireEditTestCases(sharedStep.project)
         sharedStep.name = requireName(request.name)
         sharedStepRepository.save(sharedStep)
         sharedStepItemRepository.deleteAllBySharedStep(sharedStep)
@@ -154,6 +156,7 @@ class StepService(
     @Transactional
     fun deleteSharedStep(sharedStepID: UUID) {
         val sharedStep = accessibleSharedStep(sharedStepID)
+        projectAccessService.requireEditTestCases(sharedStep.project)
         val usage = stepRepository.countBySharedStep(sharedStep)
         require(usage == 0L) { "${sharedStep.name} is used by $usage test case${if (usage == 1L) "" else "s"}, remove it from them first" }
         sharedStepRepository.delete(sharedStep)

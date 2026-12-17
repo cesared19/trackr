@@ -107,3 +107,20 @@ test('grants: a named person or group has a permission on top of their role; out
   assert.equal((await call('POST', '/rest/api/2/issue', { fields: { project: { key: 'PS' }, summary: 'No again', issuetype: { name: 'Task' } } }, 'vee')).status, 403);
   assert.equal((await call('GET', P, null, 'lee')).body.permissions.find((p) => p.key === 'createIssues').grants.length, 0);
 });
+
+test('Tests access follows the project: everyone who sees it reads, "Create, edit and delete test cases" edits', async () => {
+  const { testsAccess } = await import('../src/sparky.js');
+  const user = (k) => db.prepare('SELECT * FROM users WHERE id = ?').get(ID[k]);
+  assert.deepEqual(testsAccess(user('mem')), [], 'no Tests linked yet');
+  db.prepare("UPDATE projects SET tests_project_code = 'PS' WHERE key = 'PS'").run();
+  assert.deepEqual(testsAccess(user('mem')), [{ code: 'PS', canEditTestCases: true }], 'members by default');
+  assert.deepEqual(testsAccess(user('vee')), [{ code: 'PS', canEditTestCases: false }], 'viewers read');
+  await scheme({ manageTestCases: 'admin' });
+  assert.deepEqual(testsAccess(user('mem')), [{ code: 'PS', canEditTestCases: false }]);
+  assert.deepEqual(testsAccess(user('lee')), [{ code: 'PS', canEditTestCases: true }], 'the project admin always');
+  // named in a grant, on top of the role
+  assert.equal((await call('PUT', P, { grants: { manageTestCases: [`user:${ID.vee}`] } }, 'lee')).status, 200);
+  assert.deepEqual(testsAccess(user('vee')), [{ code: 'PS', canEditTestCases: true }]);
+  const out = Number(db.prepare("INSERT INTO users (email, display_name, password_hash, role) VALUES ('nobody-tests@acme.com', 'nobody', 'x', 'member')").run().lastInsertRowid);
+  assert.deepEqual(testsAccess(db.prepare('SELECT * FROM users WHERE id = ?').get(out)), [], 'people who can\'t see the project get nothing');
+});

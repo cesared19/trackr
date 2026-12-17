@@ -77,6 +77,7 @@ export function SectionTree({
 	testCases,
 	selectedID,
 	onSelect,
+	editable = true,
 }: {
 	projectShortCode: string
 	sections: TestCaseSection[]
@@ -84,6 +85,8 @@ export function SectionTree({
 	// undefined shows every test case
 	selectedID?: string
 	onSelect: (sectionID?: string) => void
+	// false: people who may not change test cases see the suites without their actions
+	editable?: boolean
 }) {
 	const fetcher = useFetcher<ErrorResponse | { ok: true }>()
 	const [editing, setEditing] = useState<Editing>()
@@ -173,7 +176,8 @@ export function SectionTree({
 					}`}
 					style={{ paddingLeft: `${node.depth * 14}px` }}
 				>
-					<DragHandle
+					{editable && (
+<DragHandle
 						item={() => ({
 							kind: 'section',
 							sectionID: section.sectionID,
@@ -181,6 +185,7 @@ export function SectionTree({
 						})}
 						className="h-6 w-4 shrink-0 text-xs opacity-0 focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
 					/>
+)}
 					<button
 						type="button"
 						aria-label={isCollapsed ? 'Expand' : 'Collapse'}
@@ -224,7 +229,8 @@ export function SectionTree({
 					<span className="shrink-0 text-xs tabular-nums text-gray-500">
 						{countFor(section.sectionID)}
 					</span>
-					<button
+					{editable && (
+<button
 						type="button"
 						aria-label={`Actions for ${section.name}`}
 						aria-expanded={menuFor === section.sectionID}
@@ -237,6 +243,7 @@ export function SectionTree({
 					>
 						⋯
 					</button>
+)}
 				</div>
 
 				{menuFor === section.sectionID && (
@@ -452,7 +459,7 @@ export function SectionTree({
 					}
 				/>
 			) : (
-				<button
+				editable && <button
 					type="button"
 					onClick={() => setEditing({ mode: 'suite' })}
 					className="text-xs font-medium text-brand-600 hover:text-brand-800"

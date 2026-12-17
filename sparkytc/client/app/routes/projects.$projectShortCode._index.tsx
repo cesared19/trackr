@@ -15,7 +15,7 @@ import {
 } from '~/models/types'
 import { requireAPI } from '~/utility/API.server'
 import { APIRoute, Route } from '~/utility/Routes'
-import { named } from '../utility/BasePath'
+import { named } from '~/utility/BasePath'
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
 	const api = await requireAPI(request)

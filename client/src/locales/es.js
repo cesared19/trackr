@@ -2136,6 +2136,8 @@ export default {
   "Connected, with problems.": "Conectado, con problemas.",
   "Connected.": "Conectado.",
   "Give the project its whiteboards first.": "Primero dale pizarras al proyecto.",
+  "Create, edit and delete test cases": "Crear, editar y eliminar casos de prueba",
+  "Also suites, sections and shared steps. Everyone who can see the project can read them and run tests": "También suites, secciones y pasos compartidos. Todos los que ven el proyecto pueden leerlos y ejecutar pruebas",
   "In Review": "En revisión",
   "Story": "Historia",
   "Task": "Tarea",

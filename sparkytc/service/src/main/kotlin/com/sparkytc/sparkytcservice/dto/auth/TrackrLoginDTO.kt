@@ -6,4 +6,8 @@ data class TrackrLoginDTO(
     val email: String = "",
     val name: String = "",
     val admin: Boolean = false,
+    /** The Tests projects Trackr lets them open, by short code, and whether they may edit test cases there. Replaces their projects. */
+    val projects: List<TrackrProjectAccessDTO>? = null,
 )
+
+data class TrackrProjectAccessDTO(val code: String, val canEditTestCases: Boolean = false)

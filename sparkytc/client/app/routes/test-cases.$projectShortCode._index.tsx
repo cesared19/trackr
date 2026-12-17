@@ -36,6 +36,8 @@ export default function TestCasesIndex() {
 		useOutletContext<ProjectTestCasesOutletContext>()
 	const navigate = useNavigate()
 	const isAdmin = useIsAdmin()
+	// inside Trackr, its project permissions decide who may change test cases
+	const editable = project.canEditTestCases !== false
 	// while selecting, a click on a row chooses it for the bulk actions instead of opening it
 	const [isSelecting, setIsSelecting] = useState(false)
 	const [selectedIDs, setSelectedIDs] = useState<Set<string>>(new Set())
@@ -123,7 +125,7 @@ export default function TestCasesIndex() {
 
 	const columns: Column<TestCase>[] = [
 		...(isSelecting ? [selectColumn] : []),
-		dragColumn,
+		...(editable ? [dragColumn] : []),
 		{
 			header: 'ID',
 			key: 'testCaseNumber',
@@ -181,6 +183,7 @@ export default function TestCasesIndex() {
 			testCases={testCases}
 			selectedID={selectedID}
 			onSelect={selectSection}
+			editable={editable}
 		/>
 	)
 	const newTestCasePath = selectedID ? `new?section=${selectedID}` : 'new'
@@ -190,7 +193,9 @@ export default function TestCasesIndex() {
 			<div className="mb-6 flex flex-wrap items-center justify-between gap-3">
 				<h2 className="text-2xl font-semibold text-gray-900">Test Cases</h2>
 				<div className="flex flex-wrap items-center gap-3">
-					<SelectToggle isSelecting={isSelecting} onChange={changeSelecting} />
+					{editable && (
+						<SelectToggle isSelecting={isSelecting} onChange={changeSelecting} />
+					)}
 					<ExportMenu
 						onExport={(format) =>
 							downloadTable(
@@ -212,7 +217,9 @@ export default function TestCasesIndex() {
 					>
 						Shared steps
 					</Link>
-					<Link
+					{editable && (
+<>
+<Link
 						to={selectedID ? `import?section=${selectedID}` : 'import'}
 						className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
 					>
@@ -224,6 +231,8 @@ export default function TestCasesIndex() {
 					>
 						New Test Case
 					</Link>
+</>
+)}
 				</div>
 			</div>
 

@@ -32,6 +32,7 @@ class TestCaseSectionService(
     @Transactional
     fun createSection(projectShortCode: String, request: CreateTestCaseSectionDTO): TestCaseSectionDTO {
         val project = accessibleProject(projectShortCode)
+        projectAccessService.requireEditTestCases(project)
         val parent = request.parentID?.let { requireSection(project, it) }
         val section = TestCaseSection(
             project = project,
@@ -47,6 +48,7 @@ class TestCaseSectionService(
     fun updateSection(sectionID: UUID, request: UpdateTestCaseSectionDTO): TestCaseSectionDTO {
         val section = accessibleSection(sectionID)
         val project = section.project
+        projectAccessService.requireEditTestCases(project)
         section.name = requireName(request.name)
 
         val parent = request.parentID?.let { requireSection(project, it) }
@@ -69,6 +71,7 @@ class TestCaseSectionService(
     @Transactional
     fun reorderSection(sectionID: UUID, request: ReorderTestCaseSectionDTO): List<TestCaseSectionDTO> {
         val section = accessibleSection(sectionID)
+        projectAccessService.requireEditTestCases(section.project)
         val siblings = siblings(section.project, section.parent).toMutableList()
         val index = siblings.indexOfFirst { it.id == section.id }
         val target = when (request.direction) {
@@ -92,6 +95,7 @@ class TestCaseSectionService(
     fun deleteSection(sectionID: UUID) {
         val section = accessibleSection(sectionID)
         val project = section.project
+        projectAccessService.requireEditTestCases(project)
         val all = sectionRepository.findAllByProjectOrderByPositionAscIdAsc(project)
         require(all.none { it.parent?.id == section.id }) { "Move or delete its sections first" }
         val testCases = testCaseRepository.findAllBySection(section)

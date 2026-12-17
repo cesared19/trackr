@@ -13,4 +13,6 @@ data class WorkspaceProjectDTO(
     val jiraProjectKey: String? = null,
     val jiraIssueType: String? = null,
     val deviceMode: DeviceMode = DeviceMode.OFF,
+    /** Whether the person asking may create, edit and delete its test cases (in the project list). */
+    val canEditTestCases: Boolean = true,
 )

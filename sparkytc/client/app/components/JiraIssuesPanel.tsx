@@ -13,7 +13,7 @@ import { useCurrentUser } from '~/utility/CurrentUser'
 import { Route } from '~/utility/Routes'
 import { ErrorMessage } from './ErrorMessage'
 import { jiraIssuesFetcherKey } from './JiraResultTransitions'
-import { named } from '../utility/BasePath'
+import { named } from '~/utility/BasePath'
 
 interface JiraIssuesResponse {
 	configuration: JiraConfiguration

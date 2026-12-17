@@ -102,9 +102,11 @@ function SharedStepEditor({
 function SharedStepCard({
 	projectShortCode,
 	sharedStep,
+	editable,
 }: {
 	projectShortCode: string
 	sharedStep: SharedStep
+	editable: boolean
 }) {
 	const deleteFetcher = useFetcher<ErrorResponse | { ok: true }>()
 	const [isEditing, setIsEditing] = useState(false)
@@ -134,7 +136,9 @@ function SharedStepCard({
 						Used by {sharedStep.usageCount} test case
 						{sharedStep.usageCount === 1 ? '' : 's'}
 					</span>
-					<button
+					{editable && (
+<>
+<button
 						type="button"
 						onClick={() => setIsEditing(true)}
 						className="font-medium text-brand-600 hover:text-brand-800"
@@ -160,6 +164,8 @@ function SharedStepCard({
 					>
 						Delete
 					</button>
+</>
+)}
 				</div>
 			</div>
 			{error && (
@@ -186,6 +192,7 @@ export default function SharedSteps() {
 	const { project, sharedSteps } =
 		useOutletContext<ProjectTestCasesOutletContext>()
 	const [isCreating, setIsCreating] = useState(false)
+	const editable = project.canEditTestCases !== false
 
 	return (
 		<div className="space-y-6">
@@ -199,7 +206,7 @@ export default function SharedSteps() {
 						changes every test case that uses it.
 					</p>
 				</div>
-				{!isCreating && (
+				{!isCreating && editable && (
 					<button
 						type="button"
 						onClick={() => setIsCreating(true)}
@@ -226,6 +233,7 @@ export default function SharedSteps() {
 							key={sharedStep.sharedStepID}
 							projectShortCode={project.projectShortCode}
 							sharedStep={sharedStep}
+							editable={editable}
 						/>
 					))}
 				</ul>

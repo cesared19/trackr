@@ -2,7 +2,7 @@ import { useFetcher } from 'react-router'
 import { useEffect, useState } from 'react'
 import { ErrorResponse, JiraUser, User } from '~/models/types'
 import { Route } from '~/utility/Routes'
-import { named } from '../utility/BasePath'
+import { named } from '~/utility/BasePath'
 
 const SEARCH_DELAY_MS = 300
 

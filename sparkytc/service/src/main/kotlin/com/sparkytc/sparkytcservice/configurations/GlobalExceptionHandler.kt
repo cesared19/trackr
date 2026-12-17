@@ -2,6 +2,7 @@ package com.sparkytc.sparkytcservice.configurations
 
 import com.sparkytc.sparkytcservice.dto.ErrorResponse
 import com.sparkytc.sparkytcservice.services.AuthenticationException
+import com.sparkytc.sparkytcservice.services.ForbiddenException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -34,6 +35,14 @@ class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ErrorResponse(
             error = "Unauthorized",
             message = ex.message ?: "Unauthorized"
+        ))
+    }
+
+    @ExceptionHandler(ForbiddenException::class)
+    fun handleForbiddenException(ex: ForbiddenException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorResponse(
+            error = "Forbidden",
+            message = ex.message ?: "Forbidden"
         ))
     }
 

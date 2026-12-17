@@ -10,22 +10,25 @@ import { Route } from '~/utility/Routes'
 import { sectionPath } from '~/utility/Sections'
 import { LabelChip } from '~/components/LabelInput'
 import { TestCaseStepsView } from '~/components/StepsView'
-import { named } from '../utility/BasePath'
+import { named } from '~/utility/BasePath'
 
 export default function TestCaseDetails() {
 	const { project, testCase, propertyValues, sections } =
 		useOutletContext<TestCaseOutletContext>()
+	const editable = project.canEditTestCases !== false
 
 	return (
 		<div>
 			<div className="flex items-center justify-between mb-4">
 				<BackButton />
-				<Link
+				{editable && (
+<Link
 					to="edit"
 					className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
 				>
 					Edit Test Case
 				</Link>
+)}
 			</div>
 			<div className="mb-4">
 				<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -156,7 +159,7 @@ export default function TestCaseDetails() {
 					<AttachmentGallery
 						testCaseID={testCase.testCaseID}
 						attachments={testCase.attachments ?? []}
-						editable
+						editable={editable}
 					/>
 				</div>
 

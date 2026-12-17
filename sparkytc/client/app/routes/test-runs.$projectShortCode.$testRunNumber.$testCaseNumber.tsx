@@ -1,4 +1,4 @@
-import { withBase } from '~/utility/BasePath'
+import { named, withBase } from '~/utility/BasePath'
 import {
 	type ActionFunctionArgs,
 	Link,
@@ -62,7 +62,6 @@ import {
 	TestCaseRunResults,
 } from '~/components/TestCaseResults'
 import { useCurrentUser, useIsAdmin } from '~/utility/CurrentUser'
-import { named } from '../utility/BasePath'
 
 type UpdateTestCaseRun = {
 	status: TestCaseRunStatus

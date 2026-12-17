@@ -706,6 +706,12 @@ class DatabaseMigrator(
                     jdbcTemplate.update("INSERT INTO schema_version (version) VALUES (?);", "0.0.28")
                 }
                 SchemaVersion.VERSION_0_0_28 -> {
+                    // per project, whether a member may create, edit and delete test cases (inside Trackr, from its permissions)
+                    jdbcTemplate.execute("ALTER TABLE project_members ADD COLUMN can_edit_test_cases BOOLEAN NOT NULL DEFAULT TRUE")
+
+                    jdbcTemplate.update("INSERT INTO schema_version (version) VALUES (?);", "0.0.29")
+                }
+                SchemaVersion.VERSION_0_0_29 -> {
                     break
                 }
             }

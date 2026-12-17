@@ -63,6 +63,7 @@ export const PERMISSIONS = [
   { key: 'workOnIssues', group: 'Time tracking', name: 'Log work', default: 'member' },
   { key: 'editOwnWorklogs', group: 'Time tracking', name: 'Edit and delete their own work log', default: 'member' },
   { key: 'editAllWorklogs', group: 'Time tracking', name: "Edit and delete anyone's work log", default: 'admin' },
+  { key: 'manageTestCases', group: 'Tests', name: 'Create, edit and delete test cases', about: 'Also suites, sections and shared steps. Everyone who can see the project can read them and run tests', default: 'member' },
 ];
 const PERM_KEYS = new Set(PERMISSIONS.map((p) => p.key));
 export const PERMISSION_ROLES = ['viewer', 'member', 'admin'];

@@ -23,8 +23,9 @@ export const cobordSecret = ssoSecret;
 export const cobordEnabled = () => Boolean(cobordUrl() && ssoSecret());
 
 /** The same format co-bord's routes/trackr.ts reads: base64url(JSON).base64url(HMAC-SHA256). */
-export function makeTicket(secret, user, ttlMs = 60_000) {
+export function makeTicket(secret, user, ttlMs = 60_000, extra = {}) {
   const payload = Buffer.from(JSON.stringify({
+    ...extra,
     sub: String(user.id), email: user.email, name: user.display_name, admin: user.role === 'admin',
     exp: Date.now() + ttlMs, nonce: crypto.randomBytes(12).toString('base64url'),
   })).toString('base64url');
