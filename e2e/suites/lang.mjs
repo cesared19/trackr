@@ -38,6 +38,7 @@ try {
     await Promise.all([p.waitForEvent('load'), p.getByRole('radio', { name: 'Español' }).click()]);
     await p.getByRole('heading', { name: 'Idioma' }).waitFor();
     await p.getByRole('radio', { name: 'Español' }).isChecked() || (() => { throw new Error('Español not chosen'); })();
+    await p.locator('.topnav-links').getByRole('button', { name: 'Crear', exact: true }).waitFor();
     const nav = await p.locator('.topnav-links').innerText();
     for (const x of ['Tu trabajo', 'Proyectos', 'Crear']) if (!nav.includes(x)) throw new Error(`top bar: ${nav}`);
     await p.screenshot({ path: `${D}/lang-1-profile.png` });
