@@ -1,6 +1,7 @@
 import type { SecretBox } from './crypto.js'
 import type { Db } from './db.js'
 import { HttpError } from './errors.js'
+import { credentialsFor } from './acting.js'
 import { unreachable } from './net.js'
 
 export interface ConfluenceConfig {
@@ -34,10 +35,11 @@ type Auth = Pick<ConfluenceConfig, 'url' | 'email' | 'token'>
 
 /** Calls Confluence Cloud's REST API with the account's email and API token; failures become clear errors. */
 export async function confluenceRequest<T>(
-	auth: Auth,
+	stored: Auth,
 	path: string,
 	init: { method?: string; json?: unknown; form?: FormData } = {},
 ): Promise<T> {
+	const auth = await credentialsFor(stored)
 	const headers: Record<string, string> = {
 		Authorization: `Basic ${Buffer.from(`${auth.email}:${auth.token}`).toString('base64')}`,
 		Accept: 'application/json',

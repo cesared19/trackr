@@ -6,6 +6,7 @@ import type { SecretBox } from './crypto.js'
 import type { FileStorage } from './storage.js'
 import type { RuleEngine } from './rules.js'
 import { forbidden, unauthorized } from './errors.js'
+import { actingAs } from './acting.js'
 
 export interface Ctx {
 	db: Db
@@ -36,7 +37,9 @@ export interface Ctx {
 }
 
 export async function currentUser(ctx: Ctx, req: FastifyRequest): Promise<User | null> {
-	return userForToken(ctx.db, req.cookies[SESSION_COOKIE])
+	const user = await userForToken(ctx.db, req.cookies[SESSION_COOKIE])
+	if (user) actingAs(user.id)
+	return user
 }
 
 export async function requireUser(ctx: Ctx, req: FastifyRequest): Promise<User> {

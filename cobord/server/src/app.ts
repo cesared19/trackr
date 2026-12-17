@@ -32,6 +32,7 @@ import { versionRoutes } from './routes/versions.js'
 import { templateRoutes } from './routes/templates.js'
 import { shareRoutes } from './routes/shares.js'
 import { trackrRoutes } from './routes/trackr.js'
+import { actInTrackr, actingScope } from './acting.js'
 
 export async function buildApp(config: Config, db: Db, opts: { logger?: boolean | { level: string }; retroWriter?: RetroWriter } = {}) {
 	const app = Fastify({ logger: opts.logger ?? false, disableRequestLogging: true, bodyLimit: 1024 * 1024 })
@@ -39,6 +40,9 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean 
 	await storage.init()
 	const secrets = SecretBox.load(config.dataDir, config.encryptionKey)
 	const ctx: Ctx = { db, config, storage, secrets }
+	// inside Trackr, Trackr is called as the person using the board (acting.ts)
+	actInTrackr(db, config.trackrSsoSecret, process.env.COBORD_TRACKR_INTERNAL_URL)
+	app.addHook('preHandler', (_req, _reply, done) => actingScope(done))
 
 	await app.register(fastifyCookie)
 	await app.register(fastifyMultipart)

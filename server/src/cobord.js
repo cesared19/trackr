@@ -9,7 +9,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import express, { Router } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
-import { authenticate, requireAdmin } from './auth.js';
+import { authenticate, requireAdmin, trustActAs } from './auth.js';
 import { requireFeature } from './userTypes.js';
 import { db, DATA_DIR, HttpError } from './db.js';
 import { getSetting } from './settings.js';
@@ -17,6 +17,8 @@ import { builtinCobord } from './builtinCobord.js';
 
 export const cobordUrl = () => builtinCobord()?.url ?? (getSetting('cobordUrl') || '').replace(/\/$/, '');
 const ssoSecret = () => builtinCobord()?.secret ?? getSetting('cobordSsoSecret');
+// the built-in whiteboards call Trackr as the person using them (auth.js); a co-bord elsewhere uses its own accounts
+trustActAs(() => builtinCobord()?.secret ?? null);
 export const cobordSecret = ssoSecret;
 export const cobordEnabled = () => Boolean(cobordUrl() && ssoSecret());
 

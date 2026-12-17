@@ -377,6 +377,11 @@ const migrations: { version: string; sql: string }[] = [
 			);
 		`,
 	},
+	{
+		// inside Trackr, the status of a card's issue is read as the person who linked it
+		version: 'trackr.3',
+		sql: `ALTER TABLE jira_links ADD COLUMN created_by INTEGER REFERENCES users (id) ON DELETE SET NULL;`,
+	},
 ]
 
 export async function migrate(db: Db): Promise<void> {

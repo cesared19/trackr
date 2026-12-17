@@ -53,6 +53,27 @@ const COLORS = ['#0052cc', '#00875a', '#de350b', '#6554c0', '#ff8b00', '#00a3bf'
 export const pickColor = (seed) => COLORS[[...seed].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 
 /**
+ * Whiteboards built into Trackr call it as the person using the board: `Basic act-<accountId>:trkas.<payload>.<mac>`,
+ * a pass for a minute signed with the secret Trackr shares with them (cobord.js gives it). Trackr then treats the call
+ * as that person's own, with their permissions.
+ */
+let actAsSecret = () => null;
+export function trustActAs(secret) { actAsSecret = secret; }
+function actingPerson(who, pass) {
+  const secret = actAsSecret();
+  const m = /^act-(\d+)$/.exec(who);
+  const parts = pass.split('.');
+  if (!secret || !m || parts.length !== 3 || parts[0] !== 'trkas') return null;
+  const want = crypto.createHmac('sha256', secret).update(`act-as.${parts[1]}`).digest();
+  const got = Buffer.from(parts[2], 'base64url');
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return null;
+  let claim;
+  try { claim = JSON.parse(Buffer.from(parts[1], 'base64url').toString()); } catch { return null; }
+  if (claim.sub !== m[1] || !(claim.exp > Date.now())) return null;
+  return db.prepare("SELECT * FROM users WHERE id = ? AND kind = 'person' AND active = 1").get(Number(m[1])) ?? null;
+}
+
+/**
  * Accepts either `Authorization: Bearer <session token>` (web UI)
  * or `Authorization: Basic base64(email:password)` (scripts/CLI, like Jira's REST API).
  */
@@ -68,9 +89,13 @@ export function authenticate(req, _res, next) {
     // email:password, or email:api-token (preferred for integrations and scripts)
     const [email, ...rest] = Buffer.from(header.slice(6), 'base64').toString().split(':');
     const secret = rest.join(':');
-    const u = db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(email);
+    if (secret.startsWith('trkas.')) {
+      user = actingPerson(email, secret);
+      if (!user) throw new HttpError(401, 'The whiteboard\'s pass for Trackr was not accepted. Reload the board.');
+    }
+    const u = !user && db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(email);
     const wait = wrongPasswordByAccount.blocked(String(email).toLowerCase()) || wrongPasswordByAddress.blocked(req.ip);
-    if (wait && !secret.startsWith('trk_')) throw new HttpError(429, `Too many wrong passwords. Try again in ${minutes(wait)}, or use an API token.`);
+    if (!user && wait && !secret.startsWith('trk_')) throw new HttpError(429, `Too many wrong passwords. Try again in ${minutes(wait)}, or use an API token.`);
     if (u) {
       const tok = secret.startsWith('trk_') && db.prepare('SELECT id FROM api_tokens WHERE user_id = ? AND token_hash = ?').get(u.id, hashToken(secret));
       if (tok) {

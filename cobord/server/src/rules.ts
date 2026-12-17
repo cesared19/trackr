@@ -2,6 +2,7 @@ import * as Y from 'yjs'
 import type { Ctx } from './context.js'
 import { badRequest, HttpError } from './errors.js'
 import { createIssue, issueStatus, issueUrl, jiraConfig } from './jira.js'
+import { actingUserId, runAs } from './acting.js'
 import { describe } from './notify.js'
 import { sparkyConfig, sparkyRequest } from './sparkytc.js'
 
@@ -29,6 +30,8 @@ export interface Rule {
 	trigger: Trigger
 	actions: Action[]
 	state: RuleState
+	/** Who made it: inside Trackr, the rule calls Trackr as this person. */
+	createdBy: number | null
 }
 
 interface RuleState {
@@ -105,6 +108,7 @@ export const ruleFromRow = (r: Record<string, unknown>): Rule => ({
 	trigger: r.trigger as Trigger,
 	actions: r.actions as Action[],
 	state: (r.state as RuleState) ?? {},
+	createdBy: (r.created_by as number | null) ?? null,
 })
 
 /** How the rule engine reads and changes boards; given by the collaboration server. */
@@ -419,6 +423,10 @@ export class RuleEngine {
 	}
 
 	async run(rule: Rule, elementId: string, why: string, depth: number) {
+		return runAs(rule.createdBy, () => this.runActions(rule, elementId, why, depth))
+	}
+
+	private async runActions(rule: Rule, elementId: string, why: string, depth: number) {
 		const el = await this.element(rule.boardId, elementId)
 		const details: { action: string; ok: boolean; message: string }[] = []
 		for (const action of rule.actions) {
@@ -489,9 +497,9 @@ export class RuleEngine {
 			if (current) elements.set(elementId, { ...current, issue, ...(created.category === 'done' ? { done: true } : {}) })
 		})
 		await this.ctx.db.query(
-			`INSERT INTO jira_links (board_id, element_id, issue_key, status, category, checked_at) VALUES ($1, $2, $3, $4, $5, now())
-			ON CONFLICT (board_id, element_id) DO UPDATE SET issue_key = $3, status = $4, category = $5, checked_at = now()`,
-			[boardId, elementId, created.key, created.status, created.category],
+			`INSERT INTO jira_links (board_id, element_id, issue_key, status, category, checked_at, created_by) VALUES ($1, $2, $3, $4, $5, now(), $6)
+			ON CONFLICT (board_id, element_id) DO UPDATE SET issue_key = $3, status = $4, category = $5, checked_at = now(), created_by = $6`,
+			[boardId, elementId, created.key, created.status, created.category, actingUserId() ?? null],
 		)
 		return { message: `Created ${created.key}`, issue }
 	}
@@ -645,7 +653,8 @@ export class RuleEngine {
 			const config = configs.get(row.project_id)
 			if (!config) continue
 			try {
-				const now = await issueStatus(config, row.issue_key)
+				// as the person who linked the card: inside Trackr, what they may see
+				const now = await runAs(row.created_by, () => issueStatus(config, row.issue_key))
 				if (now.status !== row.status || now.category !== row.category || now.key !== row.issue_key) {
 					const crossed = (now.category === 'done') !== (row.category === 'done')
 					let gone = false as boolean
@@ -672,7 +681,7 @@ export class RuleEngine {
 					row.board_id,
 					row.element_id,
 				])
-				if (!(e instanceof HttpError && e.statusCode === 404)) console.error('Checking a Jira issue failed', e)
+				if (!(e instanceof HttpError && (e.statusCode === 404 || e.statusCode === 403))) console.error('Checking a Jira issue failed', e)
 			}
 		}
 	}

@@ -17,6 +17,7 @@ import {
 	transition,
 	transitions,
 } from '../jira.js'
+import { actingUserId } from '../acting.js'
 import { asBody, isUuid, str } from '../validate.js'
 
 /** How long a Kanban read from Jira is reused for everyone looking at it. */
@@ -53,7 +54,8 @@ export function kanbanRoutes(app: FastifyInstance, ctx: Ctx) {
 		return { jiraBoard: Number(el.src), jql: typeof el.jql === 'string' ? el.jql.slice(0, 1000) : '' }
 	}
 
-	const cacheKey = (projectId: number, jiraBoard: number, jql: string) => `${projectId}:${jiraBoard}:${jql}`
+	// per person: inside Trackr each one reads the board as themselves (acting.ts)
+	const cacheKey = (projectId: number, jiraBoard: number, jql: string) => `${projectId}:${jiraBoard}:${jql}:${actingUserId() ?? ''}`
 
 	async function read(
 		projectId: number,

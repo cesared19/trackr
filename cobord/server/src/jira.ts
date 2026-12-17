@@ -2,6 +2,7 @@ import type { SecretBox } from './crypto.js'
 import type { Db } from './db.js'
 import { HttpError } from './errors.js'
 import { unreachable } from './net.js'
+import { credentialsFor } from './acting.js'
 
 export interface JiraConfig {
 	url: string
@@ -31,7 +32,8 @@ export async function jiraConfig(db: Db, secrets: SecretBox, projectId: number):
 }
 
 /** Calls Jira Cloud's REST API with the account's email and API token; failures become clear errors. */
-export async function jiraRequest<T>(auth: JiraAuth, path: string, init: { method?: string; json?: unknown } = {}): Promise<T> {
+export async function jiraRequest<T>(stored: JiraAuth, path: string, init: { method?: string; json?: unknown } = {}): Promise<T> {
+	const auth = await credentialsFor(stored)
 	const headers: Record<string, string> = {
 		Authorization: `Basic ${Buffer.from(`${auth.email}:${auth.token}`).toString('base64')}`,
 		Accept: 'application/json',
