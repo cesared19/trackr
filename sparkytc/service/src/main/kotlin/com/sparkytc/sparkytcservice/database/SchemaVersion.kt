@@ -30,7 +30,8 @@ enum class SchemaVersion(val value: String) {
     VERSION_0_0_26("0.0.26"),
     VERSION_0_0_27("0.0.27"),
     VERSION_0_0_28("0.0.28"),
-    VERSION_0_0_29("0.0.29");
+    VERSION_0_0_29("0.0.29"),
+    VERSION_0_0_30("0.0.30");
 
     companion object {
         fun fromValue(value: String): SchemaVersion {
@@ -38,6 +39,6 @@ enum class SchemaVersion(val value: String) {
                 ?: throw IllegalArgumentException("Unknown field type: $value")
         }
 
-        val currentVersion: SchemaVersion = VERSION_0_0_29
+        val currentVersion: SchemaVersion = VERSION_0_0_30
     }
 }

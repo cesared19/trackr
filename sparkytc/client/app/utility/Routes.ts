@@ -89,6 +89,11 @@ export class Route {
 		return '/bulk-edit'
 	}
 
+	// copying a project from another SparkyTC server (resource route)
+	static projectImport(projectShortCode: string) {
+		return `/project-import/${projectShortCode}`
+	}
+
 	static get sharedSteps() {
 		return '/shared-steps'
 	}
@@ -302,6 +307,11 @@ export class APIRoute {
 
 	static testCase(testCaseID: string) {
 		return `${this.baseAPIURL}/api/v1/workspace/test-cases/${testCaseID}`
+	}
+
+	// copying a project from another SparkyTC server into this one
+	static projectImport(projectShortCode: string) {
+		return `${this.baseAPIURL}/api/v1/workspace/projects/${projectShortCode}/import`
 	}
 
 	static projectSections(projectShortCode: string) {

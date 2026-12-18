@@ -610,3 +610,21 @@ export interface PropertyConfigurationOutletContext {
 export interface PropertyConfigurationDetailsOutletContext {
 	property: PropertyConfiguration
 }
+
+/** Signed in to another SparkyTC server: the projects it shows them, to copy one into this project. */
+export interface ImportConnection {
+	connection: string
+	server: string
+	projects: { projectID: string; title: string; projectShortCode: string }[]
+}
+
+/** A copy from another SparkyTC server into a project: what it has done so far. */
+export interface ImportJob {
+	state: 'running' | 'done' | 'failed'
+	source: string
+	step?: string | null
+	counts: Record<string, number>
+	problems: string[]
+	startedAt: number
+	finishedAt?: number | null
+}

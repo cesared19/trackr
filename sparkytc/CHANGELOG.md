@@ -6,6 +6,19 @@ When a version changes the database, its entry says so under **Upgrading**. Sinc
 
 ## [Unreleased]
 
+### Added
+
+- **Copy a project from another SparkyTC server.** Test Cases → **Import** → *From another SparkyTC*: sign in to the other server with your own account there, pick the project and it's copied into this one: suites and sections, shared steps, properties, test cases with their steps, labels, files and Jira links, test plans, builds and test runs with every result (notes, step results, evidence, device and time), keeping their numbers when free, their dates and who did what. People are matched by username (when you're an admin there) or by name; anyone not found gets an inactive account with their name, which becomes theirs when they sign in with that username. Copying again only adds what's new. For people who may edit the project's test cases. `POST /api/v1/workspace/projects/{code}/import/connect`, `POST` and `GET /api/v1/workspace/projects/{code}/import`.
+- Each project membership says whether that person may create, edit and delete test cases, sections and shared steps (`canEditTestCases` in the project list); without it they read and run tests, the server answers 403 to changes and the app hides those buttons. Inside Trackr it follows Trackr's project permissions.
+
+### Changed
+
+- Inside Trackr: there's no **Users** page (people and their projects come from Trackr), and in a Trackr project Tests shows only the project's tabs, without its own top bar, project list and title.
+
+### Upgrading
+
+- The database goes to schema 0.0.30: 0.0.29 adds `project_members.can_edit_test_cases` (true for everyone), 0.0.30 the `imported_items` table.
+
 ## [2.11.0] - 2026-11-30
 
 ### Added

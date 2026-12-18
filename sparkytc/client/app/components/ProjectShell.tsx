@@ -84,7 +84,7 @@ export function ProjectShell({
 			)}
 			<div className="flex min-w-0 flex-1 flex-col">
 				<div className="border-b border-gray-200 bg-white px-4 pt-4 md:px-6">
-					<div className="flex items-baseline gap-3">
+					<div className="flex items-baseline gap-3" data-tests-chrome>
 						<button
 							type="button"
 							onClick={() => setIsListOpen(true)}
@@ -141,7 +141,7 @@ export function ProjectShell({
 						</span>
 					</div>
 					{currentProject.description && (
-						<p className="mt-1 line-clamp-2 text-sm text-gray-500">
+						<p className="mt-1 line-clamp-2 text-sm text-gray-500" data-tests-chrome>
 							{currentProject.description}
 						</p>
 					)}
@@ -307,6 +307,7 @@ export function ProjectList({
 	return (
 		<aside
 			className={`w-64 shrink-0 flex-col border-r border-gray-200 bg-white ${className}`}
+			data-tests-chrome
 		>
 			<div className="flex items-center justify-between px-4 pb-2 pt-4">
 				<h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">

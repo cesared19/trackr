@@ -24,8 +24,10 @@ import './trackr-theme.css'
 const THEME_SCRIPT = `(function(){var t=document.documentElement.dataset.theme;if(t==='DARK'||(t!=='LIGHT'&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}})()`
 
 // inside Trackr: Trackr's light/dark choice (localStorage "theme" on the same address) and its palette; opened on its
-// own (a link from a Jira issue, say), the page goes to Trackr's Tests page, which shows it inside Trackr
-const TRACKR_SCRIPT = `(function(){var d=document.documentElement;d.classList.add('trackr');try{if(window.top===window.self&&!/^\\/sparkytc\\/sso/.test(location.pathname)){location.replace('/tests'+location.pathname.replace(/^\\/sparkytc/,'')+location.search+location.hash);return}}catch(e){}var t=null;try{t=localStorage.getItem('theme')}catch(e){}d.classList.toggle('dark',t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches))})()`
+// own (a link from a Jira issue, say), the page goes to Trackr's Tests page, which shows it inside Trackr. Opened in a
+// Trackr project, Trackr says which (?inProject=<code>; empty on its Tests page) and the frame keeps it: its own top
+// bar, project list and title then hide (trackr-theme.css)
+const TRACKR_SCRIPT = `(function(){var d=document.documentElement;d.classList.add('trackr');try{if(window.top===window.self&&!/^\\/sparkytc\\/sso/.test(location.pathname)){location.replace('/tests'+location.pathname.replace(/^\\/sparkytc/,'')+location.search+location.hash);return}}catch(e){}try{var q=new URLSearchParams(location.search);if(q.has('inProject')){var c=q.get('inProject');if(c)sessionStorage.setItem('sparky.inProject',c);else sessionStorage.removeItem('sparky.inProject')}if(sessionStorage.getItem('sparky.inProject'))d.dataset.inProject=sessionStorage.getItem('sparky.inProject')}catch(e){}var t=null;try{t=localStorage.getItem('theme')}catch(e){}d.classList.toggle('dark',t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches))})()`
 
 function useTheme(theme: UserTheme) {
 	useEffect(() => {

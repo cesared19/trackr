@@ -30,7 +30,7 @@ export default function TopNavigation({ user }: TopNavigationProps) {
 	useEffect(() => setIsMenuOpen(false), [location.pathname])
 
 	return (
-		<div className="relative border-b border-gray-200 bg-white">
+		<div className="relative border-b border-gray-200 bg-white" data-tests-chrome>
 			<div className="flex h-14 items-center justify-between px-4">
 				<div className="flex items-center">
 					<h1 className="text-xl font-semibold text-gray-900">

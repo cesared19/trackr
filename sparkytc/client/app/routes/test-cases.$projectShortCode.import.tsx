@@ -19,6 +19,7 @@ import { requireAPI } from '~/utility/API.server'
 import { Tools } from '~/utility/Tools'
 import { ErrorMessage } from '~/components/ErrorMessage'
 import { BackButton } from '~/components/BackButton'
+import { ServerImport } from '~/components/ServerImport'
 import { SectionSelect } from '~/components/SectionSelect'
 import {
 	buildTestCaseTemplateCSV,
@@ -115,10 +116,14 @@ export default function ImportTestCases() {
 		<div className="space-y-6">
 			<BackButton />
 
+			<h2 className="text-2xl font-semibold text-gray-900">Import</h2>
+
+			<ServerImport project={project} />
+
 			<div>
-				<h2 className="text-2xl font-semibold text-gray-900">
-					Import Test Cases
-				</h2>
+				<h3 className="text-lg font-semibold text-gray-900">
+					From a CSV file
+				</h3>
 				<p className="mt-2 text-sm text-gray-600">
 					Upload a .csv file to create multiple test cases at once. The first
 					row must contain the column names: <b>Title</b> (required),{' '}

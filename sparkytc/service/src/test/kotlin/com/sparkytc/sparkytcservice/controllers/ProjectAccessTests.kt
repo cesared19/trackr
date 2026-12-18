@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -55,6 +56,7 @@ class ProjectAccessTests {
     @Autowired private lateinit var adminBootstrap: AdminBootstrap
     @Autowired private lateinit var context: WebApplicationContext
     @Autowired private lateinit var objectMapper: ObjectMapper
+    @Autowired private lateinit var jdbc: JdbcTemplate
 
     private lateinit var admin: MockMvc
     private lateinit var tester: MockMvc
@@ -269,6 +271,33 @@ class ProjectAccessTests {
         assertEquals(1, activeRun.get("resultCounts").get("FAIL").asInt())
         assertEquals(1, activeRun.get("resultCounts").get("PENDING").asInt())
         assertEquals(0, dashboard.get("recentTestRuns").size())
+    }
+
+    @Test
+    fun `members who may not edit test cases read them and run tests, but can't change them`() {
+        assignProjects("VIS")
+        val testCaseID = createTestCase("VIS")
+        // inside Trackr, its project permissions set this when they sign in
+        jdbc.update("UPDATE project_members SET can_edit_test_cases = false WHERE user_id = (SELECT id FROM users WHERE external_id = ?::uuid)", testerID)
+
+        val project = data(tester, "/api/v1/workspace/projects").first { it.get("projectShortCode").asText() == "VIS" }
+        assertEquals(false, project.get("canEditTestCases").asBoolean())
+        assertEquals(1, data(tester, "/api/v1/workspace/test-cases/VIS").size())
+        for (request in listOf(
+            post("/api/v1/workspace/test-cases/VIS").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(testCase("New"))),
+            put("/api/v1/workspace/test-cases/$testCaseID").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(testCase("Renamed"))),
+            delete("/api/v1/workspace/test-cases/$testCaseID"),
+            post("/api/v1/workspace/projects/VIS/sections").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(mapOf("name" to "Suite"))),
+            post("/api/v1/workspace/projects/VIS/shared-steps").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(mapOf("name" to "Sign in", "items" to listOf(mapOf("action" to "Open"))))),
+        )) {
+            tester.perform(request).andExpect(status().isForbidden)
+        }
+        // running tests stays open to them
+        createTestRun("VIS", testCaseID)
+        val caseRun = data(tester, "/api/v1/workspace/test-case-runs/VIS/1")[0].get("testCaseRunID").asText()
+        tester.perform(put("/api/v1/workspace/test-case-runs/$caseRun").contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(UpdateTestCaseRunDTO(TestCaseRunStatus.PASS, null))))
+            .andExpect(status().isOk)
     }
 
     private fun createProject(title: String, shortCode: String) {

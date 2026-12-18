@@ -56,3 +56,12 @@ html.trackr.dark .hover\:text-brand-700:hover,
 html.trackr.dark .hover\:text-brand-800:hover {
 	color: rgb(185 178 250);
 }
+
+/*
+ * Tests opened inside a Trackr project (Trackr sends ?inProject=<code>, kept for the frame in sessionStorage): Trackr's
+ * sidebar already says which project it is, so Tests' own top bar, project list and project title go, and the
+ * project's tabs are what's left at the top.
+ */
+html.trackr[data-in-project] [data-tests-chrome] {
+	display: none !important;
+}

@@ -21,7 +21,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
 			(project) => project.projectShortCode === user.defaultProjectShortCode,
 		) ?? projects.data[0]
 	if (target) {
-		return redirect(Route.viewProjectDashboard(target.projectShortCode))
+		// inside Trackr, whether it's shown in a Trackr project (?inProject=) goes along
+		const inProject = new URL(request.url).searchParams.get('inProject')
+		return redirect(
+			Route.viewProjectDashboard(target.projectShortCode) +
+				(inProject === null
+					? ''
+					: `?${new URLSearchParams({ inProject })}`),
+		)
 	}
 	return { projects: projects.data }
 }

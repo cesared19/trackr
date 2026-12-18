@@ -712,6 +712,21 @@ class DatabaseMigrator(
                     jdbcTemplate.update("INSERT INTO schema_version (version) VALUES (?);", "0.0.29")
                 }
                 SchemaVersion.VERSION_0_0_29 -> {
+                    // projects copied from another SparkyTC server: what came from where, so copying again only adds what's new
+                    jdbcTemplate.execute("""
+                        CREATE TABLE imported_items (
+                            source TEXT NOT NULL,
+                            kind TEXT NOT NULL,
+                            source_id TEXT NOT NULL,
+                            target_id BIGINT NOT NULL,
+                            imported_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            PRIMARY KEY (source, kind, source_id)
+                        )
+                    """.trimIndent())
+
+                    jdbcTemplate.update("INSERT INTO schema_version (version) VALUES (?);", "0.0.30")
+                }
+                SchemaVersion.VERSION_0_0_30 -> {
                     break
                 }
             }

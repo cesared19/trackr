@@ -13,7 +13,12 @@ export default function Tests({ target }) {
   const [state, setState] = useState({ loading: true });
   const rest = location.pathname.replace(/^\/tests/, '') || '/';
   // `target`: a page inside SparkyTC to open instead (a project's own Tests: /projects/<code>)
-  const next = target ? `/sparkytc${target}` : `/sparkytc${rest}${location.search}${location.hash}`;
+  // inside a project, Tests leaves out its own top bar, project list and title (Trackr's sidebar has them); on Trackr's
+  // Tests page they're back (an empty inProject)
+  const inProject = target?.match(/^\/projects\/([^/?#]+)/)?.[1] ?? '';
+  const query = new URLSearchParams(target ? '' : location.search);
+  query.set('inProject', inProject);
+  const next = target ? `/sparkytc${target}?${query}` : `/sparkytc${rest}?${query}${location.hash}`;
 
   useEffect(() => {
     let alive = true;
