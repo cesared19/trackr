@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { hashPassword, pickColor, toUser, USER_COLUMNS } from '../auth.js'
 import { type Ctx, requireAdmin, requireUser } from '../context.js'
-import { badRequest, conflict, notFound } from '../errors.js'
+import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { asBody, bool, intParam, str } from '../validate.js'
 import { checkUsername } from './auth.js'
 import { unlockUser } from '../loginLimit.js'
@@ -28,6 +28,8 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
 
 	app.post('/api/users', async (req) => {
 		await requireAdmin(ctx, req)
+		// inside Trackr, accounts come from Trackr's sign-in
+		if (ctx.config.trackrOnly) throw forbidden('People get their accounts by signing in with Trackr')
 		const body = asBody(req.body)
 		const username = str(body, 'username', { min: 1 })
 		checkUsername(username)
@@ -62,6 +64,7 @@ export function userRoutes(app: FastifyInstance, ctx: Ctx) {
 
 	app.put<{ Params: { id: string } }>('/api/users/:id/password', async (req) => {
 		await requireAdmin(ctx, req)
+		if (ctx.config.trackrOnly) throw forbidden('People sign in with Trackr here')
 		const id = intParam(req.params.id)
 		const password = str(asBody(req.body), 'password', { min: 8, max: 200 })
 		const result = await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [id, await hashPassword(password)])

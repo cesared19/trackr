@@ -66,3 +66,24 @@ export function readPhoto(userId, key) {
 
 /** Deleted users: the table's foreign key removes the row; this keeps the cache in step. */
 export const forgetPhotoCache = () => { keys = null; };
+
+// ---------------- initials images (/avatar/ID.svg) ----------------
+// Anyone may load them (an <img> sends no sign-in), so the address carries a key made from a server secret, as
+// photos do: without it the image is a plain grey circle, and walking the numbers tells nobody's initials.
+db.exec('CREATE TABLE IF NOT EXISTS app_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
+let avatarSecret = null;
+function secretForAvatars() {
+  if (avatarSecret) return avatarSecret;
+  db.prepare("INSERT OR IGNORE INTO app_secrets (name, value) VALUES ('avatars', ?)").run(crypto.randomBytes(32).toString('hex'));
+  avatarSecret = db.prepare("SELECT value FROM app_secrets WHERE name = 'avatars'").get().value;
+  return avatarSecret;
+}
+export const avatarKey = (userId) => crypto.createHmac('sha256', secretForAvatars()).update(`avatar:${Number(userId)}`).digest('base64url').slice(0, 16);
+/** The address of someone's initials image, with its key. */
+export const initialsPath = (userId) => `/avatar/${Number(userId)}.svg?k=${avatarKey(userId)}`;
+/** Whether a key is the one of that person's initials image. */
+export function initialsKeyOk(userId, key) {
+  const want = Buffer.from(avatarKey(userId));
+  const got = Buffer.from(String(key ?? ''));
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+}

@@ -1,7 +1,7 @@
 // Generated avatars, so users, projects, issue types and priorities have the image URLs Jira's API returns.
 import { Router } from 'express';
 import { db } from '../db.js';
-import { readPhoto } from '../avatarPhotos.js';
+import { readPhoto, initialsKeyOk } from '../avatarPhotos.js';
 
 export const avatars = Router();
 
@@ -14,13 +14,14 @@ const svg = (res, body, size = 48) => {
 const badge = (color, text, rx = 24) =>
   `<rect width="48" height="48" rx="${rx}" fill="${esc(color)}"/><text x="24" y="24" dy=".35em" text-anchor="middle" font-family="system-ui,sans-serif" font-size="19" font-weight="600" fill="#fff">${esc(text)}</text>`;
 
+// with its key (issues.js gives it in avatarUrls) the person's initials; without, a plain grey circle
 avatars.get('/avatar/:id.svg', (req, res) => {
-  const u = db.prepare('SELECT display_name, avatar_color FROM users WHERE id = ?').get(Number(req.params.id));
-  svg(res, badge(u?.avatar_color ?? '#8590a2', initials(u?.display_name)));
+  const u = initialsKeyOk(req.params.id, req.query.k) ? db.prepare('SELECT display_name, avatar_color FROM users WHERE id = ?').get(Number(req.params.id)) : null;
+  svg(res, badge(u?.avatar_color ?? '#8590a2', u ? initials(u.display_name) : ''));
 });
+// the key's first letters, whether or not there's such a project: the image never tells which keys exist
 avatars.get('/project-avatar/:key.svg', (req, res) => {
-  const p = db.prepare('SELECT key FROM projects WHERE key = ?').get(req.params.key);
-  svg(res, badge('#4c3fd1', (p?.key ?? '?').slice(0, 2), 12));
+  svg(res, badge('#4c3fd1', String(req.params.key).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2) || '?', 12));
 });
 const TYPES = { epic: ['#6a4ce2', 'E'], story: ['#00b894', 'S'], task: ['#257de0', 'T'], bug: ['#ec4647', 'B'], subtask: ['#5b6475', 's'] };
 avatars.get('/issuetype/:name.svg', (req, res) => { const [c, t] = TYPES[req.params.name] ?? ['#8590a2', '?']; svg(res, badge(c, t, 10), 16); });

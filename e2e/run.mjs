@@ -128,7 +128,8 @@ const stop = async () => {
 process.on('SIGINT', async () => { await stop(); process.exit(130); });
 
 const api = async (method, url, body, auth) => {
-  const r = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', ...(auth ? { authorization: auth } : {}) }, body: body && JSON.stringify(body) });
+  // origin: like the browser on this machine that sets the server up (a request naming no page needs the setup code)
+  const r = await fetch(BASE + url, { method, headers: { 'content-type': 'application/json', origin: BASE, ...(auth ? { authorization: auth } : {}) }, body: body && JSON.stringify(body) });
   const t = await r.text();
   if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${t.slice(0, 300)}`);
   return t ? JSON.parse(t) : null;

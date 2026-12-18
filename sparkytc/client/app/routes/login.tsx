@@ -17,10 +17,13 @@ import {
 	getSessionToken,
 	safeRedirect,
 } from '~/utility/Session.server'
+import { inTrackr } from '~/utility/BasePath'
 
 export const meta: MetaFunction = () => [{ title: 'Sign in - SparkyTC' }]
 
 export async function loader({ request }: LoaderFunctionArgs) {
+	// inside Trackr people sign in with their Trackr account, never with a password here
+	if (inTrackr) return redirect('/sso')
 	if (await getSessionToken(request)) {
 		return redirect('/')
 	}
@@ -28,6 +31,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+	if (inTrackr) return redirect('/sso')
 	const formData = await request.formData()
 	const username = String(formData.get('username') ?? '')
 	const password = String(formData.get('password') ?? '')

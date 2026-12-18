@@ -29,6 +29,11 @@ export interface Config {
 	saveRetryMs?: number
 	/** Shared with Trackr: signs the sign-in tickets Trackr gives when co-bord runs inside it (TRACKR_SSO_SECRET). */
 	trackrSsoSecret?: string
+	/**
+	 * Accounts come only from Trackr (co-bord inside Trackr): no first-run setup and no username-and-password sign-in,
+	 * which would otherwise be reachable through Trackr's address (TRACKR_ONLY=true for a co-bord run that way on its own).
+	 */
+	trackrOnly?: boolean
 	/** Fetch for following short media links (tests use a fake one). */
 	mediaFetch?: typeof fetch
 }
@@ -48,6 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 		anthropicApiKey: env.ANTHROPIC_API_KEY || undefined,
 		publicUrl: env.PUBLIC_URL ? env.PUBLIC_URL.replace(/\/+$/, '') : undefined,
 		trackrSsoSecret: env.TRACKR_SSO_SECRET || undefined,
+		trackrOnly: env.TRACKR_ONLY === 'true',
 		rulePollMs: Number(env.RULE_CHECK_SECONDS ?? 120) * 1000,
 		assetRetentionDays: Number(env.UNUSED_FILES_DAYS ?? 30),
 		cleanupEveryMs: 24 * 60 * 60 * 1000,

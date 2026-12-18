@@ -29,6 +29,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+	// inside Trackr people sign in with their Trackr account, never with a password here
+	if (inTrackr) return redirect('/sso')
 	const form = await request.formData()
 	const username = String(form.get('username') ?? '')
 	const password = String(form.get('password') ?? '')

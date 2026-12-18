@@ -57,6 +57,8 @@ class ProjectImportTests {
             registry.add("spring.datasource.url", postgresContainer::getJdbcUrl)
             registry.add("spring.datasource.username", postgresContainer::getUsername)
             registry.add("spring.datasource.password", postgresContainer::getPassword)
+            // the "other server" is this one, on this machine: an admin allows it by name
+            registry.add("sparkytc.import.allowed-hosts") { "127.0.0.1" }
         }
     }
 
@@ -170,6 +172,11 @@ class ProjectImportTests {
             .andExpect(status().isForbidden)
         // and a wrong password there says so
         jdbc.update("UPDATE project_members SET can_edit_test_cases = true WHERE user_id = (SELECT id FROM users WHERE external_id = ?::uuid)", testerID)
+        // a server the admin didn't list is refused before anything is sent
+        val unlisted = tester.perform(post("/api/v1/workspace/projects/$new/import/connect").contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(mapOf("url" to "http://localhost:$port", "username" to "x", "password" to "y"))))
+            .andExpect(status().isBadRequest).andReturn()
+        assertTrue(unlisted.response.contentAsString.contains("isn't allowed"))
         tester.perform(post("/api/v1/workspace/projects/$new/import/connect").contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(mapOf("url" to "http://127.0.0.1:$port", "username" to TestAuth.ADMIN_USERNAME, "password" to "wrong"))))
             .andExpect(status().isBadRequest)

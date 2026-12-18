@@ -37,6 +37,8 @@ export async function startEmbedded(opts: EmbeddedOptions) {
 			anthropicApiKey: opts.anthropicApiKey,
 			publicUrl: opts.publicUrl?.replace(/\/+$/, ''),
 			trackrSsoSecret: opts.trackrSsoSecret,
+			// everyone signs in with Trackr: setup and passwords stay closed
+			trackrOnly: true,
 			rulePollMs: 120_000,
 			assetRetentionDays: 30,
 			cleanupEveryMs: 24 * 60 * 60 * 1000,

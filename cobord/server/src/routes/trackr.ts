@@ -105,4 +105,20 @@ export function trackrRoutes(app: FastifyInstance, ctx: Ctx) {
 		setSessionCookie(ctx, reply, session.token, session.expiresAt)
 		return reply.redirect(safeNext(req.query.next), 302)
 	})
+
+	/**
+	 * Someone Trackr deactivated: their co-bord sessions end and their live connections close (Trackr gives them no
+	 * more tickets, the only way back in). Only Trackr, with the shared secret, may ask.
+	 */
+	app.post<{ Body: { accountId?: string } }>('/api/auth/trackr/deactivate', async (req) => {
+		const secret = config.trackrSsoSecret
+		const given = String(req.headers['x-trackr-secret'] ?? '')
+		if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) throw notFound('Not found')
+		const accountId = String(req.body?.accountId ?? '')
+		const { rows } = await db.query<{ id: number }>('SELECT id FROM users WHERE trackr_account_id = $1', [accountId])
+		if (!rows[0]) return { signedOut: false }
+		await db.query('DELETE FROM sessions WHERE user_id = $1', [rows[0].id])
+		await ctx.onAccessChanged?.(rows[0].id)
+		return { signedOut: true }
+	})
 }

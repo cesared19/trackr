@@ -66,5 +66,5 @@ test('only admins change someone else\'s photo, and it is logged; removing goes 
   assert.ok((await call('GET', '/rest/trackr/1.0/audit?category=People')).body.entries.some((e) => e.action === "Changed a person's photo" && e.target.includes('cy')));
   const r = await call('DELETE', '/rest/api/2/myself/avatar', null, 'cy');
   assert.equal(r.body.avatarImage, null);
-  assert.match(r.body.avatarUrls['48x48'], /\/avatar\/\d+\.svg$/);
+  assert.match(r.body.avatarUrls['48x48'], /\/avatar\/\d+\.svg\?k=[\w-]{16}$/);
 });

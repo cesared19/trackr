@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { api } from './routes/api.js';
@@ -147,8 +148,14 @@ export function createApp() {
   // Serve the built web client in production
   const dist = path.resolve(import.meta.dirname, '../../client/dist');
   if (fs.existsSync(dist)) {
-    app.use(express.static(dist));
-    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    // Trackr's own pages run only Trackr's scripts: its files, and the inline ones of index.html by their hash (read
+    // from the build, so it follows every rebuild). Should something ever slip a script into a page, it won't run.
+    const page = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+    const hashes = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+    const ownPolicy = `frame-ancestors 'self'; object-src 'none'; base-uri 'self'; script-src 'self' ${hashes.join(' ')}`.trim();
+    const own = (_req, res, next) => { res.set('Content-Security-Policy', ownPolicy); next(); };
+    app.use(own, express.static(dist));
+    app.get('/{*splat}', own, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }
 
   // Errors use Jira's `{ errorMessages: [...] }` envelope

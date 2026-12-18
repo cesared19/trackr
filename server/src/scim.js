@@ -7,6 +7,7 @@ import express, { Router } from 'express';
 import { db, tx, HttpError } from './db.js';
 import { authenticate, requireAdmin, pickColor } from './auth.js';
 import { publicUrl } from './issues.js';
+import { signOutOfTools } from './toolSessions.js';
 import { groupMemberCount } from './permissions.js';
 
 const USER = 'urn:ietf:params:scim:schemas:core:2.0:User';
@@ -103,7 +104,7 @@ function writeUser(id, f) {
       .run(f.email, f.display_name, pickColor(f.email), f.active, f.scim_external_id).lastInsertRowid);
   }
   db.prepare('UPDATE users SET email = ?, display_name = ?, active = ?, scim_external_id = ? WHERE id = ?').run(f.email, f.display_name, f.active, f.scim_external_id, id);
-  if (!f.active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); // signed out at once
+  if (!f.active) { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); signOutOfTools(id); } // signed out at once, in the tools too
   return id;
 }
 const adminGuard = (u, f) => {
@@ -223,6 +224,7 @@ scimApi.delete('/Users/:id', wrap((req, res) => {
   adminGuard(u, { active: 0 });
   db.prepare('UPDATE users SET active = 0 WHERE id = ?').run(u.id);
   db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+  signOutOfTools(u.id);
   res.status(204).end();
 }));
 

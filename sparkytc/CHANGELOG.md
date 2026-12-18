@@ -11,6 +11,11 @@ When a version changes the database, its entry says so under **Upgrading**. Sinc
 - **Copy a project from another SparkyTC server.** Test Cases → **Import** → *From another SparkyTC*: sign in to the other server with your own account there, pick the project and it's copied into this one: suites and sections, shared steps, properties, test cases with their steps, labels, files and Jira links, test plans, builds and test runs with every result (notes, step results, evidence, device and time), keeping their numbers when free, their dates and who did what. People are matched by username (when you're an admin there) or by name; anyone not found gets an inactive account with their name, which becomes theirs when they sign in with that username. Copying again only adds what's new. For people who may edit the project's test cases. `POST /api/v1/workspace/projects/{code}/import/connect`, `POST` and `GET /api/v1/workspace/projects/{code}/import`.
 - Each project membership says whether that person may create, edit and delete test cases, sections and shared steps (`canEditTestCases` in the project list); without it they read and run tests, the server answers 403 to changes and the app hides those buttons. Inside Trackr it follows Trackr's project permissions.
 
+### Security
+
+- Inside Trackr (`TRACKR_SSO_SECRET` set), `POST /api/v1/auth/login` refuses every password: people sign in only through Trackr. `POST /api/trackr/v1/deactivate` (with the shared secret) deactivates the account Trackr deactivated and ends its sessions.
+- Copying from another server refuses this machine's own addresses and link-local ones, allows at most 10 tries in 10 minutes per person, and only the servers in `SPARKYTC_IMPORT_HOSTS` when it's set.
+
 ### Changed
 
 - Inside Trackr: there's no **Users** page (people and their projects come from Trackr), and in a Trackr project Tests shows only the project's tabs, without its own top bar, project list and title.

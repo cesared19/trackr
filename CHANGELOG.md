@@ -31,6 +31,20 @@ When a version changes something to do by hand on the server, its entry says so 
 - Whiteboards' **Images, videos, audio and files** menu no longer runs off the bottom of short windows: it's centred on its button and scrolls.
 - When Tests or Stock can't start (a part not built, Java missing, or turned off), the server's log says why when it starts, instead of leaving them silently out.
 
+### Security
+- **Whiteboards' first-run setup could be reached through Trackr's address.** On a new server, until someone first opened Whiteboards, anyone could make themselves a Whiteboards admin with `POST /api/setup`. Inside Trackr, Whiteboards now has no setup, no password sign-in, no password changes and no accounts made by hand (everyone comes from Trackr), and Trackr's proxy refuses those paths too.
+- **Tests and Stock no longer take passwords inside Trackr.** Their sign-in pages accepted a username and password even inside Trackr, so an account copied in from a SparkyTC that ran on its own kept working with its old password, also for someone deactivated in Trackr. Now only Trackr's sign-in works. Deactivating someone in Trackr (by hand or through SCIM) also deactivates their Tests account and ends their Tests, Stock and Whiteboards sessions.
+- The setup screen no longer counts a request without an Origin or Referer as "on this machine": behind a reverse proxy on the same machine that adds no `X-Forwarded-For`, such a request could set the server up without the setup code.
+- Copying a project from another SparkyTC refuses this machine's own addresses and link-local ones (such as a cloud's metadata address), limits how often someone may try, and can be limited to the servers an admin lists (`SPARKYTC_IMPORT_HOSTS`).
+- Avatar images no longer reveal anything to people who aren't signed in: a person's initials need the key in the address Trackr gives out, and a project's image looks the same whether or not that key exists.
+- The incoming-email webhook address carries its token as its password (`https://inbound:TOKEN@…`, sent by mail services as a header) instead of in the query string, which proxies log.
+- Trackr's own pages only run Trackr's scripts (`script-src`), so a script slipped into a page wouldn't run.
+
+### Upgrading
+- Incoming email: addresses set up with `?token=` keep working, but the server logs a warning. Make a new token in System settings → Incoming email and give your mail service the new address.
+- Copying from a SparkyTC server on the same machine as Trackr (`localhost`) now needs `SPARKYTC_IMPORT_HOSTS` listing it.
+- Scripts that set up a new server from the server itself without a browser need the setup code (`TRACKR_SETUP_CODE` or the one in the log).
+
 ### Fixed
 - On phones, a project's sidebar spread its groups into columns with their headings; it's one scrolling row of links again.
 - Stock and Insights were in Spanish when the browser was set to Spanish, while the rest of Trackr is in English. They now follow Trackr's language setting (below), English unless you pick Español.

@@ -20,8 +20,10 @@ const call = async (method, path, body, who = 'ada') => {
 };
 let n = 0;
 const mime = (m) => new Promise((ok, no) => new MailComposer({ messageId: `<m${++n}.${Date.now()}@mail.test>`, ...m }).compile().build((e, b) => (e ? no(e) : ok(b))));
-const send = async (m, t = token) => {
-  const res = await fetch(`${base}/rest/trackr/1.0/inbound-email?token=${t}`, { method: 'POST', headers: { 'content-type': 'message/rfc822' }, body: Buffer.isBuffer(m) ? m : await mime(m) });
+// the token as the password of the address, as mail services send it (a header, not the logged URL)
+const send = async (m, t = token, { inUrl = false } = {}) => {
+  const auth = inUrl ? {} : { authorization: `Basic ${Buffer.from(`inbound:${t}`).toString('base64')}` };
+  const res = await fetch(`${base}/rest/trackr/1.0/inbound-email${inUrl ? `?token=${t}` : ''}`, { method: 'POST', headers: { 'content-type': 'message/rfc822', ...auth }, body: Buffer.isBuffer(m) ? m : await mime(m) });
   return { status: res.status, body: await res.json() };
 };
 const issue = async (key) => (await call('GET', `/rest/api/2/issue/${key}`)).body;
@@ -45,7 +47,12 @@ test('the webhook needs the token an admin makes', async () => {
   assert.equal((await call('POST', '/rest/trackr/1.0/incoming-email/token', null, 'mia')).status, 403);
   const r = await call('POST', '/rest/trackr/1.0/incoming-email/token');
   token = r.body.token;
-  assert.match(r.body.url, /\/rest\/trackr\/1\.0\/inbound-email\?token=/);
+  // the address carries the token as its password, never in the query string
+  const url = new URL(r.body.url);
+  assert.equal(url.pathname, '/rest/trackr/1.0/inbound-email');
+  assert.equal([url.username, url.password, url.search].join('|'), `inbound|${token}|`);
+  // an address set up the old way (?token=) still works
+  assert.notEqual((await send({ from: 'x@nowhere.test', to: 'trackr+WEB@acme.com', subject: 'x', text: 'x' }, token, { inUrl: true })).status, 401);
 });
 
 test('mail to trackr+KEY@ becomes an issue by the sender, with its files', async () => {

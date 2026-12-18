@@ -13,7 +13,7 @@ let server, base, admin, bob;
 const call = async (method, path, body, t = admin, headers = {}) => {
   const isForm = body instanceof FormData;
   const res = await fetch(base + path, {
-    method, headers: { ...(isForm ? {} : { 'content-type': 'application/json' }), ...(t ? { authorization: `Bearer ${t}` } : {}), ...headers },
+    method, headers: { origin: base, ...(isForm ? {} : { 'content-type': 'application/json' }), ...(t ? { authorization: `Bearer ${t}` } : {}), ...headers },
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
   const text = await res.text();

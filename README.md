@@ -482,7 +482,7 @@ From another computer, the setup screen asks for the **setup code** printed in t
 docker compose logs trackr | grep "Setup code"
 ```
 
-A browser on the server itself doesn't need it. `TRACKR_SETUP_CODE` sets your own code instead.
+A browser on the server itself doesn't need it (a request that names no page, like `curl` without headers, always does). `TRACKR_SETUP_CODE` sets your own code instead.
 
 It's one container with one volume, `trackr-data` (`/data`): `trackr.db`, `attachments/`, Insights' `views.json`, `cobord/` for Whiteboards (its database and board files), `sparkytc/` for Tests and Stock (their PostgreSQL databases, images and videos included) and `secret.key` (encrypts saved sign-in secrets). Back up that volume, ideally with Trackr stopped for a moment: `scripts/backup.sh` on a server, `mac/Back Up Trackr` on a Mac.
 
@@ -662,6 +662,7 @@ The site name, public address, sign-up, email and time zone are set in the web U
 | `TRACKR_SPARKSTOCK` | on | `off` turns Stock (SparkStock) off |
 | `SPARKSTOCK_JAVA_OPTS` | `-Xmx256m` | Memory for Stock's backend |
 | `SPARKYTC_JAVA_OPTS` | `-Xms64m -Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1` | Java options of Tests' backend (raise `-Xmx` for very large projects) |
+| `SPARKYTC_IMPORT_HOSTS` | (any but this machine's own addresses) | Servers people may copy Tests projects from (Test Cases → Import → From another SparkyTC), comma-separated host names. List a server on this machine here to allow it |
 | `SPARKYTC_JIRA_BASE_URL`, `SPARKYTC_JIRA_EMAIL`, `SPARKYTC_JIRA_API_TOKEN` | this Trackr | Point Tests' bug creation at a real Jira instead |
 
 

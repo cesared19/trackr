@@ -14,6 +14,7 @@ import { THEMES } from '../myAccount.js';
 import { can, permissionsIn, assertProject, assertIssue, assertOwnOrAll, browseSql, issueSeenSql, ACCESS_LEVELS, peopleVisibleTo } from '../permissions.js';
 import { projectStatuses, transitionsFor, transitionForm } from '../workflows.js';
 import { setPhoto, removePhoto } from '../avatarPhotos.js';
+import { signOutOfTools } from '../toolSessions.js';
 import { removeStoredFiles } from './attachments.js';
 
 export const api = Router();
@@ -93,7 +94,7 @@ api.put('/user/:id', (req, res) => {
     if (userTypeId !== undefined) db.prepare('UPDATE users SET user_type_id = ? WHERE id = ?').run(userTypeId, id);
     if (b.active !== undefined) {
       db.prepare('UPDATE users SET active = ? WHERE id = ?').run(b.active ? 1 : 0, id);
-      if (!b.active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      if (!b.active) { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); signOutOfTools(id); }
     }
   }
   res.json(serializeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)));

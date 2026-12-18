@@ -11,7 +11,7 @@ import {
 	verifyPassword,
 } from '../auth.js'
 import { type Ctx, requireUser, setSessionCookie } from '../context.js'
-import { badRequest, conflict, HttpError } from '../errors.js'
+import { badRequest, conflict, forbidden, HttpError } from '../errors.js'
 import { checkLock, clearFailures, ipKey, recordFailure, userKey } from '../loginLimit.js'
 import { asBody, str } from '../validate.js'
 
@@ -25,12 +25,14 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 	const { db } = ctx
 
 	app.get('/api/setup', async () => {
+		if (ctx.config.trackrOnly) return { needsSetup: false }
 		const { rows } = await db.query<{ count: string }>('SELECT count(*) FROM users')
 		return { needsSetup: rows[0].count === '0' }
 	})
 
 	/** Creates the first admin account; only works while there are no users. */
 	app.post('/api/setup', async (req, reply) => {
+		if (ctx.config.trackrOnly) throw forbidden('People sign in with Trackr here')
 		const body = asBody(req.body)
 		const username = str(body, 'username', { min: 1 })
 		checkUsername(username)
@@ -62,6 +64,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 	})
 
 	app.post('/api/auth/login', async (req, reply) => {
+		if (ctx.config.trackrOnly) throw forbidden('People sign in with Trackr here')
 		const body = asBody(req.body)
 		const username = str(body, 'username', { min: 1 })
 		const password = str(body, 'password', { min: 1 })
@@ -104,6 +107,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
 	app.put('/api/account/password', async (req) => {
 		const user = await requireUser(ctx, req)
+		if (ctx.config.trackrOnly) throw forbidden('People sign in with Trackr here')
 		const body = asBody(req.body)
 		const current = str(body, 'currentPassword', { min: 1 })
 		const next = str(body, 'newPassword', { min: 8, max: 200 })

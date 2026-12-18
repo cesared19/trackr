@@ -257,7 +257,16 @@ export const inboundWebhook = Router();
 const form = multer({ limits: { fileSize: (MAX_ATTACHMENT_MB + 5) * 1024 * 1024, files: 20 } });
 inboundWebhook.post('/', (req, res, next) => {
   const token = getSetting('inboundToken');
-  const given = String(req.query.token ?? req.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '');
+  // the token comes as a password (https://inbound:TOKEN@host/..., which mail services send as a header) or a bearer
+  // token; ?token= still works for addresses set up before, but lands in proxies' logs: a warning says so
+  const auth = req.get('authorization') ?? '';
+  const basic = /^Basic\s+/i.test(auth) ? Buffer.from(auth.replace(/^Basic\s+/i, ''), 'base64').toString().split(':').slice(1).join(':') : null;
+  const bearer = /^Bearer\s+/i.test(auth) ? auth.replace(/^Bearer\s+/i, '') : null;
+  const given = String(basic ?? bearer ?? req.query.token ?? '');
+  if (!basic && !bearer && req.query.token && !warnedAboutQueryToken) {
+    warnedAboutQueryToken = true;
+    console.warn('Incoming email: the webhook sends its token in the address (?token=), which can end up in logs. Make a new token in System settings → Incoming email and use the address shown there.');
+  }
   if (!token || given.length !== token.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token))) {
     return next(new HttpError(401, 'Wrong or missing token.'));
   }
@@ -317,11 +326,19 @@ inboundAdmin.delete('/routes/:address', (req, res) => {
   db.prepare('DELETE FROM inbound_routes WHERE address = ?').run(addrOf(req.params.address));
   res.status(204).end();
 });
+let warnedAboutQueryToken = false;
+/** The webhook's address with the token as its password: mail services send it in a header, never in the logged URL. */
+function webhookAddress(token) {
+  const u = new URL(`${getSetting('appUrl') || 'http://localhost'}/rest/trackr/1.0/inbound-email`);
+  u.username = 'inbound';
+  u.password = token;
+  return u.href;
+}
 /** A new webhook token, shown once. */
 inboundAdmin.post('/token', (_req, res) => {
   const token = crypto.randomBytes(24).toString('base64url');
   saveSettings({ inboundToken: token });
-  res.json({ token, url: `${getSetting('appUrl') ?? ''}/rest/trackr/1.0/inbound-email?token=${token}` });
+  res.json({ token, url: webhookAddress(token) });
 });
 inboundAdmin.delete('/token', (_req, res) => { saveSettings({ inboundToken: '' }); res.status(204).end(); });
 inboundAdmin.post('/check', async (_req, res) => res.json(await checkMailbox()));

@@ -71,7 +71,12 @@ class ProjectImportService(
     private val projectRepository: WorkspaceProjectRepository,
     private val projectAccessService: ProjectAccessService,
     private val transactions: TransactionTemplate,
+    @org.springframework.beans.factory.annotation.Value("\${sparkytc.import.allowed-hosts:}") allowedHosts: String,
 ) {
+    /** Servers an admin allows copying from (SPARKYTC_IMPORT_HOSTS); none listed = any but this machine's own addresses. */
+    private val allowed = allowedHosts.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+    // sign-ins to other servers per person, to keep this from being used to probe the network
+    private val attempts = ConcurrentHashMap<Long, MutableList<Long>>()
     private val log = LoggerFactory.getLogger(ProjectImportService::class.java)
     private val mapper = jacksonObjectMapper()
     private val http = HttpClient.newBuilder()
@@ -97,6 +102,12 @@ class ProjectImportService(
         targetProject(projectShortCode)
         val user = me()
         require(request.username.isNotBlank() && request.password.isNotEmpty()) { "Enter your username and password on that server" }
+        val recent = attempts.computeIfAbsent(user.id) { mutableListOf() }
+        synchronized(recent) {
+            recent.removeIf { it < System.currentTimeMillis() - 10 * 60_000 }
+            require(recent.size < 10) { "Too many tries. Wait a few minutes and try again." }
+            recent.add(System.currentTimeMillis())
+        }
         connections.entries.removeIf { it.value.expires < System.currentTimeMillis() }
         var lastError = "SparkyTC didn't answer at ${request.url.trim()}"
         for (api in candidates(request.url)) {
@@ -128,9 +139,16 @@ class ProjectImportService(
         val given = url.trim().trimEnd('/').let { if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it" }
         val uri = try { URI(given) } catch (e: Exception) { throw IllegalArgumentException("That isn't a web address") }
         require(uri.host != null && (uri.scheme == "http" || uri.scheme == "https")) { "That isn't a web address" }
-        // never the cloud's metadata addresses
-        val address = try { InetAddress.getByName(uri.host) } catch (e: Exception) { throw IllegalArgumentException("Can't find the server ${uri.host}") }
-        require(!(address.isLinkLocalAddress || (address is Inet4Address && address.hostAddress.startsWith("169.254.")))) { "That address can't be used" }
+        val host = uri.host.lowercase().trim('[', ']')
+        if (allowed.isNotEmpty()) {
+            require(host in allowed) { "Copying from $host isn't allowed on this server. An admin lists the servers people may copy from (SPARKYTC_IMPORT_HOSTS)." }
+        } else {
+            // never this machine's own services, the cloud's metadata address or other link-local ones
+            val addresses = try { InetAddress.getAllByName(uri.host).toList() } catch (e: Exception) { throw IllegalArgumentException("Can't find the server ${uri.host}") }
+            require(addresses.none { it.isLoopbackAddress || it.isLinkLocalAddress || it.isAnyLocalAddress || it.isMulticastAddress || (it is Inet4Address && it.hostAddress.startsWith("169.254.")) }) {
+                "That address can't be used. An admin can allow a server on this machine with SPARKYTC_IMPORT_HOSTS."
+            }
+        }
         val base = "${uri.scheme}://${uri.rawAuthority}${uri.rawPath.orEmpty().trimEnd('/')}"
         val api = "${uri.scheme}://${uri.host}:8080"
         return listOf(base, api).distinct()

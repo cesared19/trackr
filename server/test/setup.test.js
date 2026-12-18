@@ -8,10 +8,11 @@ const { createApp } = await import('../src/app.js');
 
 let server, base;
 // remote: as if the browser were elsewhere (a reverse proxy adds X-Forwarded-For)
-const call = async (method, path, body, { token, remote = true } = {}) => {
+// page: whether a local request names its page (Origin), as a browser does; a proxy here without X-Forwarded-For doesn't
+const call = async (method, path, body, { token, remote = true, page = true } = {}) => {
   const res = await fetch(base + path, {
     method,
-    headers: { 'content-type': 'application/json', ...(remote ? { 'x-forwarded-for': '203.0.113.7' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { 'content-type': 'application/json', ...(remote ? { 'x-forwarded-for': '203.0.113.7' } : page ? { origin: base } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -38,6 +39,11 @@ test('a new server asks for setup, with the code from far away but not on the sa
   assert.equal(r.body.settings.smtpUrl.value, null);
   r = await call('GET', '/rest/setup/1.0/status', null, { remote: false });
   assert.equal(r.body.codeRequired, false);
+  // through a proxy on this machine that adds no X-Forwarded-For, a request naming no page isn't taken as local
+  r = await call('GET', '/rest/setup/1.0/status', null, { remote: false, page: false });
+  assert.equal(r.body.codeRequired, true);
+  r = await call('POST', '/rest/setup/1.0/verify-code', { setupCode: 'WRONG' }, { remote: false, page: false });
+  assert.equal(r.status, 403);
   // the first account can't be taken over through sign-up
   r = await call('POST', '/rest/auth/1/register', { email: 'eve@x.io', displayName: 'Eve', password: 'password1' });
   assert.equal(r.status, 403);

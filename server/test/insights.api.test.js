@@ -8,7 +8,7 @@ const { createApp } = await import('../src/app.js');
 
 let server, base, token;
 const call = async (method, path, body, t = token) => {
-  const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(base + path, { method, headers: { origin: base, 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: res.status, body: await res.json().catch(() => null) };
 };
 

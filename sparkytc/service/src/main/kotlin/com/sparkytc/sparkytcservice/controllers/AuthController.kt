@@ -17,6 +17,7 @@ import com.sparkytc.sparkytcservice.dto.auth.UpdateUserDTO
 import com.sparkytc.sparkytcservice.dto.auth.UpdateUserProjectsDTO
 import com.sparkytc.sparkytcservice.interceptors.AuthenticationInterceptor
 import com.sparkytc.sparkytcservice.services.AuthService
+import com.sparkytc.sparkytcservice.services.AuthenticationException
 import com.sparkytc.sparkytcservice.services.JiraService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
@@ -28,10 +29,14 @@ import java.util.UUID
 class AuthController(
     private val authService: AuthService,
     private val jiraService: JiraService,
+    @org.springframework.beans.factory.annotation.Value("\${sparkytc.trackr.sso-secret:}") private val trackrSecret: String,
 ) {
 
     @PostMapping("/auth/login")
     fun login(@RequestBody request: LoginDTO): ResponseEntity<Any> {
+        // inside Trackr people sign in with Trackr (its ticket): a password would get past Trackr, e.g. someone
+        // deactivated there, or an account copied in from a SparkyTC that ran on its own
+        if (trackrSecret.isNotBlank()) throw AuthenticationException("People sign in with Trackr here")
         return ResponseEntity.ok(DataResponse(data = authService.login(request)))
     }
 

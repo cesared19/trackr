@@ -17,7 +17,7 @@ const { saveSettings } = await import('../src/settings.js');
 let server, base;
 const T = {}, ID = {};
 const call = async (method, path, body, who = 'ada', headers = {}) => {
-  const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(who ? { authorization: `Bearer ${T[who]}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(base + path, { method, headers: { origin: base, 'content-type': 'application/json', ...(who ? { authorization: `Bearer ${T[who]}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, headers: res.headers };
 };

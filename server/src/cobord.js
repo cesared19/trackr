@@ -98,6 +98,18 @@ cobordApi.post('/import', authenticate, requireAdmin, (req, res) => {
   res.status(202).json({ job });
 });
 
+/**
+ * co-bord's own account paths, never reached through Trackr's address: its first-run setup (which would make whoever
+ * calls it an admin while co-bord has no users), and, for the built-in co-bord, where everyone signs in with Trackr,
+ * its password sign-in, password changes and accounts made by hand. co-bord refuses them too inside Trackr.
+ */
+function closedThroughTrackr(req) {
+  const p = req.url.split('?')[0].replace(/\/+$/, '');
+  if (p === '/api/setup' && req.method !== 'GET') return true;
+  if (!builtinCobord()) return false;
+  return (p === '/api/auth/login' || p === '/api/account/password' || /^\/api\/users\/[^/]+\/password$/.test(p) || (p === '/api/users' && req.method === 'POST'));
+}
+
 /** Mounts the proxy (before body parsing, so request bodies stream through) and co-bord's client. */
 export function mountCobord(app) {
   const dist = path.resolve(import.meta.dirname, '../../cobord/client/dist');
@@ -120,6 +132,7 @@ export function mountCobord(app) {
   });
   app.use((req, res, next) => {
     if (!forCobord(req.url)) return next();
+    if (closedThroughTrackr(req)) return res.status(404).json({ error: 'Not found' });
     if (!cobordUrl()) return res.status(503).json({ error: 'co-bord is not set up on this server.' });
     proxy(req, res, next);
   });

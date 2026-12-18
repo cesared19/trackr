@@ -30,10 +30,16 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const localPage = (v) => { try { return LOCAL_HOSTS.has(new URL(v).hostname); } catch { return false; } };
 /**
  * A browser on the server itself, not through a reverse proxy, doesn't need the code. A proxy that adds no
- * X-Forwarded-For (nginx's default) still shows: the browser names the public address it's on in Origin/Referer.
+ * X-Forwarded-For (nginx's default) still shows: the browser names the public address it's on in Origin/Referer,
+ * and a request that names no page at all is never taken as local.
  */
-const isLocal = (req) => LOOPBACK.has(req.socket.remoteAddress) && !req.get('x-forwarded-for') && !req.get('forwarded')
-  && [req.get('origin'), req.get('referer')].filter(Boolean).every(localPage);
+const isLocal = (req) => {
+  if (!LOOPBACK.has(req.socket.remoteAddress) || req.get('x-forwarded-for') || req.get('forwarded')) return false;
+  // a browser always names its page (Origin on a POST, Referer on a fetch); a request through a proxy on this machine
+  // that adds no X-Forwarded-For, without either, could come from anywhere: it needs the code
+  const pages = [req.get('origin'), req.get('referer')].filter(Boolean);
+  return pages.length > 0 && pages.every(localPage);
+};
 /** Whether creating the first account from this request must go through the setup screen (with the code). */
 export const setupRequiredFor = (req) => !hasUsers() && !isLocal(req);
 

@@ -104,6 +104,16 @@ class AuthService(
         return issueSession(user)
     }
 
+    /** Deactivates the account linked to a Trackr account, ending its sessions; false when there's none. */
+    @Transactional
+    fun trackrDeactivate(accountID: String): Boolean {
+        val user = userRepository.findByTrackrAccountID(accountID.trim()) ?: return false
+        user.isActive = false
+        userRepository.save(user)
+        userSessionRepository.deleteAllByUser(user)
+        return true
+    }
+
     private fun freeUsername(wanted: String): String {
         val base = wanted.take(46).padEnd(3, '_')
         if (userRepository.findByUsernameIgnoreCase(base) == null) return base

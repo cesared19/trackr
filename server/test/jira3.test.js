@@ -11,7 +11,7 @@ const { adfToText, textToAdf } = await import('../src/adf.js');
 let server, base, basic, bobId;
 const call = async (method, path, body, auth = basic) => {
   const res = await fetch(base + path, {
-    method, headers: { 'content-type': 'application/json', accept: 'application/json', ...(auth ? { authorization: auth } : {}) },
+    method, headers: { origin: base, 'content-type': 'application/json', accept: 'application/json', ...(auth ? { authorization: auth } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -67,7 +67,7 @@ test('SparkyTC flow: projects, issue types, permissions, create with reporter, l
   // searchUsers keeps accountType=atlassian and active users, with a 24x24 avatar
   const users = await call('GET', '/rest/api/3/user/search?query=bob&maxResults=20');
   assert.equal(users.body[0].accountType, 'atlassian');
-  assert.match(users.body[0].avatarUrls['24x24'], /\/avatar\/\d+\.svg$/);
+  assert.match(users.body[0].avatarUrls['24x24'], /\/avatar\/\d+\.svg\?k=[\w-]{16}$/);
   assert.equal((await call('GET', `/rest/api/3/user?accountId=${bobId}`)).body.displayName, 'Bob Builder');
 
   // createIssue with a reporter, ADF description
@@ -214,7 +214,13 @@ test('auth: bad tokens are rejected, myself and serverInfo answer like Jira Clou
   const me = await call('GET', '/rest/api/3/myself');
   assert.equal(me.body.emailAddress, 'ada@x.io');
   assert.equal((await call('GET', '/rest/api/3/serverInfo')).body.deploymentType, 'Cloud');
-  const avatar = await fetch(`${base}/avatar/1.svg`);
+  // the initials image Trackr gives out has its key; without it, nobody's initials show
+  const given = new URL(me.body.avatarUrls['48x48']);
+  const avatar = await fetch(base + given.pathname + given.search);
   assert.equal(avatar.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
   assert.match(await avatar.text(), /AA/);
+  assert.doesNotMatch(await (await fetch(`${base}/avatar/1.svg`)).text(), /AA/);
+  assert.doesNotMatch(await (await fetch(`${base}/avatar/1.svg?k=guessed`)).text(), /AA/);
+  // a project's image looks the same whether or not the key exists
+  assert.match(await (await fetch(`${base}/project-avatar/ZZTOP.svg`)).text(), />ZZ</);
 });

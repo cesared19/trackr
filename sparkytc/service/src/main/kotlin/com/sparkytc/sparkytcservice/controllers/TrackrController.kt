@@ -38,4 +38,18 @@ class TrackrController(
         }
         return ResponseEntity.ok(DataResponse(data = authService.trackrLogin(request)))
     }
+
+    /** Someone Trackr deactivated or deleted: their account here is deactivated too and their sessions end. */
+    @PostMapping("/deactivate")
+    fun deactivate(
+        @RequestHeader("X-Trackr-Secret", required = false) given: String?,
+        @RequestBody request: TrackrDeactivateDTO,
+    ): ResponseEntity<Any> {
+        if (secret.isBlank() || given == null || !MessageDigest.isEqual(given.toByteArray(), secret.toByteArray())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ErrorResponse(error = "Unauthorized", message = "Wrong Trackr secret"))
+        }
+        return ResponseEntity.ok(DataResponse(data = mapOf("deactivated" to authService.trackrDeactivate(request.accountId))))
+    }
 }
+
+data class TrackrDeactivateDTO(val accountId: String = "")

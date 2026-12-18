@@ -1,6 +1,6 @@
 import { db, tx, now, HttpError, bus, afterCommit } from './db.js';
 import { getSetting } from './settings.js';
-import { photoPath } from './avatarPhotos.js';
+import { photoPath, initialsPath } from './avatarPhotos.js';
 import { currentViewer } from './viewer.js';
 import { assertProject, canBrowseIssueId, canPassLevel, can } from './permissions.js';
 import { assertStartStatus, assertTransition, assertValidators, assignmentAfter, initialStatus } from './workflows.js';
@@ -33,7 +33,7 @@ export function serializeUser(u) {
     active: !!u.active,
     role: u.role,
     accountType: 'atlassian',
-    avatarUrls: Object.fromEntries(['16x16', '24x24', '32x32', '48x48'].map((k) => [k, `${publicUrl()}${photoPath(u.id) ?? `/avatar/${u.id}.svg`}`])),
+    avatarUrls: Object.fromEntries(['16x16', '24x24', '32x32', '48x48'].map((k) => [k, `${publicUrl()}${photoPath(u.id) ?? initialsPath(u.id)}`])),
     timeZone: 'UTC',
     // a guest sees only what they've been given (permissions.js)
     ...(u.is_guest ? { guest: true } : {}),

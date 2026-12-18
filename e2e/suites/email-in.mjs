@@ -17,6 +17,9 @@ await p.getByLabel('Email').fill('ada@x.io'); await p.getByLabel('Password').fil
 await p.getByRole('button', { name: 'Log in' }).click(); await p.waitForURL(/your-work|projects/);
 
 let hook, key;
+// what a mail service does with an address like https://inbound:TOKEN@host/…: the credentials go in a header
+const hookUrl = () => { const u = new URL(hook); u.username = ''; u.password = ''; return u.href; };
+const hookAuth = () => { const u = new URL(hook); return `Basic ${Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64')}`; };
 await step('Ada sets the address and makes a webhook address', async () => {
   await p.goto(`${B}/admin/incoming-email`);
   await p.getByLabel('The address people write to').fill('trackr@x.io');
@@ -25,11 +28,13 @@ await step('Ada sets the address and makes a webhook address', async () => {
   await p.getByText('trackr+KEY@x.io').first().waitFor();
   await p.getByRole('button', { name: /Make a (new )?webhook address/ }).click();
   hook = await p.getByLabel('Webhook address', { exact: true }).inputValue();
-  if (!/\/rest\/trackr\/1\.0\/inbound-email\?token=/.test(hook)) throw new Error(hook);
+  // the token is the address's password: never in the query string, where logs keep it
+  const u = new URL(hook);
+  if (u.pathname !== '/rest/trackr/1.0/inbound-email' || u.search || u.username !== 'inbound' || !u.password) throw new Error(hook);
   await p.screenshot({ path: `${D}/settings.png`, fullPage: true });
 });
 await step('a message from Bob to trackr+SDCB@ becomes an issue', async () => {
-  const r = await (await fetch(hook, { method: 'POST', headers: { 'content-type': 'message/rfc822' }, body: message({ subject: `Search ignores accents ${n}`, text: 'Searching "cafe" misses "café".', id: 'a' }) })).json();
+  const r = await (await fetch(hookUrl(), { method: 'POST', headers: { 'content-type': 'message/rfc822', authorization: hookAuth() }, body: message({ subject: `Search ignores accents ${n}`, text: 'Searching "cafe" misses "café".', id: 'a' }) })).json();
   if (r.status !== 'issue') throw new Error(JSON.stringify(r));
   key = r.key;
   await p.goto(`${B}/browse/${key}`);
@@ -37,7 +42,7 @@ await step('a message from Bob to trackr+SDCB@ becomes an issue', async () => {
   await p.getByText('Bob Builder').first().waitFor();
 });
 await step('his reply to the notification becomes a comment', async () => {
-  const r = await (await fetch(hook, { method: 'POST', headers: { 'content-type': 'message/rfc822' },
+  const r = await (await fetch(hookUrl(), { method: 'POST', headers: { 'content-type': 'message/rfc822', authorization: hookAuth() },
     body: message({ subject: `Re: [Trackr] (${key}) Search ignores accents ${n}`, text: `Also "jalapeno".\r\n\r\nOn Mon, Ada wrote:\r\n> quoted`, id: 'b' }) })).json();
   if (r.status !== 'comment') throw new Error(JSON.stringify(r));
   await p.reload();
