@@ -261,7 +261,7 @@ Docker checks co-bord's health every 30 seconds (`/api/health`, which also asks 
 | `COOKIE_SECURE` | `true` once co-bord is served over HTTPS |
 | `SESSION_DAYS` | How long a sign-in lasts, 7 days by default |
 | `MAX_UPLOAD_MB` | Largest file that can be uploaded, 500 MB by default |
-| `ANTHROPIC_API_KEY` | Optional: lets Claude (Claude Opus 5.5) write retrospective summaries |
+| `ANTHROPIC_API_KEY` | Optional: lets Claude (Claude Opus 5.6) write retrospective summaries; the Anthropic organization needs 30-day data retention |
 | `PUBLIC_URL` | Optional: the address people open co-bord at, for links in Jira issues and test cases (otherwise taken from requests) |
 | `UNUSED_FILES_DAYS` | Days an uploaded file no board uses is kept before it's deleted, 30 by default |
 | `RULE_CHECK_SECONDS` | How often rules check SparkyTC results and Jira issues, 120 by default |

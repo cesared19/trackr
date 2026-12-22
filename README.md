@@ -652,7 +652,7 @@ The site name, public address, sign-up, email and time zone are set in the web U
 | `TRACKR_SESSION_DAYS` | `0` | Sign people out after this many days (`0`: until they sign out) |
 | `TRACKR_APP_SCHEME` | `trackr` | The link scheme the apps register for single sign-on (only for apps built with another one) |
 | `ENCRYPTION_KEY` | made in `/data/cobord` | Whiteboards: encrypts the Jira, Confluence and SparkyTC tokens saved on boards |
-| `ANTHROPIC_API_KEY` | none | Whiteboards: Claude-written retrospective summaries |
+| `ANTHROPIC_API_KEY` | none | Whiteboards: Claude-written retrospective summaries (Claude Opus 5.6; the Anthropic organization needs 30-day data retention, not zero data retention) |
 | `MAX_UPLOAD_MB` | `500` | Whiteboards: upload size limit per file |
 | `TRACKR_COBORD` | on | `off` turns Whiteboards off |
 | `COBORD_URL`, `COBORD_SSO_SECRET` | none | Use a separate co-bord server instead of the built-in one (its `TRACKR_SSO_SECRET` must equal `COBORD_SSO_SECRET`) |

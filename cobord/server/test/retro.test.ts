@@ -6,12 +6,26 @@ import { createUser, setupAdmin, startEnv, type TestEnv } from './helpers.js'
 let fake: FastifyInstance
 let requests: { headers: Record<string, unknown>; body: Record<string, unknown> }[] = []
 let refuse = false
+let schemaFailures = 0
 
 /** A stand-in for the Anthropic Messages API. */
 async function startFakeAnthropic() {
 	const app = Fastify()
 	app.post('/v1/messages', async (req) => {
 		requests.push({ headers: req.headers, body: req.body as Record<string, unknown> })
+		if (schemaFailures > 0) {
+			schemaFailures--
+			return {
+				id: 'msg_0',
+				type: 'message',
+				role: 'assistant',
+				model: 'claude-opus-5-6',
+				content: [{ type: 'text', text: '{"summary": "cut' }],
+				stop_reason: 'schema_enforcement_failed',
+				stop_sequence: null,
+				usage: { input_tokens: 10, output_tokens: 10 },
+			}
+		}
 		const summary = {
 			summary: 'A steady sprint with slow reviews.',
 			themes: [{ title: 'Reviews', detail: 'Reviews take too long.' }],
@@ -21,7 +35,7 @@ async function startFakeAnthropic() {
 			id: 'msg_1',
 			type: 'message',
 			role: 'assistant',
-			model: 'claude-opus-5-5',
+			model: 'claude-opus-5-6',
 			content: refuse ? [] : [{ type: 'text', text: JSON.stringify(summary) }],
 			stop_reason: refuse ? 'refusal' : 'end_turn',
 			stop_sequence: null,
@@ -74,7 +88,7 @@ describe('retro summaries with Claude', () => {
 		expect(res.body.actions).toEqual([{ text: 'Pair on reviews', owner: 'ana' }])
 		const sent = requests.at(-1)!
 		expect(sent.body).toMatchObject({
-			model: 'claude-opus-5-5',
+			model: 'claude-opus-5-6',
 			fallbacks: 'default',
 			output_config: { effort: 'low', format: { type: 'json_schema' } },
 		})
@@ -83,6 +97,18 @@ describe('retro summaries with Claude', () => {
 		// notes are cleaned up before they leave: whitespace collapsed, empty ones dropped
 		const input = JSON.parse((sent.body.messages as { content: string }[])[0].content)
 		expect(input.columns[0].notes).toEqual([{ text: 'Slow reviews', votes: 3 }])
+
+		// an answer that misses the schema is asked for once more, never parsed
+		schemaFailures = 1
+		const before = requests.length
+		const retried = await admin.post(`/api/boards/${board.id}/retro/summary`, notes)
+		expect(retried.status).toBe(200)
+		expect(retried.body.summary).toBe('A steady sprint with slow reviews.')
+		expect(requests.length - before).toBe(2)
+		schemaFailures = 2
+		const failed = await admin.post(`/api/boards/${board.id}/retro/summary`, notes)
+		expect(failed.status).toBe(502)
+		expect(failed.body.error).toContain('right shape')
 
 		refuse = true
 		const declined = await admin.post(`/api/boards/${board.id}/retro/summary`, notes)

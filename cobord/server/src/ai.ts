@@ -13,7 +13,7 @@ export interface RetroSummary {
 	actions: { text: string; owner: string | null }[]
 }
 
-const MODEL = 'claude-opus-5-5'
+const MODEL = 'claude-opus-5-6'
 
 const SCHEMA = {
 	type: 'object',
@@ -63,9 +63,24 @@ export class RetroWriter {
 
 	async summarize(input: RetroInput): Promise<RetroSummary> {
 		if (!this.client) throw new HttpError(409, 'Summaries with Claude are not set up on this server (ANTHROPIC_API_KEY)')
-		let response: Anthropic.Beta.BetaMessage
+		let response = await this.request(input)
+		// the model can end without matching the schema; a second try usually does
+		if (schemaFailed(response)) response = await this.request(input)
+		if (schemaFailed(response)) throw new HttpError(502, "Claude's answer didn't come out in the right shape. Try again.")
+		if (response.stop_reason === 'refusal')
+			throw new HttpError(422, "Claude declined to summarize these notes. Use the summary built from the board's rules instead.")
+		if (response.stop_reason === 'max_tokens') throw new HttpError(502, 'The summary was cut short. Try again.')
+		const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text
 		try {
-			response = await this.client.beta.messages.create({
+			return JSON.parse(text ?? '') as RetroSummary
+		} catch {
+			throw new HttpError(502, "Claude's answer couldn't be read. Try again.")
+		}
+	}
+
+	private async request(input: RetroInput): Promise<Anthropic.Beta.BetaMessage> {
+		try {
+			return await this.client!.beta.messages.create({
 				model: MODEL,
 				max_tokens: 16000,
 				// on a policy decline, Anthropic retries on its recommended fallback model
@@ -81,17 +96,11 @@ export class RetroWriter {
 			if (e instanceof Anthropic.APIError) throw new HttpError(502, `Claude: ${e.message}`)
 			throw new HttpError(502, "Claude can't be reached")
 		}
-		if (response.stop_reason === 'refusal')
-			throw new HttpError(422, "Claude declined to summarize these notes. Use the summary built from the board's rules instead.")
-		if (response.stop_reason === 'max_tokens') throw new HttpError(502, 'The summary was cut short. Try again.')
-		const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text
-		try {
-			return JSON.parse(text ?? '') as RetroSummary
-		} catch {
-			throw new HttpError(502, "Claude's answer couldn't be read. Try again.")
-		}
 	}
 }
+
+/** Newer than the installed SDK's list of stop reasons, so compared as a plain string. */
+const schemaFailed = (response: Anthropic.Beta.BetaMessage) => (response.stop_reason as string) === 'schema_enforcement_failed'
 
 /** Keeps what goes to Claude small and well-formed. */
 export function retroInput(body: Record<string, unknown>): RetroInput {
