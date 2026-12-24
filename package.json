@@ -4,7 +4,10 @@
   "license": "UNLICENSED",
   "version": "1.0.0",
   "description": "Self-hosted issue & project tracker with Jira-style projects, boards, sprints and JQL search. No seat limit.",
-  "workspaces": ["server", "client"],
+  "workspaces": [
+    "server",
+    "client"
+  ],
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
@@ -13,5 +16,10 @@
     "test": "npm test -w server",
     "e2e": "node e2e/run.mjs"
   },
-  "devDependencies": { "concurrently": "^9.1.0" }
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "overrides": {
+    "htmlparser2": "^12.0.0"
+  }
 }

@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import QRCode from 'qrcode'
+import { toDataURL } from 'qrcode'
 
 export interface LabelSheet {
 	id: string
@@ -96,7 +96,7 @@ export async function buildLabelsPDF(
 		const item = items[i]
 
 		const qrSize = sheet.labelHeight - padding * 2
-		const qr = await QRCode.toDataURL(item.link, {
+		const qr = await toDataURL(item.link, {
 			margin: 0,
 			width: 300,
 			errorCorrectionLevel: 'M',

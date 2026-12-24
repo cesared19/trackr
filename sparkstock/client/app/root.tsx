@@ -1,4 +1,4 @@
-import { type LoaderFunctionArgs } from '@remix-run/node'
+import { type LoaderFunctionArgs } from 'react-router'
 import {
 	Form,
 	isRouteErrorResponse,
@@ -10,7 +10,7 @@ import {
 	ScrollRestoration,
 	useLoaderData,
 	useRouteError,
-} from '@remix-run/react'
+} from 'react-router'
 import { useEffect, useState } from 'react'
 import type { User } from '~/models/types'
 import LanguageSwitch from '~/components/LanguageSwitch'
@@ -60,7 +60,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	return (
 		<html lang={lang} suppressHydrationWarning>
 			<head>
-				{/* eslint-disable-next-line react/no-danger */}
 				<script dangerouslySetInnerHTML={{ __html: inTrackr ? TRACKR_SCRIPT : THEME_SCRIPT }} />
 				<meta charSet="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />

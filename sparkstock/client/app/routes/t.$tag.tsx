@@ -1,4 +1,4 @@
-import { type LoaderFunctionArgs, redirect } from '@remix-run/node'
+import { type LoaderFunctionArgs, redirect } from 'react-router'
 import type { DeviceDetail } from '~/models/types'
 import { APIError, requireUser } from '~/utility/API.server'
 

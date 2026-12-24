@@ -1,4 +1,4 @@
-import { Link } from '@remix-run/react'
+import { Link } from 'react-router'
 import { type Dictionary, useT } from '~/i18n'
 import type { Device } from '~/models/types'
 import { formatDate } from '~/utility/Format'

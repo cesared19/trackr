@@ -1,5 +1,5 @@
-import { type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node'
-import { useLoaderData } from '@remix-run/react'
+import { type LoaderFunctionArgs, type MetaFunction } from 'react-router'
+import { useLoaderData } from 'react-router'
 import { useEffect, useState } from 'react'
 import { createUserSession, safeRedirect } from '~/utility/Session.server'
 import { readTicket, trackrSession } from '~/utility/Trackr.server'

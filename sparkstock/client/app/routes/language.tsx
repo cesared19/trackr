@@ -1,4 +1,4 @@
-import { type ActionFunctionArgs, redirect } from '@remix-run/node'
+import { type ActionFunctionArgs, redirect } from 'react-router'
 import { LANG_COOKIE, parseLang } from '~/utility/Language'
 import { safeRedirect } from '~/utility/Session.server'
 

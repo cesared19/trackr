@@ -1,7 +1,7 @@
 import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
-} from '@remix-run/node'
+} from 'react-router'
 import { API_URL } from '~/utility/API.server'
 
 // The phone app (SparkStock Scanner) calls the API on SparkStock's own address, e.g. http://<server>:3100/api/v1/...:

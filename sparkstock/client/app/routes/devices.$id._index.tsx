@@ -2,15 +2,15 @@ import { withBase } from '~/utility/BasePath'
 import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
-} from '@remix-run/node'
+} from 'react-router'
 import {
 	Form,
 	Link,
 	useActionData,
 	useLoaderData,
 	useNavigation,
-} from '@remix-run/react'
-import QRCode from 'qrcode'
+} from 'react-router'
+import { toDataURL } from 'qrcode'
 import StatusBadge from '~/components/StatusBadge'
 import { type Dictionary, useT } from '~/i18n'
 import type { DeviceDetail, DeviceStatus, Location, User } from '~/models/types'
@@ -29,7 +29,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			: Promise.resolve([] as User[]),
 	])
 	const link = deviceLink(request, detail.device.assetTag)
-	const qr = await QRCode.toDataURL(link, { margin: 1, width: 240 })
+	const qr = await toDataURL(link, { margin: 1, width: 240 })
 	const loanDays = Number(process.env.LOAN_DEFAULT_DAYS ?? 7) || 7
 	return {
 		...detail,

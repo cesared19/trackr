@@ -1,5 +1,5 @@
-import { type LoaderFunctionArgs } from '@remix-run/node'
-import { Form, useLoaderData, useSearchParams } from '@remix-run/react'
+import { type LoaderFunctionArgs } from 'react-router'
+import { Form, useLoaderData, useSearchParams } from 'react-router'
 import { useState } from 'react'
 import StatusBadge from '~/components/StatusBadge'
 import { useT } from '~/i18n'

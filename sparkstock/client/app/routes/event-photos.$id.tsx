@@ -1,4 +1,4 @@
-import { type LoaderFunctionArgs } from '@remix-run/node'
+import { type LoaderFunctionArgs } from 'react-router'
 import { API_URL } from '~/utility/API.server'
 import { getSessionToken } from '~/utility/Session.server'
 

@@ -1,10 +1,10 @@
-import { type LoaderFunctionArgs } from '@remix-run/node'
+import { type LoaderFunctionArgs } from 'react-router'
 import {
 	Link,
 	useLoaderData,
 	useNavigate,
 	useNavigation,
-} from '@remix-run/react'
+} from 'react-router'
 import { useRef, useState } from 'react'
 import { Icon } from '~/components/ReportIcons'
 import { type Dictionary, duration, useT } from '~/i18n'

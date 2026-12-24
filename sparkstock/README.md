@@ -58,7 +58,7 @@ devices a tester has (to record the device a test ran on).
 | Part | Stack | Where |
 | --- | --- | --- |
 | Backend | Spring Boot 3, Kotlin, JDK 21, Flyway | `service/` |
-| Client | Remix, React, Tailwind | `client/` |
+| Client | React Router 7, React, Tailwind | `client/` |
 | Database | PostgreSQL 16, its own database (`sparkstock`) | the same server as SparkyTC's |
 
 ### Signing in with SparkyTC

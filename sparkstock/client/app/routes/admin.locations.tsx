@@ -1,13 +1,13 @@
 import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
-} from '@remix-run/node'
+} from 'react-router'
 import {
 	Form,
 	useActionData,
 	useLoaderData,
 	useNavigation,
-} from '@remix-run/react'
+} from 'react-router'
 import { useT } from '~/i18n'
 import type { Location } from '~/models/types'
 import { attempt, requireAdmin } from '~/utility/API.server'

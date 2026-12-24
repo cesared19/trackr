@@ -2,7 +2,7 @@
 // with SparkyTC (Tests): people sign in with SparkyTC accounts, so it runs only when SparkyTC does, and its database
 // is a second database in SparkyTC's PostgreSQL. Trackr starts two more child processes:
 //   backend      SparkStock's Spring Boot service (java -jar), on 127.0.0.1 only
-//   web client   SparkStock's Remix server, built for /sparkstock/, which Trackr forwards /sparkstock to
+//   web client   SparkStock's React Router server, built for /sparkstock/, which Trackr forwards /sparkstock to
 // SparkyTC and SparkStock know each other (a shared token): SparkyTC records the device a result ran on, and
 // SparkStock sends its reminders to SparkyTC's bell and reads results for its coverage matrix.
 // TRACKR_SPARKSTOCK=off turns it off.
@@ -111,7 +111,7 @@ async function boot({ dataDir, pg, sparky, prepared }) {
   await waitFor(() => answers(`${backendUrl}/api/v1/auth/me`), 180_000, "SparkStock's backend", backend);
 
   const clientPort = await freePort();
-  const client = spawn(process.execPath, [path.join(ROOT, 'client/node_modules/@remix-run/serve/dist/cli.js'), clientEntry()], {
+  const client = spawn(process.execPath, [path.join(ROOT, 'client/node_modules/@react-router/serve/bin.js'), clientEntry()], {
     cwd: path.join(ROOT, 'client'),
     env: {
       ...process.env,

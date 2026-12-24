@@ -2,8 +2,8 @@ import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
 	redirect,
-} from '@remix-run/node'
-import { useActionData, useLoaderData } from '@remix-run/react'
+} from 'react-router'
+import { useActionData, useLoaderData } from 'react-router'
 import DeviceForm, { readDeviceForm } from '~/components/DeviceForm'
 import type { DeviceDetail, DeviceType, Location } from '~/models/types'
 import { useT } from '~/i18n'

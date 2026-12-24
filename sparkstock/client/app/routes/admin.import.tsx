@@ -1,8 +1,8 @@
 import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
-} from '@remix-run/node'
-import { Form, Link, useActionData, useNavigation } from '@remix-run/react'
+} from 'react-router'
+import { Form, Link, useActionData, useNavigation } from 'react-router'
 import { useState } from 'react'
 import { useT } from '~/i18n'
 import { attempt, requireAdmin } from '~/utility/API.server'

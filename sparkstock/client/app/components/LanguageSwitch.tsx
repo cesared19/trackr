@@ -1,4 +1,4 @@
-import { Form, useLocation } from '@remix-run/react'
+import { Form, useLocation } from 'react-router'
 import { useLang, useT } from '~/i18n'
 import { LANGS } from '~/utility/Language'
 

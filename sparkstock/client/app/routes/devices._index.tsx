@@ -1,11 +1,11 @@
-import { type LoaderFunctionArgs } from '@remix-run/node'
+import { type LoaderFunctionArgs } from 'react-router'
 import {
 	Form,
 	Link,
 	useLoaderData,
 	useSearchParams,
 	useSubmit,
-} from '@remix-run/react'
+} from 'react-router'
 import DeviceList from '~/components/DeviceList'
 import { useT } from '~/i18n'
 import type { Device, DeviceStatus, DeviceType } from '~/models/types'

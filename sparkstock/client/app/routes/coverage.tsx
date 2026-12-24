@@ -1,14 +1,14 @@
 import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
-} from '@remix-run/node'
+} from 'react-router'
 import {
 	Form,
 	useActionData,
 	useLoaderData,
 	useNavigation,
 	useSubmit,
-} from '@remix-run/react'
+} from 'react-router'
 import { useEffect, useRef } from 'react'
 import { useT } from '~/i18n'
 import type {
